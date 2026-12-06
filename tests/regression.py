@@ -7,12 +7,18 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--no-sandbox'])
     pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
+    GAP="() => {\n  const SEL = '.btn, textarea, input.fld2, input.srch, .grp, .seg, .chips, .fig, .cal, select';\n  const roots = [document.querySelector('#ov.on .panel') || document.querySelector('#ov .panel:not([hidden])'), document.getElementById('app')].filter(Boolean);\n  const out = [];\n  for (const root of roots) {\n    if (root.offsetParent === null && root.id !== 'app') continue;\n    const els = [...root.querySelectorAll(SEL)].filter(e => {\n      const r = e.getBoundingClientRect();\n      if (!r.width || !r.height) return false;\n      if (e.closest('.grp') && !e.matches('.grp')) return false;        // rows inside a card touch by design\n      if (e.parentElement.closest(SEL)) return false;                     // nested parts\n      return getComputedStyle(e).visibility !== 'hidden';\n    });\n    const B = els.map(e => ({ e, r: e.getBoundingClientRect() }));\n    for (const a of B) {\n      let best = null;\n      for (const b of B) {\n        if (a === b) continue;\n        const hOver = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);\n        if (hOver < 8 || b.r.top < a.r.bottom - 1) continue;\n        if (!best || b.r.top < best.r.top) best = b;\n      }\n      if (best) {\n        const g = Math.round(best.r.top - a.r.bottom);\n        if (g < 8) out.push(`${g}px: ${(a.e.textContent||a.e.placeholder||a.e.className).trim().slice(0,30)} -> ${(best.e.textContent||best.e.placeholder||best.e.className).trim().slice(0,30)}`);\n      }\n    }\n  }\n  return [...new Set(out)];\n}\n"
     def chk(tag):
+        g=pg.evaluate(GAP)
+        if g: issues.append((tag,['spacing']+g))
         if errs: issues.append((tag,list(errs)));errs.clear()
     pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(700)
     pg.screenshot(path='out/r_welcome.png');chk('welcome')
     print('welcome card:',pg.locator('[data-seedyes]').count())
-    pg.click('[data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed')
+    pg.click('[data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
+    for _s in ('[data-restore]','[data-export]'):
+        pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click(_s);pg.wait_for_timeout(400);chk('sheet '+_s);pg.keyboard.press('Escape');pg.wait_for_timeout(250)
+    pg.goto(U+'#menu');pg.wait_for_timeout(300)
     # every hash
     ids=pg.evaluate("Object.keys(MENU_IDS=window.__x||{})") if False else None
     hashes=['menu','lib','cal','help','history','guide','cooldown','build','m-strength','m-lower','m-upper','m-restricted','m-corefunc','m-cardio','m-recovery']
