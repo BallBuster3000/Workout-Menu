@@ -1,0 +1,475 @@
+# Workout Menu: Design Guide
+
+This guide decides every UI question in the app. When something new is added, it is built from the pieces below, in the order below. If a new need does not fit, the guide is updated first, then the code.
+
+**Rule for every change.** Before any UI change ships: (1) check it against this guide and fix anything that breaks a rule here; (2) if the change introduces something the guide does not cover (a new component, state, layer or measurement), add it here as a new policy point in the same change; (3) check the screens it touches on a 320 and a 390 wide phone, light and dark, with the bottom bars and the mini timer showing.
+
+## 1. Principles
+
+1. **Calm and familiar.** It should feel like a built-in iPhone app: grouped lists, large titles, one accent colour. Nothing decorative.
+2. **One job per screen.** Pick a workout, do it, see it done. Extra information goes behind a tap.
+3. **For everyone.** Beginners, older people and stiff joints are first-class. Every workout has a simpler path, and nothing depends on colour alone, small text or fast reactions.
+4. **Show, then hide.** Controls appear when they are needed (the Per hand / Total switch appears after you tap a weight box), not all at once.
+5. **Few words.** Labels are short, plain and in sentence case. No exclamation marks, no hype.
+
+## 2. Design tokens
+
+All values live as CSS custom properties in `:root`. Never hard-code a colour or size that a token covers.
+
+### Colour
+
+The palette is **neutrals plus one complementary pair**: a deep teal and its complement, a warm coral. Nothing else. Teal carries everything positive or interactive; coral carries everything that needs care. Every other surface is a neutral grey.
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| `--bg` | #F2F2F7 | #000000 | Page background |
+| `--grp` | #FFFFFF | #1C1C1E | Cards, grouped lists, sheets |
+| `--ink` | #111111 | #F2F2F2 | Main text, primary (black/white) buttons |
+| `--mute` | #6C6C70 | #98989F | Secondary text, labels, units (4.5:1 on white and on `--bg`) |
+| `--faint` | #C2C2C6 | #5A5A5E | Placeholders, chevrons, empty states |
+| `--sep` | #E2E2E6 | #38383A | Hairlines between rows |
+| `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag, rest days |
+| `--track` | #E4E4E9 | #2C2C2E | Segmented-control tracks, search fields, empty progress dots |
+| `--thumb` | #FFFFFF | #636366 | The raised selected segment |
+| `--grp2` | #F2F2F7 | #2C2C2E | A grouped list inside a sheet |
+| `--hover` / `--press` | #F2F2F6 / #E5E5EA | #252527 / #2C2C2E | Row hover (mouse only) and pressed rows |
+| `--inv` / `--on-inv` / `--acc-inv` | #1C1C1E / #FFF / #3CC4B4 | #F2F2F2 / #111 / #0E7C72 | Toasts: inverted surface, its text and its Undo link |
+| `--acc` | #0E7C72 | #3CC4B4 | **Teal.** Links, selected states, done, workout days, charts, rank 1, Easy |
+| `--acc-1/2/3` | #E6F3F1 / #C4E5DF / #8FCFC5 | #0F2B28 / #164640 / #22685F | Teal tints: done card, stretching-only days, Easy tag |
+| `--on-acc` | #FFFFFF | #03211E | Text and ticks on a solid teal fill |
+| `--alt` | #C9553C | #FF8B72 | **Coral (complement).** Sore and pain, Hard tag, End and Delete, timer work phase |
+| `--alt-1` | #FBEBE6 | #3A1D16 | Coral tint: Hard tag, sore banners |
+
+`--ok`, `--green`, `--red` and `--orange` are kept only as aliases (`--ok`/`--green` → teal, `--red`/`--orange` → coral) so older rules resolve to the pair.
+
+Rules:
+- **Two hues, each with one meaning.** Teal = tap it, or it went well. Coral = be careful, or it removes something. No blue, green, amber, purple or other one-off colours.
+- **Rest is neutral, not a colour.** Rest days, the rest-day check and the Moderate tag use grey, because rest is not good or bad.
+- **Tints before solids.** Large areas use the lightest tint (`-1`); solid teal or coral is for small marks only (dots, ticks, badges, one bar series).
+- **Difficulty** reads as a scale across the pair: Easy = teal tint, Moderate = neutral, Hard = coral tint, always with the 1–3 bar icon and a word, so colour is never the only signal.
+- **Primary buttons stay black (white in dark mode).** Colour is not needed to make the main action stand out.
+- **Dark mode** uses its own lighter values of the same two hues; text on a solid fill switches to `--on-acc`.
+- A new colour needs a design-guide change first. Do not add a hex value or a `light-dark()` pair in a component; every fill is a token. The only exception is the iOS switch track.
+
+### Typography
+
+System font only (`-apple-system, system-ui`), so it works offline and matches iOS. Sizes follow the iOS text styles and nothing else:
+
+| Style | Size / weight | Used for |
+|---|---|---|
+| Large title | 34 / 700 | Page titles ("Workouts") |
+| Title 1 | 28 / 700 | "Done for today" |
+| Title 2 | 22 / 700 | Sheet titles, stat tiles |
+| Title 3 | 20 / 600 | Stepper values, profile name |
+| Headline | 17 / 600 | Compact header title, calendar month, emphasised lines |
+| Body | 17 / 400 | Row titles, exercise names, notes, inputs |
+| Subhead | 15 / 400 | Row subtitles, sets and reps, values, links, segmented controls |
+| Footnote | 13 / 400 (600 in badges) | Section labels, hints, legends, rank badges |
+| Caption | 12 / 400 (600 in tags) | Tags, credits, weekday letters, set labels |
+| Tab label | 12 / 500 | Tab bar labels only |
+| Chart axis | 11 / 400 | Inside charts only |
+| Timer | 76 / 300, tabular | Full-screen timer only |
+
+Colour and type work together:
+- **Text uses three greys only:** `--ink` for content, `--mute` for supporting text, `--faint` for placeholders.
+- **Teal text** only on things you can tap (links, back button, action rows, the selected tab, a suggested weight to try).
+- **Coral text** only for warnings (sore, "Loads your elbow") and destructive actions.
+- **Weight carries hierarchy before colour:** 700 for titles, 600 for emphasis and selected states, 500 only for tab labels, 400 for everything else.
+- **Numbers** use `font-variant-numeric: tabular-nums` (weights, sets, timers, stats), so columns line up.
+- **Text inputs** are 16px or larger (we use 17), so iOS does not zoom in.
+- **Section labels** use sentence case at 13px in `--mute`, never all caps. The one exception is the timer's phase label (GET READY / WORK / REST).
+- **No more than three text sizes on one card,** not counting tags and buttons. Nothing between the sizes in this table, and no weight other than 400, 600 and 700 (500 is for tab labels only).
+
+### Spacing (4-point grid)
+
+| Token | Value | Used for |
+|---|---|---|
+| xs | 4 | Icon to label, tag gaps |
+| s | 8 | Inside compact controls, between stacked text |
+| m | 12 | Between columns in a row, between buttons |
+| l | 16 | Card padding, page side margin, row padding |
+| xl | 24 | Between sections |
+
+- **Page side margin:** 16 to the card edge. Titles, section labels, row text and notes all start 16 further in (32 from the screen edge on a phone), so the text forms one left line.
+- **Rows:** 12 vertical and 16 horizontal padding, at least 50 tall (52 for exercise rows).
+- **Hairlines** start where the row's text starts, not at the card edge.
+
+### Shape and elevation
+
+- **Radius:** cards 12, buttons 12, value boxes and segmented tracks 9, segments inside a track 7, search fields 10, sheets 14 (top corners), pills and round buttons fully round.
+- **Shadows** are only for things that float: sheets, the mini timer and pressed toggles. Cards are flat.
+
+### Motion
+
+- **Durations:** 120 ms for a press, 250–400 ms for entering, 2.6–3 s for slow breathing loops.
+- **Easing:** `cubic-bezier(.2,.8,.2,1)` for entering, `ease-in-out` for loops.
+- **Animate only on arrival.** Toggling something on the same page does not replay entrance animations.
+- **Loops are rare and small:** the done checkmark and the live dot. Today's ring in the calendar does not animate. A pulsing ring must stay inside its own space, never over a neighbour.
+- **`prefers-reduced-motion`** turns all of it off.
+
+## 3. Atomic design
+
+Build upward. A page is never styled directly; it is made of organisms, which are made of molecules, which are made of atoms.
+
+### Atoms
+
+| Atom | Spec |
+|---|---|
+| Primary button `.btn` | 50 tall, full width, radius 12, `--ink` background with `--grp` text, 17/600 |
+| Secondary button `.btn.lt2` | Same size, light grey background |
+| Destructive button `.btn.red` | Same size, red background. Only inside a confirm sheet |
+| Button pair | Two buttons side by side always share one row with **equal width and height** (`flex: 1 1 0`, 50 tall), with a 10 gap and no extra top margin. Secondary (Back, Skip, Cancel) goes on the left and primary (Next, Save, Pause) on the right. Stacked pairs use full width with a 10 gap |
+| Text button `.lnk`, `.txtbtn` | Accent (or red for End), no background, 44 tap height |
+| Round icon button `.tmb`, `.ib`, `.x`, `.calb` | 32 diameter with a 44 tap area, `--neu` fill, glyph drawn as SVG (never a text character). Play is solid accent |
+| Value box `.rxb` | `--neu` box, radius 9, one fixed size per page (see 4b), centred tabular numbers and a pencil icon. Means "tap to change" |
+| Segmented control `.choice`, `.seg` | Grey track with a white raised selected segment. Segments are always **equal width**. In a row it fills the control slot (see section 4b); with three or more options it moves under the label at full width. Used only to pick one of several named options, never for on/off |
+| Switch `.sw` | iOS switch, 51 × 31, teal when on. The only control for an on/off setting. The row label says what turns on |
+| Action row `.r.act` / `.r.rd` | Accent (or red for destructive) text, left aligned like every other row, **no chevron**. Used for rows that do something on this page or open a sheet (Add exercise, Show others, Delete) |
+| Chip `.chip` | Round pill used to filter or select. Selected is ink-filled |
+| Tag `.tg span` | 12px pill for information only, not tappable |
+| Stepper `.stepper` | − value +. In a settings row (`.sm`) it fills the 168 control slot with 32 round buttons at each end and the value centred (15/600). In an editor sheet it fills the 196 slot with 40 round buttons and a 96 × 40 grey value box, so Sets, Reps and Weight boxes line up |
+| Input `.wt input`, `.fld` | Grey fill, radius 9, 16px or larger. Decimal keypad for weights |
+| Check circle `.ck`, `.pdot` | 22–24 circle. Filled teal when on |
+| Rank badge `.rkn` | 24 circle (20 for rank 1 on the hero) with the rank number at 13/600, `--neu` fill; rank 1 is solid teal with `--on-acc` text. The digit is centred on its cap height (`text-box: trim-both cap alphabetic`), so it sits in the middle in every font. Only on ranked recommendation lists |
+| Swap chip `.swb` | Teal-tint pill, 13 / 600 teal text, "⇄ Swap for …". Sits under an exercise name that strains a sore area; today only, with an "Undo swap" link afterwards |
+| Warning line `.sorex` | 13 px coral text with ⚠ under an exercise name ("Loads your elbow"). Never a full coral row |
+| Status line `.dstat` | One 15 px sentence above the recommendations when a day rule applies (early morning, late evening, comeback, easy day). No card, no icon |
+| Sore badge `.srd` | 10 px coral dot with a 2 px card-coloured ring at the top-right of a calendar day |
+
+### Molecules
+
+| Molecule | Made of |
+|---|---|
+| List row `.r` | Title + optional subtitle + optional tags + chevron. A chevron means it opens another page; nothing else gets one |
+| Settings row | Label and optional subtitle on the left, one control in the control slot on the right (section 4b) |
+| Exercise row `.xr` | A three-column grid (see section 4) |
+| Weight entry `.wt` | Input + unit + total hint. Tapping it reveals the Per hand / Total switch and the per-set link |
+| Stat tile `.tile` | Big number + small label |
+| Week strip `.wk` | Seven day circles with letters |
+| Tag row `.tg` | Difficulty + minutes + up to two tags (all tags on the workout page) |
+
+### Organisms
+
+| Organism | Notes |
+|---|---|
+| Grouped list `.grp` | White card of rows separated by hairlines |
+| Hero card `.hero` | Today's suggestion or the done state. One per page, always first |
+| Bottom action bar `.bar` | Start or Finish. Replaces the tab bar on workout pages |
+| Tab bar `.tabs` | Floating glass pill (iOS 26 style): 10 from each side, sitting low just above the home indicator, about 64 tall, 26 px outline icons on a 24 grid with 12/500 labels in `--ink`, tabs share the width equally. A full-width layer covering only the bar's own height (never above it) softly blurs and slightly darkens content underneath and to its sides, fading out at the bar's top edge, translucent blurred background with a thin light edge and soft shadow. Five tabs, icon over label; the current tab turns accent and sits on an `--acc-1` capsule. Falls back to a solid background where blur is not supported. Hidden during a live workout |
+| Bottom sheet `.panel` | Details, editors, questions. Grab handle and a close button |
+| Confirm sheet `.confirm` | Title, one sentence, a destructive button and a cancel button |
+| Timer | Mini bar by default above the action bar; expands to full screen on request |
+| Chart card `.chart` | One chart, a caption line for tap details, no legend for a single series |
+
+### Templates
+
+1. **List page:** large title → optional subtitle → sections of grouped lists. Used for the home, menu, Library, Account and History pages.
+2. **Workout page:** eyebrow path → title → tag row → subtitle → warm-up → Simpler version switch → exercises → after → notes. A bottom action bar.
+3. **Dashboard page:** title → range control → stat tiles → chart cards → list. Used for Progress.
+4. **Sheet:** handle → title and subtitle → content → buttons pinned at the bottom.
+
+## 4. The exercise row grid
+
+Every exercise row is the same grid, so everything lines up down the page:
+
+```
+| 22px number | content (fills)                | meta (auto)        |
+|  1          | Incline Dumbbell Press         | [▶] [4×8 ✎]        |
+|             | Last: 24 kg per hand · 48 kg   |                    |
+```
+
+- **Column 1** holds the number. For superset members it is empty and carries a 2px bracket line, so the group reads as one block.
+- **Column 2** holds the name, which may wrap. The weight entry or "Last:" line spans columns 2–3 below it.
+- **Column 3** holds the timer button (only if the exercise is timed) and then the sets and reps box. The box is always the right-most item.
+- **Back-to-back header:** a 22 round badge with the number, "Back to back" with the rounds detail under it, and the rounds on the right, lined up with the sets and reps text. The word "Superset" is not used (see 4k).
+- **Numbers** in column 1 are centred in the column and share the first-line baseline with the name.
+- **Add exercise** is the last row of the grid: a + icon centred in column 1, "Add exercise" on the name line in accent, and the hairline above it starts at the name column like every other exercise hairline.
+
+### Selection rules
+
+- **No auto-advance.** Tapping an option only selects it. The person moves on with Next, so they can change their mind.
+- **Single choice:** tapping another option moves the selection.
+- **Multiple choice** is labelled "Choose all that apply". A "None" option clears the others, and picking any other option clears "None".
+- **Next stays disabled** (35% opacity) until there is an answer, but it keeps its full size and position.
+
+## 4b. Control slot (settings and editor rows)
+
+Every row that holds a control uses one template, so controls line up down the page and across pages:
+
+```
+| label (fills, wraps)            | control slot (fixed) |
+| Weight unit                     | [  kg  |  lb  ]      |
+| Level picker on workouts        |          (switch)    |
+| Warm-up length                  | (−)   10 min   (+)   |
+```
+
+- **Slot width:** 168 in settings rows (`--slot`), 196 in editor sheets (`--slot-lg`). Two-option segmented controls and steppers fill the slot exactly; segments split it equally.
+- **Switch** sits at the right edge of the slot. Never use Off/On segments.
+- **Three or more options** (Never / Default / Always) do not fit the slot: the control goes under the label and spans the full row width, segments still equal.
+- **Value boxes** in an editor are all the same size (96 × 40) whether they show a number or an input.
+- The label column takes whatever is left and may wrap; the control never shrinks.
+- **Row types and touch:** three kinds of row, and only the first two react to a tap as a whole.
+  - *Navigation row* (`a.r`, chevron): the whole row highlights grey on press and opens a page.
+  - *Action row* (`button.r.act` / `.rd`): the whole row highlights and does its action.
+  - *Settings row* (`div.r` holding a switch, segmented control or stepper): the row itself is inert. No press highlight, no pointer, no text selection; only the control responds.
+- **Text selection** is off across the app (it is an app, not a page). Only text fields and your own notes can be selected or copied.
+- **Grouped lists:** related rows live in one `.grp` card separated by hairlines. Don't stack a separate card per row (for example, the "Add to your plan" sections are one card of expandable rows).
+- **Dates** read as "Thu, Oct 22"; only "today" and "yesterday" are lowercase mid-sentence.
+- **Sets and reps text** never wraps inside its box (`25s/side`); the exercise name wraps instead. Every value box on a page is one size (124 × 52, 112 wide under 360 screens), whether it holds one line ("3×8") or two ("3×8" over "Try ~14 kg"). Text is centred and 15/400 on both lines, the pencil sits 10 from the right edge, and the back-to-back rounds use the same column width. Different content never changes a box's size.
+
+## 4c. Bottom layers (dock and floating bars)
+
+Only one **dock** is on screen at a time: the tab bar on top-level pages, or the bottom action bar (Start / Finish) on workout pages. Everything else that floats at the bottom stacks above whichever dock is showing.
+
+- **Measured, not guessed.** The app measures the visible dock's height into `--dock` on every page change and resize. Floating bars sit at `bottom: calc(var(--dock) + 8px)`. Never position a floating bar with a fixed pixel offset from the screen bottom.
+- **Order from the bottom up:** dock → mini timer → toasts. 8 px gap between each layer. Floating bars never cover a dock's buttons.
+- **Width:** floating bars use the same side inset as the content (12–20 px) and the radius of their dock family (16 for the mini timer).
+- **Content clearance:** when a floating bar is showing, the page gets extra bottom padding so the last row can scroll clear of it.
+- **Text in bars** follows the units rule: seconds are written `30s`, never "sec".
+
+## 4d. Day records (editing any day)
+
+- Every fact about a day (workouts, soreness, rest day) can be viewed and edited from that day's sheet in the Calendar. The 7-day row on the Workouts page opens the same sheet.
+- Editing a day changes that day only. It never deletes or rewrites other days.
+- Soreness applies to the day it is recorded only. Nothing carries forward silently.
+- **Next-day check-in.** If yesterday was sore and today has no record, Workouts opens with a "Check-in" group: a status row ("Yesterday: elbow sore. How is it today?") and three action rows: Better now (records today as not sore), Still sore (copies yesterday to today) and Different, update it (opens the sore sheet, prefilled). Until it is answered, yesterday's areas still apply for today only. On the day after that, nothing applies.
+- When soreness is recorded for today, the status row reads "Sore today: …" and says the next day will ask how it feels.
+- The plan's "Next" never names a workout that today's soreness rules out.
+- Past days can get a workout added after the fact ("Add a workout to this day"). It opens straight into edit mode to set reps and weights.
+- Future days only allow marking a rest day.
+- Deleting from a log (for example a soreness period) asks first (4o) and only removes that one fact, never neighbouring days.
+
+## 4e. Suggested numbers and extra sessions
+
+- **Suggested weights always say where they come from.** From your own history: "Try 22 kg ↑" with "Last time · date: 3×8 at 20 kg" in the editor. For an exercise you have never logged: "Try ~55 kg", with a "~" and the source ("Estimated from your Back Squat (60 kg)"). Never show a number without its basis.
+- Estimates only use an exercise with the same equipment type (barbell, dumbbell, kettlebell, machine), and are rounded to that exercise's weight step.
+- **More than one session a day is normal.** The "Done for today" card lists today's sessions under the title. "Add another workout today" is the last row of that card.
+- **Expanding card (pattern).** A follow-up action on a card expands that same card instead of adding a new section below it. The light extras live inside that row's open list as ranks 1 and 2 (Light stretching or the Mobility finisher, then Easy walk or ride), so the done card stays short until someone asks for more. The three suggested workouts follow as 3 to 5, each with its own reason; there is no separate reason line for the list. It uses the add-row look shared with "Add exercise": an accent + on the left (22 column, no circle) and the label in accent 17/400. Tapping it rotates the + 45° into × and changes the label to "Another workout today", same colour and weight, so both states look like one control.
+    - **What changes inside the card:** the "Only if you feel like it" rows collapse while a panel opens in their place. The panel holds a one-line reason ("You did Swimming earlier, so strength work fits well now") and the top 3 picks.
+    - **Motion:** height animates with grid rows (0fr to 1fr, 420 ms, cubic-bezier(.32,.72,0,1)). The picks fade and rise in, 60 ms apart. If the opened card ends under the tab bar, the page scrolls it into view.
+    - **Closing:** tapping × reverses the whole animation.
+    - **Implementation:** the toggle never re-renders the page. Collapsed parts are `inert`, the state is kept across reloads for the day, and with reduced motion the change is instant.
+    - Once today is done, the page shows no suggestions for tomorrow; they appear tomorrow.
+
+## 4f. Screen sizes (phone, iPad, desktop)
+
+One layout, three widths. Content stays a single reading column; only the column width, navigation and sheets change.
+
+| Width | Column (`--cw`) | Navigation | Sheets |
+|---|---|---|---|
+| under 700px (phone, iPhone landscape) | 528px max | Floating tab bar at the bottom | Bottom sheet with grab handle |
+| 700–1023px (iPad portrait, small windows) | 640px | Floating tab bar at the bottom | Centred dialog, 560px wide, no grab handle (needs 560px of height) |
+| 1024px and up (iPad landscape, laptops, monitors) | 680px (720px from 1440px) | Left sidebar (`--rail` 248px, 272px from 1440px) with the app name on top | Centred dialog |
+
+- Every fixed element (bottom bar, timer, page-transition layer) starts at `--rail`, never at 0.
+- The sidebar stays visible on every page. During a live workout its other items are dimmed and cannot be tapped, matching the phone, where the tab bar hides.
+- The sidebar is not a bottom layer: `setDock` ignores it.
+- Charts draw at the column width (`chW()`), so text inside them stays 11px at every size. Never scale a fixed-size SVG chart up.
+- With a mouse, tappable rows get a hover background; focus shows a 2px accent outline.
+- Test every change at 320, 390, 820 (iPad), 1180 (iPad landscape) and 1440, in light and dark.
+
+## 4g. Settings, body records and end-of-workout questions
+
+- **Settings page.** Every configuration lives on Account → Settings, grouped as General, Workouts, Body, Suggestions. Account itself holds only the profile, activity, help and data. A new option goes into one of these groups, using the control slot rules in 4b.
+- **Recorded vs shown.** The app always records workout duration. Whether it is shown during a workout is a setting (Workout clock, off by default). When off, the live pill reads "Workout live"; when on, "Workout · 12:34". History always shows the duration.
+- **Finish question.** "How hard was it?" is a dialog opened by Finish workout, not a section on the page. Each answer is a full-width row that saves immediately; "Save without answering" is the escape. Closing the dialog returns to the workout without saving.
+- **Body records.** One entry per date (weight, height, body fat, waist, all optional), stored in kg and cm, shown in the chosen unit (lb uses ft/in and in). Same editing rules as day records (4d): tap an entry to edit or delete it, newest change wins in sync.
+- **Weekly check-in.** A "Weekly check-in" group on Workouts, at most once a week, only when the setting is on: one action row (Log your weight) and one dismiss row (Not this week). The setting is offered at onboarding and in Settings and on the Body page.
+- **Onboarding extras.** Optional steps say "Optional" above the title and carry Back, Skip and Next.
+
+## 4h. Weekly plan and suggestion actions
+
+- **Plan model.** The plan is a set of workouts plus a weekly target ("4 a week"). Any logged workout counts toward the target. The app picks which plan workout comes next (the one done longest ago, unless today's rules say otherwise).
+- **This week section.** Replaced by the goal plan in 4j; the rules below that conflict with 4j no longer apply. On Workouts, above the suggestions. Collapsed by default to its progress row, which is a button with a chevron: tap to show the plan workouts. Edit plan opens it in edit mode. Expanded it has the progress row ("2 of 4 workouts", "Next: …", one dot per target workout), then one row per plan workout with a check circle (filled when done this week) and "Last done …". The section-header link "Edit plan" switches the same section into edit mode: a target stepper, ✕ per workout, and "Add workouts" (a searchable sheet). With no plan, the section is a single action row, "Plan your week".
+- **Suggestion options.** Every suggestion (hero and ranked rows) has a ⋯ button in the trailing slot. It replaces the chevron, and the row itself still opens the workout. The hero also carries a "Why this?" link. Both open one sheet: "Why this?" reasons specific to that workout, then the actions Open workout, Swap for something else, Not today, Add or Remove from plan, and Never suggest this (destructive style).
+- **Hiding.** "Not today" lasts until midnight and is listed under the suggestions with "Show again". "Never suggest" is permanent until restored from Settings → Suggestions or the How suggestions work page. Hidden workouts drop out of every suggestion list.
+- **How suggestions work** is reference only: rules, options, questions and restoring hidden workouts. The plan is edited on Workouts, not there.
+
+## 4i. Long-term use rules (from the 300-day simulation)
+
+- **One prompt at a time.** The Workouts page shows at most one optional prompt below the suggestions: "Ready for more?" first, then "Weekly check-in". The soreness check-in is the only prompt allowed above the suggestions, because it changes them.
+- **Back returns to where you were.** Going back (edge swipe, back link or browser back) restores the previous screen's scroll position, including on tab roots such as Workouts. The edge-swipe preview shows that screen at the same position. Moving forward, or switching tabs, starts the new screen at the top.
+- **Coaching belongs to workouts.** An exercise sheet opened from the Library (or History) is reference only: picture, how-to cues, load hint and progress. "Make it easier" and "Too easy?" appear only when the sheet is opened from a workout. There the easier option is a real action, "Swap in this workout for <exercise>": it swaps the exercise for today, closes the sheet, and shows "Undo swap" on the row. A sheet never opens another sheet with no way back.
+- **Sheets.** A search field inside a sheet uses the sheet search style (pinned to the top edge of the sheet, sheet background), never the page search style, which pins 50 px down and is see-through to the sheet. In tall sheets nothing may shrink: every section keeps its natural height and the sheet scrolls.
+- **Tap targets** are at least 44 × 44, including small text links such as "Edit plan" and the swap chips. A control may look smaller (32) when padding or an invisible `::after` makes up the 44.
+- **Layout audit.** Every change runs the layout audit, which visits every page and every sheet at 320 and 390 px wide, at the top, middle and end of each scroll. It checks for overlapping text, see-through pinned layers, misplaced pinned elements, squeezed groups, content hidden behind the bottom bars and small tap targets.
+- **Calendar today.** See 4q for the ring. In any other month, a "Today" text button sits on the title line, right-aligned to the content edge. The title line keeps the same height whether the button shows or not, and the calendar always draws six weeks, so the card never changes size or position between months. Page actions never sit on their own line under a large title.
+- **Every action gives visible feedback.** If tapping something changes nothing on the screen, as with resets or toggles whose effect shows elsewhere, confirm it with a short toast (5 s, above the bottom bars) and update the row's state. For example, "Show tips again" becomes "Tips are on".
+- **Compact header title** (shown after scrolling) sits between the back button and the right-hand controls. It is centred on the screen when it fits, otherwise centred in the free space, and always truncates with "…". It never runs under the kg/lb switch. The kg/lb switch in the header uses the small size (30 px tall).
+- **Segmented controls in sheets** that stand alone, outside a row, take the full width with equal segments. They never use the fixed row slot width, which squeezes the labels into each other.
+- **Create where you are.** Every exercise picker ends with "+ Create a new exercise", or "+ Create “<search text>”" when you've typed something; with no matches it is the only row. It opens the new-exercise form prefilled with the search text. Saving adds the exercise to the library and returns to the picker with it already selected, then a toast confirms. Nobody needs to leave a workout to go to the Library.
+- **The day changes by itself.** When the app comes back to the foreground on a new day (or is left open past midnight), it re-renders. "Today" is never stale.
+- **Workouts belong to the day they started.** A workout that crosses midnight is logged on its start day. A workout left open for more than 6 hours is "stale": the session shows "Started <day>. Finish to save it on that day, or cancel it. After 12 hours it is saved automatically." Finishing saves it on the start day with no duration.
+- **Auto-close at 12 hours.** A workout still open after 12 hours is saved on its start day, marked "closed automatically" in history. Workouts then opens with a status group: "<Workout> was left open, so it was saved for yesterday", with the rows Keep it and Delete it.
+- **History is never trimmed** below 20,000 workouts (previously 1,500, about 4 years of daily use).
+- **Dates outside this year show the year** ("Mon, 12 Jun 2025") in history, lists and check-ins.
+- **Long lists page.** History shows the latest 60 days with entries, then "Show older" (120 more days each time). Rendering time must not grow with years of data.
+- **Beginner graduation.** At the "New" level, 15 or more workouts in 6 weeks, or 20 in 12 weeks for someone steady at two or three a week, bring up "Ready for more?" (Switch to regular / Not yet; "Not yet" waits 4 weeks).
+- **Persistent soreness.** If the same area is recorded sore 3 days running, the soreness status adds "If it is not getting better, check with a doctor or physio." in the coral warning style.
+- **Plan "Next" follows the suggestion order.** It names the highest-ranked plan workout that fits today. If none fits, it says so.
+- **Short suggestion lists.** Suggested for today shows the top pick plus 2 ("Next best"), rest-day alternatives show 3, and "Another workout today" shows 3. Everything else is under More recommendations.
+- **Default weekly target** is 3, or the number of plan workouts up to 5 if that is larger.
+
+## 4j. Goal-based weekly plan
+
+- **The plan is a goal, not a list of workouts.** It has a main goal, an optional second goal, and per-type adjustments. The goals are Build muscle, Get lean, General fitness, Healthy and active, and Move better and sport.
+- **Weekly mix.** Each goal sets a weekly count for four types: Strength (full, lower, upper), Cardio (cardio, intervals), Core (core, functional, conditioning) and Mobility. A second goal adds one session of its main type. At the New level the mix keeps its balance but is scaled to about three sessions a week (for example Healthy and active becomes 1 strength, 1 cardio, 1 mobility), so someone training two or three times a week can finish their week. The +/- adjustments are stored as offsets, so changing the goal resets them. The weekly target is the sum.
+- **Daily pick.**
+    1. Choose the type furthest behind its weekly count (ratio done / target). On a tie, the type with the larger count wins.
+    2. Within Strength, choose the muscle group trained longest ago.
+    3. Within the type (and before the muscle-group rotation), workouts that suit you first: the right level (Easy for New, Moderate or Hard for people who train regularly) and your own equipment (a gym member gets gym workouts before dumbbell-only or no-equipment versions). Workouts that load an area you said to be careful with at onboarding (knees, back, other joints) come after the ones that don't. Then favourites, then the workout done longest ago.
+    - **Next best is a change.** The two alternatives under Today's pick come from other types first, then the next workout of the same type, so the short list always offers something different (a cardio day for someone who wants one).
+    4. Equipment, level, hidden workouts, soreness, rest days and time of day still apply afterwards.
+    - The reason line names the type and count ("Core is behind this week (0 of 2).").
+- **Favourites.** The old plan list becomes "Favourite workouts". They get first pick within their type, and they are edited from the expanded This week group or a suggestion's options ("Add to favourites").
+- **This week row.** It uses the standard row look at standard height: one-line subtitle with ellipsis, 8 px dots. the goal as the title, "4 of 6 · Next: Mobility" as the subtitle, one dot per weekly session in the trailing slot, and a chevron. The next item names the type, plus the workout when the name differs from the type. Expanded, it shows one row per type: check circle, type name, the workouts done, and "2 of 3" as the value. Below those is the Favourite workouts row. There are no per-type bars or extra visual elements. "Edit plan" opens the plan sheet: goal rows, second-goal chips, +/- per type and Save plan.
+- **Mobility finishers.** When the plan includes mobility, the "Done for today" card offers a "Mobility finisher" (10 min) after a strength day.
+- **Ranked rows in goal mode** read "<Type> · 1 of 3 this week", plus "favourite" when it applies.
+- **Migration.** An existing plan or onboarding answer becomes a goal automatically (Strength → Build muscle, Fitter → General fitness, Move better → Move better and sport, Healthy → Healthy and active).
+
+## 4k. Simplicity: progressive disclosure, tips and plain words
+
+- **Features appear as you use the app; nothing is locked.** There are four stages, based on logged workouts:
+
+  | Stage | When | What shows |
+  |---|---|---|
+  | 0 | No workouts yet | Today's pick with "See other options", "Sore or in pain?" and Browse. No plan row, no ⋯ menus, no rank numbers. |
+  | 1 | After the 1st workout | The "This week" row and the Done card. |
+  | 2 | After the 3rd workout | "Next best" options, ⋯ menus, Progress charts. Before this stage, Progress shows the count tiles and "Charts appear after your 3rd workout". |
+  | 3 | 6 workouts, or 7 days since the first (at the New level: 10 workouts) | Rank numbers, "Why this?", swap chips, favourites. |
+
+  "Show everything" in Settings jumps straight to stage 3. It is on by default for people who answer "I train regularly". Soreness reporting is always available, for safety. The stage is set as `body[data-st]`, and CSS hides the rest.
+- **One-time tips, not a tour.** A tip is a teal-tint note with a "Got it" link, shown once, at the moment it matters, and at most one per screen. The current tips:
+  - Before the first workout starts: reps and time can be changed.
+  - During the first workout: tap a number, tap a name, finish.
+  - On Workouts once the week row appears: what it means.
+  - When ⋯ first shows: what it does.
+  - On History: the swipe gestures.
+
+  "Show tips again" in Settings resets them.
+- **Plain words.**
+  - "Today's pick", not "Best match".
+  - "Back to back · 3 rounds", not "Superset".
+  - "No strength yet this week." or "Strength: 1 of 3 done this week.", not "Strength is behind this week (0 of 2)."
+  - "Favourite" is only mentioned from stage 3.
+- **Kind labels.** Tags describe the workout, never the person. Use Gentle, Chair-friendly, Posture or Joint-friendly. Never use labels about age or body issues, such as "Older adults" or "Hunched back".
+- **Contrast.** Secondary text (`--mute`) is #6c6c70 in light mode, at least 4.5:1 on white and on the grey background, so older eyes can read it. The dark value is unchanged.
+
+## 4l. Sheet gestures
+
+- **Pull down to close.** Drag the handle or header, or drag anywhere when the sheet is scrolled to the top. The sheet follows the finger and the backdrop fades. Releasing past 30% of the sheet's height (at most 160 px), or with a quick flick, closes it. Otherwise it springs back.
+- **Pull up to expand.** When the content is taller than the sheet, dragging the handle or header up expands it to the full screen height (rubber-band resistance while dragging). Tapping the handle toggles the same. Pulling down a little from full size returns it to normal height, and pulling further closes it.
+- **Scrolling still wins.** A drag inside scrolled content scrolls; it only moves the sheet when the content is at the top. Inputs, steppers, chips and switches never start a sheet drag.
+- Motion uses cubic-bezier(.32,.72,0,1) over 300 ms. On tablet and desktop, sheets are centred dialogs and have no drag.
+
+## 4m. Editing a workout without an edit mode
+
+- The exercise list on a workout page can always be edited. There is no Edit button.
+- **Swipe left** on an exercise to reveal two actions, **Swap** (accent) and **Delete** (coral), each 82 px wide. Delete opens the confirm dialog. Tapping anywhere else closes an open row.
+- **Hold to drag.** The pressed row tints after 0.14 s. At 0.38 s it lifts: scale 1.02, a soft shadow, a rounded card and a light vibration. Moving the finger before then counts as a scroll or a swipe.
+    - **While dragging,** the list does not re-render. The lifted row follows the finger exactly, and the other rows glide aside (220 ms ease-out) to open a gap where it will land. Each time the gap moves, the phone gives a tiny vibration.
+    - **Back-to-back groups:** a row dropped between two members joins the group, and so does a row dropped right under the group header. At the end of a group, slide slightly right to join or left to leave; the row indents live.
+    - **Edge scrolling:** near the top edge, or near the bottom bars, the page scrolls gradually.
+    - **Dropping:** the row settles into the gap (200 ms), then the new order is saved. Dropping in the same place changes nothing.
+- **"+ Add exercise"** is the last row of the list.
+- **Delete asks first** (4o). After deleting, a toast says what was removed (5 s, above the bottom bars), without Undo.
+- **Reset:** a changed workout shows "You changed this workout. Reset to original" under the list.
+- **Not editable:** gestures are off during a live workout, at easier or harder levels, and on custom workouts, which have their own builder.
+- The one-time tip "Swipe an exercise left to swap or delete it. Hold it to drag it somewhere else." explains the gestures.
+
+## 4n. Content density (keep every page calm)
+
+1. **One idea per row.** A row has a title, at most one line of secondary text, and an optional value on the right. Counts go in the value slot ("2×", "73"), not in sentences.
+2. **Don't state the normal.** Show only exceptions. History says "No cool-down" only when it was skipped, never "Cool-down done" on every row.
+3. **Long lists start short.** More than 8 rows: show the most useful 6, then "Show all … (n)" or "Show older". This applies to Progress exercises, History, the soreness log and suggestions (3).
+4. **Detail is one tap away.** A list row opens a detail sheet or page; it does not carry inline links, "Before:" lists or delete buttons. Example: soreness log rows open the day sheet, which shows the workouts before and lets you edit or delete.
+5. **Explanations are short.** At most a one-line note under a group. Rule lists show 3 items, and the rest sit behind "n more rules". Intros under a page title are one short line.
+6. **No duplicate entry points on one page.** If a section links to a page, the page title is enough ("Soreness 2", not "Soreness log · 2 entries · see which exercises came before").
+7. **New content must pass this check before it ships:** could a first-time user in their 60s scan this page in 5 seconds and know what to tap next?
+
+## 4o. Confirm before losing or deleting anything
+
+- **Every delete asks first.** Removing an exercise (swipe Delete, the ✕ in the builder, the ✕ on a logged workout), deleting a workout, an exercise or history: all open the same confirm dialog. The title is a question ("Remove this exercise?"), the body names the thing in one line, the main button is red and says the action ("Remove", "Delete workout"), the second says Cancel. After a confirmed delete a short toast says what was removed, with no Undo.
+- **Unsaved work is never lost silently.** Leaving the workout builder with changes, by the back link, a tab or a swipe back, opens "Discard this workout?" (new) or "Discard your changes?" (edit) with Discard and Keep editing. Closing the New exercise sheet after typing or choosing anything, by ✕, the backdrop, Escape or dragging down, opens "Discard this exercise?". Keep editing puts back exactly what was typed.
+- **No dialog when nothing changed.** Opening the builder or the sheet and leaving untouched closes straight away. A dialog that guards nothing teaches people to tap through dialogs.
+- **Things that save as you go** (workout notes, sets, logged entries, settings) need no guard.
+
+## 4p. Workout builder
+
+- **Copy a workout.** A new, empty workout offers "Copy a workout" above "Add from library". It opens a searchable sheet of every workout grouped like the menu. Picking one fills the name ("<name> (mine)") only if no name was typed, sets the matching section, and flattens supersets into single rows. The original is never changed.
+- **Fits the plan.** With a goal set, the note under Section says which plan type the workout counts as ("Counts as Strength in your weekly plan, so it can be suggested"). Your own workouts can be suggested by the plan like any other in their type.
+- **Builder rows** use a fixed grid (number, name, sets, ↑, ✕) so long names wrap inside their column and the buttons never drop to a new line.
+
+## 4q. Sizing and alignment system
+
+One set of sizes for every page, so screens feel like one app. New CSS uses these values and nothing in between.
+
+- **Spacing scale:** 4, 8, 12, 16, 24, 32. Page side margin 16. Text inside a group starts 16 in from the group edge, and the large title lines up with that text.
+- **Vertical rhythm:** large title to a card 16, to a search field 12, to its one-line intro 4, to a section header 24. Section header: 24 above, 8 below. Between two cards with no header 24. A note under a card sits 8 below it.
+- **Type:** large title 34 bold; sheet title 22 bold; row title 17; row description 15 grey; section header 13 grey with 24 above and 8 below; notes under a group 13 grey.
+- **Rows:** at least 50 tall with a title only, about 64 with a description. Descriptions in summary cards (This week, Favourites) stay on one line and end in "…". Descriptions in Settings and Browse may wrap to two lines.
+- **Trailing slot.** The right side of a row holds one thing: a value, a chevron, a switch, a compact stepper, or a two-option segmented control. They are centred on the row.
+- **Values line up in a card.** When some rows in a card have a chevron and others don't, values in rows without one are pushed in by the chevron's width (24), so every number sits on one right-hand line. Values use tabular numbers.
+- **Stack, don't squeeze.** A segmented control in a row that has a description, or with three or more options, goes under the text at full width. A description never wraps to three lines because a control is beside it.
+- **Control heights:** segmented controls, steppers and chips are 32 to 36; switches 31; primary buttons 50. Values inside a stepper never wrap.
+- **Icon buttons** (month arrows, "⋯", ↑, ✕) are one 32px grey circle with a 44px tap area. Arrows use the chevron icon, not text characters.
+- **Section header with an action:** the link ("Edit plan") sits on the header's baseline, right aligned, 15 accent, with its tap area padded out.
+- **Calendar:** the month name and arrows sit inside the calendar card, name left, arrows right. Each day is a 40px tap area. Fills are 32px circles in its middle: workout filled, stretching light fill, rest day grey fill. Today adds a 2px accent ring at the 40px edge, so there is a 2px gap in the card colour between the ring and any fill; today's number is 600, accent when there is no fill. The sore dot sits on the top right of the 32px fill. Nothing grows past 40px.
+- **Optical centring.** Icons are centred by what you see, not by their box. Every glyph in a button (+, −, ✕, ↑, ⋯, ‹, ›) is an SVG with display:block, so no font or text baseline moves it; chevron arrows are nudged 1px toward the direction they point. Text in a small shape (rank badges, back-to-back numbers, calendar days) is trimmed to its cap height (`text-box: trim-both cap alphabetic`) and centred on that, which holds in every font, including San Francisco on iPhone. Disclosure chevrons and badges must be within 1px of their row or shape centre. The check measures the drawn ink in three different fonts, because a fix tuned to one font is not a fix.
+- **Alignment lines.** Large title, section headers, row text, notes, legend and the calendar month all start on the same left line (32px on a phone). Values, switches, steppers and progress dots are centred on their row. Exercise rows are the exception: they align to the first line, because names can wrap.
+- **Number fields and steppers.** The value and its unit ("28 kg") are centred as one group: the field grows with the number, it is never a fixed right-aligned box. Tapping the number selects all of it, so typing 140 replaces 28 straight away. Tap + or − for one step. Hold for repeats that speed up after about half a second, so a big change takes a second without typing.
+- **Tab bar.** Five outline icons on a 24 grid with the same 1.8 stroke. Selected and unselected icons keep the same shape and weight; only the colour changes (accent) and a soft accent-tinted pill sits behind the selected tab. No filled or heavier "selected" icon variants.
+- **No hover colours on touch screens.** Hover backgrounds only apply where a real pointer can hover (`@media (hover:hover)`); on phones they stick after a tap and leave rows grey.
+- **Cards have no gaps of their own.** A row that is a `<button>` gets no margin, so the first row of a card touches the card's top edge, with no white strip above it.
+- **One value, never a range.** Sets, reps, time and distance are a single number everywhere ("3×8", "30 min", "25s each"), so editors and chips never wrap. Reps take the low end of a range (progress by adding reps); time and distance take the middle, rounded to 5 (25 m for distance). Old saved ranges are converted on load, and anything typed into an editor is converted on save. Short labels and row descriptions follow the same rule ("10 min", "30 min, easy pace"); only coaching sentences in notes may describe a range.
+
+- **Search fields** filter on every keystroke and never wait for Enter. They turn off autocorrect, auto-capitals and spellcheck, and they update on keyup, composition end and change as well as input, because phone keyboards with word suggestions can skip the input event.
+
+- **Descriptions say what you can't see yet.** A row description tells you why you'd pick it (what it targets, how long, how many), never a preview of the list you get by tapping it. Example: "Hips, hamstrings and calves · 4 stretches", not the stretch names. Progress rows say where you are and which way it's going: "16 kg per hand · up 2 kg since 3 Nov", or the date when there is only one entry. A description never repeats the control beside it (no "Off" next to a switch).
+- **Filters are per visit.** Search text and chip filters on a tab (Library) stay while you look at an exercise and come back, and reset to All when you switch to another tab.
+- **Chip rows fade on both sides.** A scrolling chip row fades over 32px on each edge that has more chips beyond it, left as well as right, and shows no fade on an edge that is at its end.
+- **Chips slide into view.** Tapping a chip in a scrolling chip row scrolls the row so that chip is fully visible with a bit of the next one showing. When a page opens with a chip already selected, the row starts scrolled to it.
+- **One-shot actions leave.** A row that does a one-time thing ("Show tips again") only appears while it has something to do. Tapping it does the thing, the row disappears, and a toast confirms ("Done. Tips will show again"). It comes back once there is something to undo again (a tip dismissed).
+- **Every "Show more" can be undone.** A list that expands in place ("4 more rules", "Show all exercises") ends with the matching collapse row ("Show fewer rules") at the bottom of what it opened, and the spacing between items is the same before and after the fold. Paged lists ("Show older") are the exception: they only add.
+- **Swipe rows are opaque.** The row that slides over a Delete layer always keeps its card background, in every state (pressed, hovered, half swiped), so the red layer never shows through the text.
+- **Swipe back moves the whole page.** During an edge swipe the back link and compact title fade out with the page, so the old page's breadcrumb never lingers on the new one.
+- **A suggestion is a link.** When a page suggests something else ("Want longer? Try the Mobility routine"), it is a tappable row that opens it, not a sentence in a note. Links that do stay inside a sentence never break across lines.
+
+## 4r. Installed app, backups and privacy
+
+The app runs in two places: inside Claude, and as a stand-alone web app added to the home screen. The same file serves both; behaviour that differs is gated by onClaude().
+
+- **Installed app.** A manifest, icons and a service worker make the app installable and usable offline. Pages load network first, so a new version arrives on the next launch; icons, the manifest and exercise illustrations come from the saved copy. Bump VERSION in sw.js with every release.
+- **No sync row outside Claude.** The Data group shows Sync only when account sync exists. A row that can never change is not shown.
+- **Backups are files the person keeps.** "Back up my data" saves one JSON file (app, format, version, exported, state) and offers "Copy as text" as a fallback. "Restore from a backup" accepts the file or pasted text, states what will be replaced, and asks for confirmation (4o). A file that is not a backup gets one plain sentence explaining why.
+- **Backup reminder.** Outside Claude only, after five workouts, when the last backup is 30 or more days old, as the one card on Workouts (gradCard, then bodyCard, then backupCard). "Not now" hides it for seven days.
+- **Privacy and safety page.** Reached from Account and from the welcome screen. It says the app is not medical advice, where data is kept, how to back up and delete, and that health data never leaves the device. Wording follows section 5: plain, no reassurance beyond what is true.
+- **Screen stays on during a workout.** A wake lock is held while a workout is active and released when it ends or the app is hidden.
+- **Version.** Shown as a value row at the end of Account, matching APP_VER and the service worker VERSION.
+
+## 5. Content and voice
+
+- **Plain, short, calm:** "Done for today", "Simpler version", "Make it easier".
+- **Sentence case everywhere.** Exercise names keep their normal capitals.
+- **Numbers before words:** "3×8", "30s", "10 min". Use × for sets, never x. In boxes, chips and bars seconds are "30s"; in sentences write "30 seconds".
+- **Never blame, never push:** "Only if you feel like it", "Stop whenever you need".
+- **Every destructive action** says what will happen and whether it can be undone.
+
+## 6. Accessibility checklist
+
+- [ ] Tap targets are at least 44×44 (row height counts).
+- [ ] Text contrast meets WCAG AA on both `--bg` and `--grp`, in light and dark.
+- [ ] Difficulty, status and done states carry a text label or icon as well as colour.
+- [ ] Every icon-only button has an `aria-label`.
+- [ ] Timers announce phases with sound and vibration, and still show on screen.
+- [ ] No feature needs typing a number when a stepper will do.
+- [ ] Works with Reduce Motion and with larger text (rows wrap, never clip).
+- [ ] Every workout has an easier path: the Simpler version switch, a "Make it easier" swap and Easy Start sessions.
+
+## 7. Adding something new
+
+1. **Check the parts.** Can it be built from existing atoms and molecules? If yes, use them unchanged.
+2. **Pick the template.** If it is a new page, it follows one of the four templates.
+3. **Add a missing part properly.** If a new atom is needed, add it to section 3 with its spec, using only tokens from section 2.
+4. **Check both widths.** Look at it at 390px and 320px, in light and dark, scrolled and not.
+5. **Run the regression script** (every page, every sheet, every workout) and fix anything it reports.

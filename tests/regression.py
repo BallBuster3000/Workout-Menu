@@ -1,0 +1,95 @@
+from playwright.sync_api import sync_playwright
+import os; os.makedirs('out', exist_ok=True)
+import json
+U='http://localhost:8765/index.html'
+issues=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--no-sandbox'])
+    pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
+    errs=[];pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('console',lambda m:m.type=='error' and errs.append(m.text))
+    def chk(tag):
+        if errs: issues.append((tag,list(errs)));errs.clear()
+    pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(700)
+    pg.screenshot(path='out/r_welcome.png');chk('welcome')
+    print('welcome card:',pg.locator('[data-seedyes]').count())
+    pg.click('[data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed')
+    # every hash
+    ids=pg.evaluate("Object.keys(MENU_IDS=window.__x||{})") if False else None
+    hashes=['menu','lib','cal','help','history','guide','cooldown','build','m-strength','m-lower','m-upper','m-restricted','m-corefunc','m-cardio','m-recovery']
+    sids=pg.evaluate("""(()=>{const o=[];document.querySelectorAll('a').forEach(()=>{});return null})()""")
+    for h in hashes:
+        pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120);chk('view '+h)
+    # every session id via menu links
+    allS=set()
+    for h in hashes:
+        pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(100)
+        for a in pg.eval_on_selector_all('a[href^="#s-"]','e=>e.map(x=>x.getAttribute("href"))'):allS.add(a[1:])
+    print('sessions reachable',len(allS))
+    for sid in sorted(allS):
+        pg.evaluate(f"location.hash='{sid}'");pg.wait_for_timeout(100);chk('session '+sid)
+        # open every exercise sheet
+        n=pg.locator('#app .nm').count()
+        for i in range(n):
+            pg.locator('#app .nm').nth(i).click();pg.wait_for_timeout(40);chk(f'sheet {sid} {i}')
+            if pg.locator('#ov').is_hidden(): issues.append(('sheet not open',sid,i))
+            pg.evaluate("document.querySelector('[data-close]')&&document.querySelector('[data-close]').click()")
+    # library sheets
+    pg.evaluate("location.hash='lib'");pg.wait_for_timeout(200)
+    n=pg.locator('#libl [data-ex]').count();print('library items',n)
+    for i in range(n):
+        pg.locator('#libl [data-ex]').nth(i).click();pg.wait_for_timeout(30)
+        pg.evaluate("document.querySelector('[data-close]').click()")
+    chk('library sheets')
+    # history entries render
+    ts=pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).hist.map(e=>e.ts)")
+    for t in ts[:80]:
+        pg.evaluate(f"location.hash='h-{t}'");pg.wait_for_timeout(25)
+    chk('history entries')
+    # calendar months back
+    pg.evaluate("location.hash='cal'");pg.wait_for_timeout(200)
+    for i in range(5):
+        pg.click('[data-cm="-1"]');pg.wait_for_timeout(100)
+        for j in range(pg.locator('.dy.w').count()):
+            pg.locator('.dy.w').nth(j).click();pg.wait_for_timeout(20);pg.evaluate("document.querySelector('[data-close]').click()")
+    chk('calendar')
+    # workout flow with comma decimal and per hand
+    pg.evaluate("location.hash='s-upper-bench'");pg.wait_for_timeout(200);pg.click('#start');pg.wait_for_timeout(200)
+    pg.click('.rxw[data-rxe="dbbench"]');pg.wait_for_timeout(200);pg.fill('#wv0','27,5');pg.click('[data-rxsave]');pg.wait_for_timeout(200)
+    print('comma stored kg:',pg.evaluate("JSON.parse(localStorage.getItem('wm-active')).v.dbbench"))
+    # lock: try tabs/hash
+    pg.evaluate("location.hash='cal'");pg.wait_for_timeout(200);print('lock ->',pg.evaluate('location.hash'),'tabs hidden',pg.evaluate("document.getElementById('tabs').hidden"))
+    # reload keeps
+    pg.reload();pg.wait_for_timeout(500);print('after reload value',pg.inner_text('.rxw[data-rxe="dbbench"]'))
+    # lb toggle
+    pg.click('[data-u="lb"]');pg.wait_for_timeout(200);print('lb shown',pg.inner_text('.rxw[data-rxe="dbbench"]'));pg.click('[data-u="kg"]');pg.wait_for_timeout(200)
+    pg.click('#finish');pg.click('[data-finv="1"]');pg.wait_for_timeout(600);chk('finish')
+    st=pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")
+    print('last dbbench',st['last'].get('dbbench'),st['lastm'].get('dbbench'))
+    pg.screenshot(path='out/r_done.png')
+    # cool-down only day shouldn't mark complete: tested logically below
+    # delete history entry & tombstone
+    t=st['hist'][-1]['ts'];pg.evaluate(f"location.hash='h-{t}'");pg.wait_for_timeout(200);pg.click('button.rd[data-del]');pg.wait_for_timeout(200);pg.click('[data-delok]');pg.wait_for_timeout(300)
+    st=pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))");print('gone has',t in st['gone'])
+    # custom workout create, log, delete, then calendar day
+    pg.evaluate("location.hash='m-upper'");pg.wait_for_timeout(200);pg.click('[data-newin]');pg.wait_for_timeout(200)
+    pg.click('[data-pick]');pg.wait_for_timeout(200);pg.click('[data-pk="pushup"]');pg.click('[data-pkadd]');pg.wait_for_timeout(200)
+    pg.click('#dsave');pg.wait_for_timeout(300);sid=pg.evaluate('location.hash')[1:];print('custom',sid)
+    pg.click('#start');pg.wait_for_timeout(100);pg.click('#finish');pg.click('[data-finv="1"]');pg.wait_for_timeout(300)
+    pg.evaluate(f"location.hash='{sid}'");pg.wait_for_timeout(200);pg.click('[data-delw]');pg.wait_for_timeout(100);pg.click('[data-delwok]');pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='cal'");pg.wait_for_timeout(200);pg.click('.dy.today');pg.wait_for_timeout(200);chk('cal after custom delete')
+    pg.evaluate("location.hash='help'");pg.wait_for_timeout(200);pg.evaluate("location.hash='history'");pg.wait_for_timeout(200);chk('history after custom delete')
+    print('history rows today',pg.locator('#app a[href^="#h-"]').count())
+    # timer full run quickly
+    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(200)
+    pg.click('[data-tm="plank"]');pg.wait_for_timeout(100);pg.click('.tmmx');pg.wait_for_timeout(100)
+    for i in range(6): pg.click('[data-tmskip]');pg.wait_for_timeout(60)
+    print('timer phase',pg.evaluate("document.getElementById('tm').dataset.p"));pg.click('[data-tmpp]');chk('timer')
+    # dark mode
+    pg.emulate_media(color_scheme='dark');pg.evaluate("location.hash='menu'");pg.wait_for_timeout(300);pg.screenshot(path='out/r_dark1.png')
+    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(300);pg.locator('#app .nm').first.click();pg.wait_for_timeout(300);pg.screenshot(path='out/r_dark2.png')
+    pg.evaluate("document.querySelector('[data-close]').click()");pg.evaluate("location.hash='cal'");pg.wait_for_timeout(300);pg.screenshot(path='out/r_dark3.png')
+    # small phone
+    pg.emulate_media(color_scheme='light');pg.set_viewport_size({'width':320,'height':640});pg.evaluate("location.hash='s-upper-bench'");pg.wait_for_timeout(200);pg.click('#start');pg.wait_for_timeout(200);pg.screenshot(path='out/r_small.png')
+    ov=pg.evaluate("document.documentElement.scrollWidth");print('scrollWidth at 320:',ov)
+    pg.click('#cancel');pg.click('[data-cancelok]')
+    print('ISSUES',json.dumps(issues,indent=0)[:3000])

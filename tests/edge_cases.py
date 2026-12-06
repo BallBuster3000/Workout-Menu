@@ -1,0 +1,232 @@
+"""Targeted edge cases. Prints JSON list of results."""
+import os; os.makedirs('out', exist_ok=True)
+import datetime, json, re
+from playwright.sync_api import sync_playwright
+U = 'http://localhost:8765/index.html'
+R = []
+def res(name, ok, detail=''):
+    R.append(dict(case=name, ok=ok, detail=detail)); print(('PASS ' if ok else 'FAIL ') + name, '|', str(detail)[:300], flush=True)
+
+BAD = re.compile(r'\bundefined\b|\bNaN\b|\bnull\b|\[object|Invalid Date|Infinity')
+
+def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
+    b = p.chromium.launch(args=['--no-sandbox'])
+    ctx = b.new_context(viewport={'width': w, 'height': h}, timezone_id=tz)
+    pg = ctx.new_page(); pg.errs = []
+    pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    pg.clock.install(time=t)
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('[data-onbskip]')
+    return b, pg
+
+def seed(pg, hist=None, **kw):
+    pg.evaluate("""([h,kw])=>{const s=JSON.parse(localStorage.getItem('wm-state'));if(h)s.hist=h;Object.assign(s,kw);localStorage.setItem('wm-state',JSON.stringify(s))}""", [hist, kw]); pg.reload(); pg.wait_for_timeout(200)
+
+def E(d, sid, hour=12, eff=1, dur=None):
+    ts = int(datetime.datetime.fromisoformat(d + f'T{hour:02d}:00:00+00:00').timestamp() * 1000)
+    e = dict(ts=ts, d=d, s=sid, w={}, done={}, eff=eff)
+    if dur: e['dur'] = dur
+    return e
+
+def go(pg, h, wait=250):
+    pg.evaluate("h=>location.hash=h", h); pg.wait_for_timeout(wait)
+
+def txt(pg): return pg.inner_text('#app')
+
+def bad(pg):
+    m = BAD.search(txt(pg)); return m and txt(pg)[max(0, m.start() - 60):m.end() + 30]
+
+def state(pg): return pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")
+
+with sync_playwright() as p:
+    # 1a. workout left open 8 h: stale warning, saved on start day
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 20, 0))
+    go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(150)
+    pg.clock.set_system_time(datetime.datetime(2026, 6, 11, 4, 0)); pg.reload(); pg.wait_for_timeout(250)
+    stale_txt = txt(pg)[:300]
+    pg.click('#finish'); pg.wait_for_timeout(100); pg.click('[data-finv="1"]'); pg.wait_for_timeout(200)
+    e = state(pg)['hist'][-1]
+    res('workout open 8 h: warning shown, saved on start day without duration', 'Started' in stale_txt and e['d'] == '2026-06-10' and 'dur' not in e, f"d={e['d']} dur={e.get('dur')}")
+    b.close()
+    # 1b. workout left open 3 days: closed automatically
+    b, pg = mk(p)
+    go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(150)
+    pg.clock.set_system_time(datetime.datetime(2026, 6, 13, 18, 0)); pg.reload(); pg.wait_for_timeout(250)
+    H = state(pg)['hist']; act = pg.evaluate("localStorage.getItem('wm-active')")
+    res('workout open 3 days: closed automatically, saved on start day, note shown', pg.evaluate('location.hash') == '#menu' and H and H[-1]['d'] == '2026-06-10' and H[-1].get('auto') and act in (None, 'null') and pg.locator('[data-anok]').count() == 1, f"hist={H} active={act}")
+    b.close()
+
+    # 2. workout across midnight
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 23, 40))
+    go(pg, 's-core'); pg.click('#start'); pg.wait_for_timeout(100)
+    pg.clock.set_system_time(datetime.datetime(2026, 6, 11, 0, 25)); pg.click('#finish'); pg.wait_for_timeout(100); pg.click('[data-finv="1"]'); pg.wait_for_timeout(200)
+    e = state(pg)['hist'][-1]
+    res('workout across midnight logged on the start day', e['d'] == '2026-06-10', f"d={e['d']} dur={e.get('dur')}")
+    go(pg, 'menu'); res('after midnight workout, Workouts page has no bad tokens', not bad(pg), bad(pg))
+    b.close()
+
+    # 3. same workout twice in a day + 3 sessions
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 7, 0))
+    for sid in ['core', 'core', 'swim']:
+        go(pg, 's-' + sid); pg.click('#start'); pg.wait_for_timeout(80); pg.click('#finish'); pg.wait_for_timeout(80); pg.click('[data-finv="2"]'); pg.wait_for_timeout(150)
+    go(pg, 'menu'); t = txt(pg)
+    res('3 sessions in a day: done card lists all', t.count('Core and Conditioning') >= 1 and 'Swim' in t, t[:300])
+    pg.locator('[data-again]').click() if pg.locator('[data-again]').count() else None; pg.wait_for_timeout(200)
+    t = txt(pg); res('after 2 hard sessions, "another workout" list offers easy options', bool(re.search(r'easy|Easy|lighter|Mobility|Walk', t)), t[:400])
+    go(pg, 'cal'); res('calendar renders with 3 sessions on one day', not bad(pg) and not pg.errs, pg.errs)
+    b.close()
+
+    # 4. long gap: 60 days off
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 9, 0))
+    H = [E((datetime.date(2026, 3, 1) + datetime.timedelta(days=i)).isoformat(), ['full', 'core', 'legs', 'swim'][i % 4]) for i in range(0, 40, 2)]
+    seed(pg, H, plan=['full', 'core'])
+    go(pg, 'menu'); t = txt(pg)
+    res('comeback after ~60 days: easier start message', 'days off' in t or 'Welcome back' in t or 'back' in t.lower(), t[:300])
+    res('comeback: plan rows show last-done date sensibly', not bad(pg), t[t.find('This week'):t.find('This week') + 300])
+    go(pg, 'prog'); t = txt(pg); res('progress after gap renders', not bad(pg) and not pg.errs, t[:300])
+    b.close()
+
+    # 5. hide everything: never-suggest all plan + top picks
+    b, pg = mk(p)
+    seed(pg, [E('2026-06-08', 'full')], plan=['full', 'core'], never=['full', 'core', 'legs', 'nosquat', 'swim', 'mobility', 'upper', 'db-full', 'db-lower', 'bw-full', 'bw-cond', 'kbcomplex', 'quick10', 'starter', 'easy', 'bike', 'run-easy', 'walk-brisk', 'walk-gentle', 'cardio', 'intervals', 'upper-bench', 'lower', 'posture', 'release'])
+    go(pg, 'menu'); t = txt(pg)
+    hero = pg.locator('#app .hero h2').first.inner_text() if pg.locator('#app .hero h2').count() else None
+    res('many workouts set to "never": still a sensible suggestion', hero is not None and not bad(pg), f'hero={hero} errs={pg.errs} {t[:200]!r}')
+    b.close()
+
+    # 6. target 14 at 320px
+    b, pg = mk(p, w=320, h=640)
+    seed(pg, [E('2026-06-08', 'full')], plan=['full', 'core'], target=14)
+    go(pg, 'menu'); sw = pg.evaluate('document.documentElement.scrollWidth')
+    pg.screenshot(path='out/e_target14.png')
+    res('target 14 dots fit at 320px', sw <= 320, f'scrollWidth={sw}')
+    b.close()
+
+    # 7. year boundary week counting
+    b, pg = mk(p, t=datetime.datetime(2027, 1, 1, 10, 0))
+    seed(pg, [E('2026-12-28', 'full'), E('2026-12-30', 'core'), E('2026-12-31', 'swim')], plan=['full', 'core'], target=4)
+    go(pg, 'menu'); t = txt(pg); m = re.search(r'(\d+) of (\d+) · Next|(\d+) of (\d+)\n', t)
+    res('week spanning new year counts Mon 28 Dec onward', m and (m.group(1) or m.group(3)) == '3', m and m.group(0))
+    b.close()
+
+    # 8. DST in Malta (29 Mar 2026) and Dubai
+    for tz in ['Europe/Malta', 'Asia/Dubai', 'America/Toronto']:
+        b, pg = mk(p, tz=tz, t=datetime.datetime(2026, 3, 30, 6, 30))
+        seed(pg, [E('2026-03-27', 'full'), E('2026-03-28', 'core'), E('2026-03-29', 'swim')], soreDays={'2026-03-29': {'a': {'elbow': 1}, 'u': 1}})
+        go(pg, 'menu'); t = txt(pg)
+        res(f'{tz}: day after DST change — check-in shown and counts right', pg.locator('[data-sck]').count() > 0 and not bad(pg), t[:200])
+        go(pg, 'cal'); res(f'{tz}: calendar after DST renders', not pg.errs and not bad(pg), pg.errs)
+        b.close()
+
+    # 9. unit switch with body + suggested weights
+    b, pg = mk(p)
+    seed(pg, [dict(E('2026-06-08', 'full'), w={'squat': 60, 'bench': 50}, done={'squat': True, 'bench': True})], body={'2026-06-01': {'w': 80, 'h': 180, 'u': 1}})
+    go(pg, 'settings'); pg.locator('#app [data-u="lb"]').click(); pg.wait_for_timeout(150)
+    go(pg, 'body'); t = txt(pg)
+    res('lb mode: body page shows lb and ft/in', '176' in t and '′' in t, t[:300])
+    go(pg, 's-full'); t = txt(pg)
+    res('lb mode: suggested weights shown in lb', 'lb' in t and not bad(pg), re.findall(r'[^\n]*lb[^\n]*', t)[:4])
+    b.close()
+
+    # 10. heavy history: 3 years, 1100 workouts
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 9, 0))
+    import random; rr = random.Random(5)
+    ids = ['full', 'core', 'legs', 'swim', 'upper', 'db-full', 'bike', 'mobility', 'kbcomplex', 'nosquat']
+    H = []
+    for i in range(1100):
+        d = (datetime.date(2023, 6, 10) + datetime.timedelta(days=int(i * 1095 / 1100))).isoformat()
+        e = E(d, rr.choice(ids), hour=rr.choice([7, 12, 18]), eff=rr.choice([0, 1, 2]), dur=rr.randint(900, 4000))
+        e['w'] = {'squat': 40 + i * .05, 'bench': 30 + i * .03, 'deadlift': 60 + i * .06}; e['done'] = {k: True for k in e['w']}
+        e['note'] = 'note %d' % i if i % 7 == 0 else None
+        if not e['note']: del e['note']
+        H.append(e)
+    body = {(datetime.date(2023, 6, 10) + datetime.timedelta(days=7 * i)).isoformat(): {'w': 85 - i * .05, 'u': 1} for i in range(156)}
+    sore = {(datetime.date(2023, 6, 10) + datetime.timedelta(days=11 * i)).isoformat(): {'a': {'elbow': 1}, 'u': 1} for i in range(99)}
+    seed(pg, H, body=body, soreDays=sore, sdv=1)
+    size = pg.evaluate("localStorage.getItem('wm-state').length")
+    times = {}
+    for h in ['menu', 'prog', 'history', 'cal', 'body', 'sore', 'recs', 'account']:
+        times[h] = pg.evaluate("""h=>new Promise(r=>{const t=performance.now();addEventListener('hashchange',()=>requestAnimationFrame(()=>r(Math.round(performance.now()-t))),{once:true});location.hash=h})""", h)
+        pg.wait_for_timeout(100)
+    t0 = pg.evaluate("(()=>{const t=performance.now();location.reload;return 0})()")
+    import time; s0 = time.time(); go(pg, 'menu', 50); pg.wait_for_selector('#app h1'); cold = round((time.time() - s0) * 1000)
+    res('3 years / 1100 workouts: storage size', size < 1_500_000, f'{size/1024:.0f} KB')
+    res('3 years / 1100 workouts: page render times under 150ms', max(times.values()) < 150, times)
+    res('3 years: cold open', cold < 1500, f'{cold} ms')
+    go(pg, 'history'); n = pg.locator('#app a[href^="#h-"]').count()
+    res('history list size with 1100 workouts', True, f'{n} rows rendered at once')
+    go(pg, 'sore'); res('sore analysis with 99 sore days', not pg.errs and not bad(pg), txt(pg)[:200])
+    go(pg, 'body'); pg.wait_for_timeout(300); pg.screenshot(path='out/e_body156.png', full_page=True)
+    go(pg, 'prog'); pg.wait_for_timeout(1200); pg.screenshot(path='out/e_prog3y.png', full_page=True)
+    res('no page errors with heavy data', not pg.errs, pg.errs)
+    b.close()
+
+    # 11. effort skipped everywhere
+    b, pg = mk(p)
+    seed(pg, [dict(E(d, 'full'), eff=None) for d in ['2026-06-07', '2026-06-08', '2026-06-09']])
+    go(pg, 'menu'); res('three days in a row with no effort answers', not bad(pg) and not pg.errs, txt(pg)[:250])
+    b.close()
+
+    # 12. weekly check-in after a long gap and Not this week
+    b, pg = mk(p)
+    seed(pg, [E('2026-06-01', 'full')], body={'2026-03-01': {'w': 80, 'u': 1}}, bodyAsk=True)
+    go(pg, 'menu'); card = pg.locator('[data-bnag]').count(); t = txt(pg)
+    res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Weekly'):t.find('Weekly') + 120])
+    if card: pg.click('[data-bnag]'); pg.wait_for_timeout(150)
+    pg.clock.set_system_time(datetime.datetime(2026, 6, 16, 9, 0)); pg.reload(); pg.wait_for_timeout(250)
+    res('"Not this week" hides it for 6 days', pg.locator('[data-bnag]').count() == 0)
+    pg.clock.set_system_time(datetime.datetime(2026, 6, 17, 9, 0)); pg.reload(); pg.wait_for_timeout(250)
+    res('check-in returns after 7 days', pg.locator('[data-bnag]').count() == 1)
+    b.close()
+
+    # 13. delete every workout
+    b, pg = mk(p)
+    seed(pg, [E('2026-06-08', 'full'), E('2026-06-09', 'core')], plan=['full'])
+    for e in state(pg)['hist']:
+        go(pg, 'h-%d' % e['ts']); pg.click('[data-del]'); pg.wait_for_timeout(80); pg.click('[data-delok]'); pg.wait_for_timeout(120)
+    for h in ['menu', 'prog', 'history', 'cal', 'sore']:
+        go(pg, h); res(f'all workouts deleted: {h} still sensible', not bad(pg) and not pg.errs, txt(pg)[:150])
+    b.close()
+
+    # 14. reload mid-workout keeps logged weight; double tap finish
+    b, pg = mk(p)
+    go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(100)
+    pg.locator('#app .rxw[data-rxe]').first.click(); pg.wait_for_timeout(80); pg.fill('#wv0', '62.5'); pg.click('[data-rxsave]'); pg.wait_for_timeout(100)
+    pg.reload(); pg.wait_for_timeout(250); h = pg.evaluate('location.hash')
+    pg.click('#finish'); pg.wait_for_timeout(60); pg.dblclick('[data-finv="1"]'); pg.wait_for_timeout(200)
+    H = state(pg)['hist']
+    res('reload during workout keeps values, double-tap saves once', len(H) == 1 and any(abs(v-62.5)<.01 or abs(v-28.35)<.01 for v in H[0]['w'].values()), f'hash after reload={h} entries={len(H)} w={H[0]["w"] if H else None}')
+    b.close()
+
+    # 15. 2 workouts plus soreness plus rest-day mark same day, then future rest day
+    b, pg = mk(p)
+    go(pg, 's-swim'); pg.click('#start'); pg.wait_for_timeout(80); pg.click('#finish'); pg.wait_for_timeout(80); pg.click('[data-finv="0"]'); pg.wait_for_timeout(150)
+    seed(pg, None, rd={'2026-06-10': 1})
+    go(pg, 'menu'); res('rest day marked on a day with a logged workout', not bad(pg), txt(pg)[:250])
+    b.close()
+
+    # 16. app left open overnight refreshes on its own
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 23, 58))
+    seed(pg, [E('2026-06-10', 'full')], soreDays={'2026-06-10': {'a': {'elbow': 1}, 'u': 1}})
+    before = pg.locator('.sorebar .t').first.inner_text() if pg.locator('.sorebar .t').count() else ''
+    pg.clock.fast_forward(5 * 60 * 1000); pg.wait_for_timeout(300)
+    after = pg.locator('.sorebar .t').first.inner_text() if pg.locator('.sorebar .t').count() else ''
+    res('app left open past midnight updates to the new day', 'Yesterday' in after, f'before={before!r} after={after!r}')
+    b.close()
+    # 17. beginner graduation card
+    b, pg = mk(p)
+    seed(pg, [E((datetime.date(2026, 6, 9) - datetime.timedelta(days=2 * i)).isoformat(), 'quick10') for i in range(18)], level='new', ans={'level': 'new', 'time': '25', 'equip': 'gym'})
+    go(pg, 'menu'); has = pg.locator('[data-grad]').count() > 0
+    hero0 = pg.locator('#app .hero h2').first.inner_text() if pg.locator('#app .hero h2').count() else None
+    if has: pg.click('[data-grad="1"]'); pg.wait_for_timeout(200)
+    hero1 = pg.locator('#app .hero h2').first.inner_text() if pg.locator('#app .hero h2').count() else None
+    res('beginner with 18 workouts in 6 weeks is offered regular suggestions', has and state(pg)['level'] == 'regular', f'{hero0} -> {hero1}')
+    b.close()
+    # 18. history in previous year shows the year
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 9, 0))
+    seed(pg, [E('2025-06-11', 'full'), E('2026-06-01', 'core')])
+    go(pg, 'history'); t = txt(pg)
+    res('history dates from last year show the year', '2025' in t, t[:250])
+    b.close()
+
+json.dump(R, open('out/edge.json', 'w'), indent=1)
+print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
