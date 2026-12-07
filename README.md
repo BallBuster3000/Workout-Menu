@@ -51,26 +51,23 @@ Account, then "Back up my data", saves a backup file (or copies it as text). The
 
 ## Releasing a new version
 
-1. Change `APP_VER` in index.html and `VERSION` in sw.js to the same new number.
-2. If you add or rename an illustration in img/, the list in sw.js must match; regenerate it with:
+Every push to `main` runs the release gate on GitHub Actions ("Test and deploy"). If it passes, the app is published to GitHub Pages; if it fails, the live app stays on the last good version. Pull requests run the gate without publishing. GitHub Pages must be set to Source: GitHub Actions (Settings, Pages).
+
+1. Change `APP_VER` in index.html and `VERSION` in sw.js to the same new number. The gate fails if they differ.
+2. If you add or rename an illustration in img/, regenerate the list in sw.js (the gate fails if it is out of date):
    `python3 -c "import os,json;print(json.dumps(sorted('./img/'+f for f in os.listdir('img'))))"`
-3. Run the tests (below).
-4. Push or upload the files. Phones pick up the new version the next time the app is opened with a connection, and use it from the launch after that.
+3. Run `python3 tests/run_ci.py` locally.
+4. Push. Phones pick up the new version the next time the app is opened with a connection, and use it from the launch after that.
 
 ## Running the tests
 
 ```
 pip install playwright && python3 -m playwright install chromium
-python3 -m http.server 8765        # in this folder, in a second terminal
-cd tests
-python3 regression.py              # every page, sheet and workout; expect "ISSUES []"
-python3 edge_cases.py              # 41 edge cases; expect PASS on each
-python3 install_offline_backup.py  # manifest, offline reload, backup and restore
-python3 gestures.py; python3 drag_reorder.py; python3 fuzz.py; python3 centring.py; python3 performance.py
-python3 simulate_300_days.py grandma out/grandma.json && python3 analyse_simulation.py out/grandma.json
+python3 tests/run_ci.py            # release gate: static checks, regression, edge cases, offline and backup
+python3 tests/run_ci.py --quick    # static checks only, a few seconds
 ```
 
-Screenshots are written to tests/out/.
+The other scripts in tests/ (gestures, drag, fuzz, centring, performance, the 300-day simulation) are run by hand: start `python3 -m http.server 8765` in this folder, then run them from tests/. Screenshots are written to tests/out/.
 
 ## Known limits of this version
 
