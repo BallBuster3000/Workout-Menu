@@ -255,3 +255,45 @@ with sync_playwright() as p:
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
+
+# ---- suggestion logic, content and wording checks ----
+with sync_playwright() as p:
+    D = lambda n: (datetime.date(2026, 6, 10) - datetime.timedelta(days=n)).isoformat()
+    # soreness: different areas on consecutive days are not one run
+    b, pg = mk(p)
+    seed(pg, [E(D(5), 'full')], soreDays={D(2): {'a': {'elbow': 1}, 'u': 1}, D(1): {'a': {'knee': 1}, 'u': 1}, D(0): {'a': {'elbow': 1, 'knee': 1}, 'u': 1}})
+    go(pg, 'menu'); t = txt(pg)
+    res('soreness doctor warning ignores different areas on different days', 'days running' not in t, t[:200])
+    seed(pg, None, soreDays={D(2): {'a': {'knee': 1}, 'u': 1}, D(1): {'a': {'knee': 1}, 'u': 1}, D(0): {'a': {'knee': 1}, 'u': 1}})
+    go(pg, 'menu'); t = txt(pg)
+    res('soreness doctor warning shows for the same area 3 days running', '3 days running' in t, t[:200])
+    b.close()
+    # soreness log: more than 8 periods starts with 6 rows and Show all
+    b, pg = mk(p)
+    seed(pg, [E(D(30), 'full')], soreDays={D(2 * i + 1): {'a': {'elbow': 1}, 'u': 1} for i in range(10)})
+    go(pg, 'sore'); n0 = pg.locator('#app [data-day]').count(); sa = pg.locator('[data-soremore]').count()
+    pg.click('[data-soremore]'); pg.wait_for_timeout(200); n1 = pg.locator('#app [data-day]').count()
+    res('soreness log with more than 8 entries starts with 6 and Show all', n0 == 6 and sa == 1 and n1 == 10, f'{n0} {sa} {n1}')
+    b.close()
+    # tips row stays after reset
+    b, pg = mk(p)
+    seed(pg, None, tips={'a': 1}); go(pg, 'settings'); pg.click('[data-tipsr]'); pg.wait_for_timeout(300)
+    res('Show tips again row becomes Tips are on', 'Tips are on' in txt(pg), txt(pg)[:200])
+    b.close()
+    # workout page shows the year for older dates; builder title sentence case
+    b, pg = mk(p)
+    e = E('2025-06-11', 'full'); seed(pg, [e]); go(pg, 'h-' + str(e['ts']))
+    res('workout page shows the year for last year', '2025' in txt(pg), txt(pg)[:200])
+    go(pg, 'build'); res('builder title is sentence case', 'New workout' in txt(pg) and 'New Workout' not in txt(pg), txt(pg)[:100])
+    b.close()
+    # stage 2: no Why this? or favourites in the options sheet
+    b, pg = mk(p)
+    seed(pg, [E(D(i), 'full') for i in (1, 2, 3)], level='regular'); go(pg, 'menu')
+    st = pg.evaluate('document.body.dataset.st')
+    if pg.locator('.sgm:visible').count():
+        pg.locator('.sgm:visible').first.click(); pg.wait_for_timeout(300); t = pg.inner_text('body')
+        res('stage 2 options sheet has no Why this? or favourites', st == '2' and 'Why this?' not in t and 'favourites' not in t and 'Add to plan' not in t, f'st={st}')
+    else: res('stage 2 options sheet has no Why this? or favourites', False, f'no options button, st={st}')
+    b.close()
+json.dump(R, open('out/edge.json', 'w'), indent=1)
+print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
