@@ -116,7 +116,7 @@ with sync_playwright() as p:
                 pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.goal={main:'muscle',second:'move',adj:{}};s.goalAt=Date.now();localStorage.setItem('wm-state',JSON.stringify(s))}")
             log['onboarding'] = pg.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('wm-state'));return {goal:s.goal,plan:s.plan,level:s.level,ans:s.ans,showAll:s.showAll,bodyAsk:s.bodyAsk}})()")
         else:
-            pg.click('[data-onbskip]')
+            pg.click('.panel [data-onbskip]')
     except Exception as e:
         finding(0, 'harness', 'onboarding failed: ' + str(e)[:200])
     pg.wait_for_timeout(200)

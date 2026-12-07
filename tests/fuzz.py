@@ -11,7 +11,7 @@ with sync_playwright() as p:
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:200]))
     pg.on('dialog',lambda d:d.dismiss())
     pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(400)
-    pg.click('[data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(200)
+    pg.click('.panel [data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(200)
     if pg.locator('[data-seedyes]').count():pg.click('[data-seedyes]');pg.wait_for_timeout(300)
     base=pg.evaluate("localStorage.getItem('wm-state')")
     # collect routes

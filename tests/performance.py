@@ -5,7 +5,7 @@ import sys
 U=sys.argv[1] if len(sys.argv)>1 else U
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--no-sandbox']);pg=b.new_page(viewport={'width':390,'height':844});pg.on('pageerror',lambda e:print('ERR',e))
-    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);pg.click('[data-onbskip]')
+    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);pg.click('.panel [data-onbskip]')
     pg.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.tips={start:1,edit:1,live:1,week:1,sg:1,hist:1};s.goal={main:'muscle',second:'move'};s.showAll=true;
     const ids=['full','swim','db-lower','core','mobility','upper-bench','lower-squat','intervals','func'];s.hist=[];s.soreDays={};
     for(let n=1;n<1100;n++){const x=new Date();x.setDate(x.getDate()-Math.floor(n*0.9));const d=x.toISOString().slice(0,10);s.hist.push({ts:x.getTime()-n*1000,d,s:ids[n%9],dur:2400,eff:n%3+1,w:{squat:60+n%20,goblet:20+n%8,bench:50+n%15,dbrdl:16},ws:{}});if(n%17==0)s.soreDays[d]={a:{knee:1},u:1}}

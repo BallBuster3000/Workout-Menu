@@ -1,6 +1,6 @@
 # Workout Menu: privacy and safety
 
-Version 1.0.0. This statement matches the "Privacy and safety" page in the app.
+Version 1.0.3. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 
@@ -8,9 +8,9 @@ The app suggests general exercise ideas. It is not medical advice and does not r
 
 ## Your data
 
-Your workouts, body records and settings are saved only on this device, in the browser storage that belongs to the app. Nothing is sent to a server. There is no account, no analytics, no tracking and no advertising. The app loads no code or fonts from other websites.
+Your workouts, body records and settings are saved only on this device, in the browser storage that belongs to the app. Nothing is sent to a server. There is no account, no analytics, no tracking and no advertising. Your first name, if you give it, stays on this phone and is part of your backup file. The app loads no code or fonts from other websites.
 
-When the app is used inside Claude, the same data is also saved in your Claude account, private to you.
+When the app is used inside Claude, the same data is also saved in your Claude account, private to you. Your first name, if you give it, is saved with them.
 
 ## Backups and deleting
 

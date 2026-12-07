@@ -7,7 +7,7 @@ with sync_playwright() as p:
     pg.goto(U);pg.wait_for_timeout(800)
     print('sw',pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r&&!!r.active)"))
     m=pg.evaluate("fetch('manifest.webmanifest').then(r=>r.json())");print('manifest ok',m['short_name'],len(m['icons']))
-    pg.tap('[data-onbskip]');pg.wait_for_timeout(300)
+    pg.tap('.panel [data-onbskip]');pg.wait_for_timeout(300)
     # seed 6 workouts 40 days ago
     pg.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.tips={start:1,edit:1,live:1,week:1,sg:1,hist:1};const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return x.toISOString().slice(0,10)};s.hist=[40,38,35,33,30,20].map(n=>({ts:Date.now()-n*864e5,d:d(n),s:'full',dur:2000}));localStorage.setItem('wm-state',JSON.stringify(s))}""")
     pg.reload();pg.wait_for_timeout(600)
