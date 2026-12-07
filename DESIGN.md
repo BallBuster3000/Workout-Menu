@@ -33,11 +33,12 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 | `--thumb` | #FFFFFF | #636366 | The raised selected segment |
 | `--grp2` | #F2F2F7 | #2C2C2E | A grouped list inside a sheet |
 | `--hover` / `--press` | #F2F2F6 / #E5E5EA | #252527 / #2C2C2E | Row hover (mouse only) and pressed rows |
-| `--inv` / `--on-inv` / `--acc-inv` | #1C1C1E / #FFF / #3CC4B4 | #F2F2F2 / #111 / #0E7C72 | Toasts: inverted surface, its text and its Undo link |
-| `--acc` | #0E7C72 | #3CC4B4 | **Teal.** Links, selected states, done, workout days, charts, rank 1, Easy |
+| `--inv` / `--on-inv` / `--acc-inv` | #1C1C1E / #FFF / #3CC4B4 | #F2F2F2 / #111 / #0B786E | Toasts: inverted surface, its text and its Undo link |
+| `--acc` | #0B786E | #3CC4B4 | **Teal.** Links, selected states, done, workout days, charts, rank 1, Easy |
 | `--acc-1/2/3` | #E6F3F1 / #C4E5DF / #8FCFC5 | #0F2B28 / #164640 / #22685F | Teal tints: done card, stretching-only days, Easy tag |
 | `--on-acc` | #FFFFFF | #03211E | Text and ticks on a solid teal fill |
-| `--alt` | #C9553C | #FF8B72 | **Coral (complement).** Sore and pain, Hard tag, End and Delete, timer work phase |
+| `--on-alt` | #FFFFFF | #111111 | Text on a solid coral fill (Delete, End, swipe Delete). White on the light coral is 6.0:1; dark text on the dark coral is 8.5:1 |
+| `--alt` | #A8432D | #FF8B72 | **Coral (complement).** Sore and pain, Hard tag, End and Delete, timer work phase |
 | `--alt-1` | #FBEBE6 | #3A1D16 | Coral tint: Hard tag, sore banners |
 
 `--ok`, `--green`, `--red` and `--orange` are kept only as aliases (`--ok`/`--green` → teal, `--red`/`--orange` → coral) so older rules resolve to the pair.
@@ -48,7 +49,9 @@ Rules:
 - **Tints before solids.** Large areas use the lightest tint (`-1`); solid teal or coral is for small marks only (dots, ticks, badges, one bar series).
 - **Difficulty** reads as a scale across the pair: Easy = teal tint, Moderate = neutral, Hard = coral tint, always with the 1–3 bar icon and a word, so colour is never the only signal.
 - **Primary buttons stay black (white in dark mode).** Colour is not needed to make the main action stand out.
-- **Dark mode** uses its own lighter values of the same two hues; text on a solid fill switches to `--on-acc`.
+- **Dark mode** uses its own lighter values of the same two hues; text on a solid fill switches to `--on-acc` (teal) or `--on-alt` (coral). White on the dark-mode teal or coral fails 4.5:1, so never hard-code white or black on a solid fill.
+- **Contrast.** Coral text is at least 4.5:1 on `--grp`, `--bg`, `--alt-1`, `--hover` and `--press` in both themes. Teal and neutral text follow the same floor.
+- **One exception to token fills:** the exercise figure `.fig` is a black pictogram drawn on a white panel in both themes (the images are not recoloured), so it sets its own white background and `#111` ink.
 - A new colour needs a design-guide change first. Do not add a hex value or a `light-dark()` pair in a component; every fill is a token. The only exception is the iOS switch track.
 
 ### Typography
@@ -101,10 +104,10 @@ Colour and type work together:
 
 ### Motion
 
-- **Durations:** 120 ms for a press, 250–400 ms for entering, 2.6–3 s for slow breathing loops.
-- **Easing:** `cubic-bezier(.2,.8,.2,1)` for entering, `ease-in-out` for loops.
+- **Durations:** 120 ms for a press, 250–400 ms for entering, 2.6–3 s for slow breathing loops (the done checkmark runs at 3 s).
+- **Easing:** `cubic-bezier(.2,.8,.2,1)` for entering (no overshoot or bounce curves), `ease-in-out` for loops.
 - **Animate only on arrival.** Toggling something on the same page does not replay entrance animations.
-- **Loops are rare and small:** the done checkmark and the live dot. Today's ring in the calendar does not animate. A pulsing ring must stay inside its own space, never over a neighbour.
+- **Loops are rare and small:** the done checkmark and the live dot. The done card background, the week-strip dots and the timer buttons never loop. Today's ring in the calendar does not animate. A pulsing ring must stay inside its own space, never over a neighbour.
 - **`prefers-reduced-motion`** turns all of it off.
 
 ## 3. Atomic design
@@ -119,8 +122,8 @@ Build upward. A page is never styled directly; it is made of organisms, which ar
 | Secondary button `.btn.lt2` | Same size, light grey background |
 | Destructive button `.btn.red` | Same size, red background. Only inside a confirm sheet |
 | Button pair | Two buttons side by side always share one row with **equal width and height** (`flex: 1 1 0`, 50 tall), with a 10 gap and no extra top margin. Secondary (Back, Skip, Cancel) goes on the left and primary (Next, Save, Pause) on the right. Stacked pairs use full width with a 10 gap |
-| Text button `.lnk`, `.txtbtn` | Accent (or red for End), no background, 44 tap height |
-| Round icon button `.tmb`, `.ib`, `.x`, `.calb` | 32 diameter with a 44 tap area, `--neu` fill, glyph drawn as SVG (never a text character). Play is solid accent |
+| Text button `.lnk`, `.txtbtn` | Accent (or red for End), no background, 44 tap height. A link smaller than 44 keeps its look and gains the area with an invisible `::after` |
+| Round icon button `.tmb`, `.ib`, `.x`, `.calb`, `.tmr button`, `.stepper.sm button` | 32 diameter with a 44 tap area (an invisible `::after` with a 6 px inset), `--neu` fill, glyph drawn as SVG (never a text character). Play is solid accent |
 | Value box `.rxb` | `--neu` box, radius 9, one fixed size per page (see 4b), centred tabular numbers and a pencil icon. Means "tap to change" |
 | Segmented control `.choice`, `.seg` | Grey track with a white raised selected segment. Segments are always **equal width**. In a row it fills the control slot (see section 4b); with three or more options it moves under the label at full width. Used only to pick one of several named options, never for on/off |
 | Switch `.sw` | iOS switch, 51 × 31, teal when on. The only control for an on/off setting. The row label says what turns on |
@@ -224,6 +227,7 @@ Only one **dock** is on screen at a time: the tab bar on top-level pages, or the
 - **Measured, not guessed.** The app measures the visible dock's height into `--dock` on every page change and resize. Floating bars sit at `bottom: calc(var(--dock) + 8px)`. Never position a floating bar with a fixed pixel offset from the screen bottom.
 - **Order from the bottom up:** dock → mini timer → toasts. 8 px gap between each layer. Floating bars never cover a dock's buttons.
 - **Width:** floating bars use the same side inset as the content (12–20 px) and the radius of their dock family (16 for the mini timer).
+- **Toast position:** centred on the content column (the screen minus `--rail`), and while the mini timer shows (`body.tmon`) it sits 8 px above the timer, which is 65 tall (`--tmh`).
 - **Content clearance:** when a floating bar is showing, the page gets extra bottom padding so the last row can scroll clear of it.
 - **Text in bars** follows the units rule: seconds are written `30s`, never "sec".
 
