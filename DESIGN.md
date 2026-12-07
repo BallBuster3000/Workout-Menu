@@ -275,6 +275,7 @@ One layout, three widths. Content stays a single reading column; only the column
 - **Finish question.** "How hard was it?" is a dialog opened by Finish workout, not a section on the page. Each answer is a full-width row that saves immediately; "Save without answering" is the escape. Closing the dialog returns to the workout without saving.
 - **Body records.** One entry per date (weight, height, body fat, waist, all optional), stored in kg and cm, shown in the chosen unit (lb uses ft/in and in). Same editing rules as day records (4d): tap an entry to edit or delete it, newest change wins in sync.
 - **Weekly check-in.** A "Weekly check-in" group on Workouts, at most once a week, only when the setting is on: one action row (Log your weight) and one dismiss row (Not this week). The setting is offered at onboarding and in Settings and on the Body page.
+- **First run.** A first-time user (no onboarding done, no answers, no history) is asked the questions whatever page the link opens: on Workouts as the Welcome card, on any other page as the questions sheet over it, and finishing returns to the page they asked for. Anyone with history or onboarding done is never asked.
 - **Onboarding extras.** Optional steps say "Optional" above the title and carry Back, Skip and Next.
 
 ## 4h. Weekly plan and suggestion actions
