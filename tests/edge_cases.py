@@ -7,6 +7,9 @@ R = []
 def res(name, ok, detail=''):
     R.append(dict(case=name, ok=ok, detail=detail)); print(('PASS ' if ok else 'FAIL ') + name, '|', str(detail)[:300], flush=True)
 
+# Naive datetimes would be read in the machine's own time zone; the page runs in UTC, so pin them to UTC.
+def utc(d): return d.replace(tzinfo=datetime.timezone.utc) if d.tzinfo is None else d
+
 BAD = re.compile(r'\bundefined\b|\bNaN\b|\bnull\b|\[object|Invalid Date|Infinity')
 
 def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
@@ -14,7 +17,7 @@ def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
     ctx = b.new_context(viewport={'width': w, 'height': h}, timezone_id=tz)
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
-    pg.clock.install(time=t)
+    pg.clock.install(time=utc(t))
     pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('[data-onbskip]')
     return b, pg
 
@@ -41,7 +44,7 @@ with sync_playwright() as p:
     # 1a. workout left open 8 h: stale warning, saved on start day
     b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 20, 0))
     go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(150)
-    pg.clock.set_system_time(datetime.datetime(2026, 6, 11, 4, 0)); pg.reload(); pg.wait_for_timeout(250)
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 11, 4, 0))); pg.reload(); pg.wait_for_timeout(250)
     stale_txt = txt(pg)[:300]
     pg.click('#finish'); pg.wait_for_timeout(100); pg.click('[data-finv="1"]'); pg.wait_for_timeout(200)
     e = state(pg)['hist'][-1]
@@ -50,7 +53,7 @@ with sync_playwright() as p:
     # 1b. workout left open 3 days: closed automatically
     b, pg = mk(p)
     go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(150)
-    pg.clock.set_system_time(datetime.datetime(2026, 6, 13, 18, 0)); pg.reload(); pg.wait_for_timeout(250)
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 13, 18, 0))); pg.reload(); pg.wait_for_timeout(250)
     H = state(pg)['hist']; act = pg.evaluate("localStorage.getItem('wm-active')")
     res('workout open 3 days: closed automatically, saved on start day, note shown', pg.evaluate('location.hash') == '#menu' and H and H[-1]['d'] == '2026-06-10' and H[-1].get('auto') and act in (None, 'null') and pg.locator('[data-anok]').count() == 1, f"hist={H} active={act}")
     b.close()
@@ -58,7 +61,7 @@ with sync_playwright() as p:
     # 2. workout across midnight
     b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 23, 40))
     go(pg, 's-core'); pg.click('#start'); pg.wait_for_timeout(100)
-    pg.clock.set_system_time(datetime.datetime(2026, 6, 11, 0, 25)); pg.click('#finish'); pg.wait_for_timeout(100); pg.click('[data-finv="1"]'); pg.wait_for_timeout(200)
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 11, 0, 25))); pg.click('#finish'); pg.wait_for_timeout(100); pg.click('[data-finv="1"]'); pg.wait_for_timeout(200)
     e = state(pg)['hist'][-1]
     res('workout across midnight logged on the start day', e['d'] == '2026-06-10', f"d={e['d']} dur={e.get('dur')}")
     go(pg, 'menu'); res('after midnight workout, Workouts page has no bad tokens', not bad(pg), bad(pg))
@@ -172,9 +175,9 @@ with sync_playwright() as p:
     go(pg, 'menu'); card = pg.locator('[data-bnag]').count(); t = txt(pg)
     res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Weekly'):t.find('Weekly') + 120])
     if card: pg.click('[data-bnag]'); pg.wait_for_timeout(150)
-    pg.clock.set_system_time(datetime.datetime(2026, 6, 16, 9, 0)); pg.reload(); pg.wait_for_timeout(250)
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 16, 9, 0))); pg.reload(); pg.wait_for_timeout(250)
     res('"Not this week" hides it for 6 days', pg.locator('[data-bnag]').count() == 0)
-    pg.clock.set_system_time(datetime.datetime(2026, 6, 17, 9, 0)); pg.reload(); pg.wait_for_timeout(250)
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 17, 9, 0))); pg.reload(); pg.wait_for_timeout(250)
     res('check-in returns after 7 days', pg.locator('[data-bnag]').count() == 1)
     b.close()
 
