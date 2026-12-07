@@ -1,10 +1,12 @@
 # Workout Menu: privacy and safety
 
-Version 1.0.3. This statement matches the "Privacy and safety" page in the app.
+Version 1.1.0. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 
-The app suggests general exercise ideas. It is not medical advice and does not replace a doctor, physiotherapist or coach. Stop if something hurts, and check with a professional before you start if you have a health condition, an injury or are pregnant.
+This app gives general exercise information. It is not medical advice and does not replace a doctor, physiotherapist or coach. If you have a health condition or an injury, have fallen recently, are pregnant, or are unsure, ask a doctor or physiotherapist before starting.
+
+Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular heartbeat or unusual breathlessness. If it does not settle with rest, call emergency services. Mild muscle soreness the next day is normal.
 
 ## Your data
 

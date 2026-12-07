@@ -468,6 +468,8 @@ The app runs in two places: inside Claude, and as a stand-alone web app added to
 - **Numbers before words:** "3×8", "30s", "10 min". Use × for sets, never x. In boxes, chips and bars seconds are "30s"; in sentences write "30 seconds".
 - **Never blame, never push:** "Only if you feel like it", "Stop whenever you need".
 - **Every destructive action** says what will happen and whether it can be undone.
+- **Session notes and health wording.** A workout may carry one short note under its tags. It says how to do the session and how to progress, in plain sentences. When a session follows a published programme the note may say "Based on the Otago programme" and nothing more. It never says it treats, prevents or cures anything, never names a disease in a title, and never cites trials. A session with hard effort says who should ask a doctor first. Safety text in the app and in PRIVACY.md is the same, word for word.
+- **Beginner and new-user sessions.** A session marked for people who are not new (level 3, or flagged `nonew`) and the Full Body variants for regular users are never suggested to someone who answered "new". Interval sessions keep their bout lengths at every level; only the number of rounds changes. A substituted exercise keeps the session's own time.
 
 ## 6. Accessibility checklist
 

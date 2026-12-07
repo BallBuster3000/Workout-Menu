@@ -541,5 +541,128 @@ with sync_playwright() as p:
     b.close()
 upd_srv.shutdown()
 
+# ---- Beginner sessions (1.1.0) ------------------------------------------------------------
+# The app script is a closure, so a scratch copy of index.html exposes the internals for these checks only.
+def harness_copy():
+    L = open('../index.html').read().split('\n')
+    i = max(k for k, l in enumerate(L) if l == '}')
+    L.insert(i, "window.__t={S,EX,META,POSE,WG,MENU,itemsOf0,buildPlan,recommend,ranked,discover,getState:()=>state,persist};")
+    os.makedirs('out', exist_ok=True); open('out/_harness.html', 'w').write('\n'.join(L))
+harness_copy()
+UH = 'http://localhost:8765/tests/out/_harness.html'
+
+def mkh(p, w=390):
+    b = p.chromium.launch(args=['--no-sandbox'])
+    pg = b.new_context(viewport={'width': w, 'height': 844}, timezone_id='UTC').new_page(); pg.errs = []
+    pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    pg.clock.install(time=utc(datetime.datetime(2026, 6, 1, 9, 0)))
+    pg.goto(UH); pg.evaluate('localStorage.clear()'); pg.goto(UH); pg.wait_for_timeout(300)
+    if pg.locator('.panel [data-onbskip]').count(): pg.click('.panel [data-onbskip]'); pg.wait_for_timeout(150)
+    return b, pg
+
+NEWS = ['walk-int', 'balance', 'db-start', 'gym-start', 'int-4x4', 'soccer-warm']
+CHANGED = NEWS + ['starter', 'quick10', 'chair', 'bw-full', 'walk-gentle', 'walk-brisk', 'swim', 'bike', 'easy', 'intervals']
+NEWEX = ['fastwalk', 'bwsquat', 'legpress', 'chestpress', 'cablerow', 'tandemst', 'onelegst', 'tandemwalk', 'sidewalk', 'toeraise', 'sidehip', 'minisq', 'nordic', 'slstance']
+
+with sync_playwright() as p:
+    b, pg = mkh(p)
+    r = pg.evaluate("""(a)=>{const[T,ids,ex]=[window.__t,a[0],a[1]],o={missing:[],range:[],pose:[],wg:[]};
+      const flat=l=>l.flatMap(i=>i.ss?i.items:[i]);
+      for(const id of ids){const s=T.S[id];if(!s){o.missing.push('session '+id);continue}
+        for(const it of flat(s.items)){if(!T.EX[it[0]])o.missing.push(id+':EX '+it[0]);if(!T.META[it[0]])o.missing.push(id+':META '+it[0]);if(/\\d+\\s*-\\s*\\d+/.test(it[2]))o.range.push(id+':'+it[0]+' '+it[2])}}
+      for(const k of ex){if(!T.EX[k]||!T.META[k]){o.missing.push('exercise '+k);continue}if(!T.POSE[T.EX[k][0]])o.pose.push(k+' '+T.EX[k][0]);if(/\\d+\\s*-\\s*\\d+/.test(T.META[k][3]))o.range.push('META '+k);if(T.WG[k])o.wg.push(T.WG[k][0])}
+      for(const k of['gentlewalk','brisk','swim','bike'])if(/\\d+\\s*-\\s*\\d+/.test(T.META[k][3]))o.range.push('META '+k);
+      return o}""", [CHANGED, NEWEX])
+    res('beginner: every item in new and changed sessions exists in EX and META, every new exercise too', not r['missing'], r['missing'])
+    res('beginner: every new exercise pose key exists in POSE', not r['pose'], r['pose'])
+    ok_img = all(os.path.exists('../img/' + w + '.svg') for w in r['wg'])
+    res('beginner: every WG image used by a new exercise exists in img/', ok_img and bool(r['wg']), r['wg'])
+    res('beginner: no range prescription in new sessions, changed cardio sessions or changed META defaults', not r['range'], r['range'])
+    m = pg.evaluate("""()=>{const T=window.__t,M=T.MENU,find=id=>Object.keys(M).filter(k=>JSON.stringify(M[k]).includes('"s-'+id+'"'));
+      const o={};for(const id of ['walk-int','balance','db-start','gym-start','int-4x4','soccer-warm'])o[id]=find(id);return o}""")
+    exp = {'walk-int': 'm-cardio', 'int-4x4': 'm-cardio', 'balance': 'm-easy', 'db-start': 'm-easy', 'gym-start': 'm-easy', 'soccer-warm': 'm-corefunc'}
+    res('beginner: each new session appears in its menu group', all(m[k] == [v] for k, v in exp.items()), m)
+    lv = pg.evaluate("""()=>{const T=window.__t,o={};
+      for(const id of ['walk-int','int-4x4','intervals','soccer-warm'])for(const L of [1,2,3])o[id+L]=T.itemsOf0(id,L);return o}""")
+    flat = lambda l: [i for it in l for i in (it['items'] if isinstance(it, dict) else [it])]
+    ss = lambda l: [it for it in l if isinstance(it, dict)]
+    w1 = lv['walk-int1']
+    res('levels: Interval Walk at level 1 shows 2 rounds with 3 min bouts', ss(w1)[0]['ss'] == '2x' and [i[2] for i in ss(w1)[0]['items']] == ['3 min', '3 min'], json.dumps(w1)[:200])
+    i1 = lv['int-4x41']; i2 = lv['int-4x42']
+    res('levels: 4x4 Intervals keeps 4 min and 3 min bouts at easier levels, rounds capped at 2', all([i[2] for i in ss(x)[0]['items']] == ['4 min', '3 min'] and ss(x)[0]['ss'] == '2x' for x in (i1, i2)), json.dumps(i1)[:200])
+    res('levels: Soccer Warm-up run keeps 8 min at level 1', flat(lv['soccer-warm1'])[0][2] == '8 min', flat(lv['soccer-warm1'])[0])
+    res('levels: Soccer Intervals easier levels keep no 30 min walk bout replacing a short one', all(i[2] != '40 min' for i in flat(lv['intervals1'])), json.dumps(flat(lv['intervals1']))[:200])
+    hw = lv['walk-int3']; h4 = lv['int-4x43']
+    res('levels: at a harder level interval supersets keep exercises and bout minutes, only rounds change', [(i[0], i[2]) for i in ss(hw)[0]['items']] == [('fastwalk', '3 min'), ('gentlewalk', '3 min')] and [(i[0], i[2]) for i in ss(h4)[0]['items']] == [('run', '4 min'), ('walk', '3 min')], json.dumps(hw)[:220])
+    b.close()
+
+    b, pg = mkh(p)
+    def plan(**a):
+        d = dict(goal='strength', level='some', equip='none', limits=['none'], time='25'); d.update(a)
+        return pg.evaluate("a=>window.__t.buildPlan(a)", d)['plan']
+    P1 = plan(level='new', equip='gym'); P2 = plan(level='new', equip='db'); P3 = plan(level='new', equip='none'); P4 = plan(level='new', equip='gym', limits=['knees'])
+    res('plan: new + gym gets the machine session, not Full Body', 'gym-start' in P1 and 'full' not in P1, P1)
+    res('plan: new + dumbbells gets the dumbbell session, not db-full', 'db-start' in P2 and 'db-full' not in P2, P2)
+    res('plan: new + no equipment gets Beginner Full Body', 'starter' in P3, P3)
+    res('plan: new + knee limit keeps Chair and Standing', 'chair' in P4 and 'gym-start' not in P4, P4)
+    allp = [plan(goal=g, level='new', equip=e, limits=l, time=t) for g in ['strength', 'fit', 'move', 'health'] for e in ['gym', 'db', 'none'] for l in (['none'], ['knees'], ['back'], ['joints']) for t in ['10', '25']]
+    lvmax = pg.evaluate("ids=>ids.map(id=>[id,window.__t.S[id].lv||2,!!window.__t.S[id].nonew])", sorted({i for x in allp for i in x}))
+    res('plan: no new-user plan has a level 3 session, 4x4 Intervals or Soccer Warm-up', all(l <= 2 and not n for _, l, n in lvmax) and not any(i in x for x in allp for i in ('int-4x4', 'soccer-warm')), lvmax)
+    res('plan: new users on a move or health goal get Balance and Steadiness', all('balance' in plan(goal=g, level='new', equip='none', time='25') for g in ('move', 'health')), plan(goal='move', level='new'))
+    pf = plan(goal='fit', level='some', equip='none')
+    res('plan: some + fit goal + no limits gets Interval Walk instead of Brisk Walk', 'walk-int' in pf and 'walk-brisk' not in pf, pf)
+    b.close()
+
+    def sim(level):
+        b, pg = mkh(p)
+        pg.evaluate("""l=>{const s=window.__t.getState();s.level=l;s.onb=1;s.ans={goal:'fit',level:l==='new'?'new':'fit',equip:'gym',limits:['none'],time:'45'};window.__t.persist()}""", level)
+        seen = set(); start = datetime.date(2026, 6, 1)
+        for i in range(60):
+            d = start + datetime.timedelta(days=i)
+            pg.clock.set_system_time(utc(datetime.datetime(d.year, d.month, d.day, 9, 0)))
+            out = pg.evaluate("""d=>{const T=window.__t,st=T.getState(),r=T.recommend(),ids=T.ranked(r,40).map(x=>x[0]);
+              const m=r.main;if(m&&T.S[m])st.hist.push({ts:Date.now(),d,s:m,w:{},done:{},eff:1});return[m,...ids]}""", d.isoformat())
+            seen.update(x for x in out if x)
+        err = list(pg.errs); b.close(); return seen, err
+    BLOCKED = {'int-4x4', 'soccer-warm', 'full', 'db-full', 'bw-full'}
+    sn, e1 = sim('new')
+    res('suggestions: a new user over 60 days never sees 4x4 Intervals, Soccer Warm-up, the Full Body variants or level 3', not (sn & BLOCKED) and not e1, sorted(sn & BLOCKED) or e1)
+    sr, e2 = sim('regular')
+    res('suggestions: a regular user can see 4x4 Intervals', 'int-4x4' in sr and not e2, e2)
+
+    for w in (320, 390):
+        b, pg = mkh(p, w)
+        okv = []
+        for sid in NEWS:
+            go(pg, 's-' + sid, 300)
+            sw = pg.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            pg.click('#start') if pg.locator('#start').count() else None
+            pg.wait_for_timeout(200)
+            started = pg.locator('#finish').count() > 0
+            okv.append((sid, sw, not bad(pg), started))
+            pg.evaluate("localStorage.removeItem('wm-active')"); go(pg, 'menu')
+        res(f'beginner: each new session opens and starts at {w} wide without overflow or errors', all(all(x[1:]) for x in okv) and not pg.errs, [x for x in okv if not all(x[1:])] or pg.errs)
+        b.close()
+
+    b, pg = mkh(p)
+    old = {'app': 'workout-menu', 'format': 1, 'version': '1.0.2', 'exported': '2026-05-20T10:00:00Z', 'state': {
+        'unit': 'kg', 'dv': 3, 'onb': 1, 'level': 'new', 'hist': [E('2026-05-01', 'starter'), E('2026-05-03', 'quick10'), E('2026-05-05', 'chair'), E('2026-05-07', 'bw-full')],
+        'sov': {'starter': [['chairsq', 'Sit-to-Stand from a Chair', '2x8'], ['march', 'Standing March', '2x30 sec']]},
+        'lastsets': {'starter:march': [30, 30]}, 'rxo': {'starter:chairsq': '2x8'}, 'lvl': {'starter': 1}, 'simple': {'starter': True}, 'plan': ['starter', 'chair']}}
+    ok = restore_txt(pg, json.dumps(old))
+    st = state(pg)
+    res('old data: a 1.0.2 backup with starter, quick10, chair, bw-full logs and an edited starter restores', ok and len(st['hist']) == 4 and 'starter' in st.get('sov', {}), f"ok={ok} hist={len(st.get('hist', []))}")
+    for h in ('menu', 'hist', 'prog', 'cal', 's-starter', 's-chair', 's-quick10', 's-bw-full'):
+        go(pg, h, 250)
+    for t in pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).hist.map(e=>e.ts)"): go(pg, f'h-{t}', 200)
+    res('old data: history and the old sessions display without errors', not pg.errs and not bad(pg), pg.errs or bad(pg))
+    b.close()
+
+    pm = open('../PRIVACY.md').read()
+    b, pg = mkh(p); go(pg, 'privacy', 250); pt = txt(pg)
+    for frag in ['It is not medical advice and does not replace a doctor, physiotherapist or coach.', 'have fallen recently, are pregnant', 'Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular heartbeat or unusual breathlessness.', 'Mild muscle soreness the next day is normal.']:
+        res('privacy: "' + frag[:40] + '..." is in the app and in PRIVACY.md', frag in pt and frag in pm, '')
+    b.close()
+
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
