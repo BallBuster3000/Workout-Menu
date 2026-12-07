@@ -358,6 +358,33 @@ with sync_playwright() as p:
     go(pg, 'privacy'); t = txt(pg)
     res('privacy page has analytics, other-websites, backup-file, website-data and contact lines', all(x in t for x in ['no analytics', 'no code or fonts from other websites', 'personal files', 'website data', 'Contact', 'this or another phone']), t[:200])
     b.close()
+    # 19. play before the workout starts asks first; cancel changes nothing; confirm starts workout then timer
+    b, pg = mk(p)
+    go(pg, 's-full'); pg.locator('.tmb').first.click(); pg.wait_for_timeout(250)
+    ct = pg.inner_text('.confirm') if pg.locator('.confirm').count() else ''
+    res('play before start opens the start confirm, no timer yet', 'Start this workout?' in ct and 'Start workout' in ct and pg.evaluate("localStorage.getItem('wm-active')") in (None, 'null') and not pg.evaluate("document.body.classList.contains('tmon')"), ct[:120])
+    pg.click('.confirm .lt2'); pg.wait_for_timeout(150)
+    res('cancel on the start confirm changes nothing', pg.evaluate("localStorage.getItem('wm-active')") in (None, 'null') and not pg.evaluate("document.body.classList.contains('tmon')"))
+    pg.locator('.tmb').first.click(); pg.wait_for_timeout(200); pg.click('[data-tmgo]'); pg.wait_for_timeout(400)
+    res('confirm starts the workout and the timer', pg.evaluate("document.body.classList.contains('lv')") and pg.evaluate("document.body.classList.contains('tmon')"))
+    pg.evaluate("tmClose()"); pg.wait_for_timeout(150); pg.locator('.tmb').nth(1).click(); pg.wait_for_timeout(250)
+    res('play in a live workout starts the timer with no dialog', pg.evaluate("document.getElementById('ov').hidden") and pg.evaluate("document.body.classList.contains('tmon')"))
+    b.close()
+    # 20. per-set weights stay inside the value box at every phone width, unit and theme
+    over = []
+    for w in (320, 360, 390, 430):
+        for unit in ('kg', 'lb'):
+            for n, base, step in ((3, 100, 10), (5, 100, 10), (8, 100, 10), (4, 102.5, 2.5), (8, 1102.5, 10)):
+                b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': 844}, color_scheme='dark' if w % 60 == 0 else 'light'); pg = ctx.new_page()
+                pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); pg.click('[data-onbskip]')
+                vals = [base + step * i for i in range(n)]
+                pg.evaluate("""([u,vals])=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.unit=u;localStorage.setItem('wm-state',JSON.stringify(s));const k=u==='lb'?2.2046226:1;const v=vals.map(x=>x/k);localStorage.setItem('wm-active',JSON.stringify({sid:'full',v:{squat:v,rdl:v},ps:{squat:1,rdl:1},cd:null,start:Date.now(),lvl:null}))}""", [unit, vals])
+                pg.goto(U + '#s-full'); pg.reload(); pg.wait_for_timeout(300)
+                r = pg.evaluate("""()=>[...document.querySelectorAll('.rxw')].map(b=>{const q=b.getBoundingClientRect();return{w:Math.round(q.width),h:Math.round(q.height),bad:[b,...b.querySelectorAll(':scope *:not(svg):not(path)')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+e.scrollWidth+'>'+e.clientWidth),t:b.innerText.replace(/\\n/g,' | '),a:b.getAttribute('aria-label')}})""")
+                if not r or any(x['bad'] or x['h'] != 52 or x['w'] not in (112, 124) for x in r) or not any('Weight per set' in x['a'] for x in r):
+                    over.append((w, unit, n, base, r[:1]))
+                b.close()
+    res('per-set weights fit the value box at 320, 360, 390 and 430 in kg and lb', not over, over[:2])
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
