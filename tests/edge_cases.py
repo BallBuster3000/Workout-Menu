@@ -18,7 +18,7 @@ def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.clock.install(time=utc(t))
-    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('[data-onbskip]')
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('.panel [data-onbskip]')
     return b, pg
 
 def seed(pg, hist=None, **kw):
@@ -376,7 +376,7 @@ with sync_playwright() as p:
         for unit in ('kg', 'lb'):
             for n, base, step in ((3, 100, 10), (5, 100, 10), (8, 100, 10), (4, 102.5, 2.5), (8, 1102.5, 10)):
                 b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': 844}, color_scheme='dark' if w % 60 == 0 else 'light'); pg = ctx.new_page()
-                pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); pg.click('[data-onbskip]')
+                pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); pg.click('.panel [data-onbskip]')
                 vals = [base + step * i for i in range(n)]
                 pg.evaluate("""([u,vals])=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.unit=u;localStorage.setItem('wm-state',JSON.stringify(s));const k=u==='lb'?2.2046226:1;const v=vals.map(x=>x/k);localStorage.setItem('wm-active',JSON.stringify({sid:'full',v:{squat:v,rdl:v},ps:{squat:1,rdl:1},cd:null,start:Date.now(),lvl:null}))}""", [unit, vals])
                 pg.goto(U + '#s-full'); pg.reload(); pg.wait_for_timeout(300)
@@ -385,6 +385,161 @@ with sync_playwright() as p:
                     over.append((w, unit, n, base, r[:1]))
                 b.close()
     res('per-set weights fit the value box at 320, 360, 390 and 430 in kg and lb', not over, over[:2])
+
+# ---- 1.0.3: first launch, optional first name, silent updates ----
+import functools, http.server, threading
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APPV = re.search(r"const APP_VER='([^']+)'", open(os.path.join(ROOT, 'index.html')).read()).group(1)
+SWV = re.search(r"const VERSION = '([^']+)'", open(os.path.join(ROOT, 'sw.js')).read()).group(1)
+class UpdH(http.server.SimpleHTTPRequestHandler):
+    swver = None
+    def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path.split('?')[0].endswith('/sw.js') and UpdH.swver:
+            body = open(os.path.join(ROOT, 'sw.js'), 'rb').read().replace(SWV.encode(), UpdH.swver.encode())
+            self.send_response(200); self.send_header('Content-Type', 'text/javascript'); self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
+        super().do_GET()
+upd_srv = http.server.ThreadingHTTPServer(('', 8766), functools.partial(UpdH, directory=ROOT))
+threading.Thread(target=upd_srv.serve_forever, daemon=True).start()
+U2 = 'http://localhost:8766/index.html'
+
+def skip_q1(pg): pg.click('#ov .panel [data-onbskip]'); pg.wait_for_timeout(250)
+def answer_all(pg):
+    for i in range(6):
+        pg.click('#ov .panel [data-oa]'); pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+def restore_txt(pg, txt):
+    go(pg, 'account'); pg.click('[data-restore]'); pg.wait_for_timeout(200)
+    pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
+    if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
+    return False
+def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 6' in pg.inner_text('#ov .panel')
+
+with sync_playwright() as p:
+    # first launch: question 1 opens by itself, on every page and size, with Skip for now visible
+    for hh in ['', '#menu', '#cal', '#account', '#history']:
+        for (w, h) in [(320, 568), (390, 844), (844, 390)]:
+            b, pg = fresh(p, hh, None, w, h)
+            sk = pg.locator('#ov .panel [data-onbskip]')
+            res(f'first launch {hh or "/"} {w}x{h}: question 1 opens with Skip for now in view', q1_open(pg) and sk.count() == 1 and sk.is_visible() and sk.bounding_box()['y'] + sk.bounding_box()['height'] <= h, pg.url)
+            b.close()
+    b, pg = fresh(p, '#menu'); skip_q1(pg)
+    res('Skip for now closes the questions and does not ask again on the next launch', pg.locator('#ov:not([hidden])').count() == 0 and state(pg).get('onb') == 1, state(pg).get('onb'))
+    pg.reload(); pg.wait_for_timeout(500)
+    res('after skipping, next launch shows no questions and no Welcome card', pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onbskip]').count() == 0, '')
+    go(pg, 'howrec'); res('after skipping, "Answer 6 questions" is in Settings', 'Answer 6 questions' in txt(pg), txt(pg)[:200])
+    b.close()
+    # closing with the X (not skipping): this launch only; the Welcome card stays
+    b, pg = fresh(p, '#menu'); pg.click('#ov .panel [data-close]'); pg.wait_for_timeout(300)
+    res('closing question 1 with the X keeps the Welcome card and does not store a skip', pg.locator('[data-onb]').count() >= 1 and not state(pg).get('onb'), state(pg).get('onb'))
+    # restored backup: history means no questions on the next launch
+    bk = json.dumps({'app': 'workout-menu', 'format': 1, 'exported': '2026-06-01T10:00:00Z', 'state': {'unit': 'kg', 'dv': 3, 'onb': 0, 'hist': [E('2026-06-01', 'full')]}})
+    ok = restore_txt(pg, bk); pg.wait_for_timeout(500)
+    res('restore of a backup with history: no questions afterwards', ok and len(state(pg)['hist']) == 1 and pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onb]').count() == 0, f'ok={ok}')
+    b.close()
+    for nm, pre in [('history', {'dv': 3, 'hist': [E('2026-06-01', 'full')]}), ('a plan', {'dv': 3, 'plan': ['full']}), ('onboarding done', {'dv': 3, 'onb': 1}), ('answers saved', {'dv': 3, 'ans': {'goal': 'fit'}})]:
+        for hh in ['', '#menu', '#cal']:
+            b, pg = fresh(p, hh, pre)
+            res(f'saved data ({nm}) at {hh or "/"}: questions do not open', pg.locator('#ov:not([hidden]) [data-oa]').count() == 0, pg.url)
+            b.close()
+
+    # first name: About you step, Account, backup, restore, old backups
+    b, pg = fresh(p, '#menu'); answer_all(pg)
+    res('About you step has an optional First name field', pg.locator('#ov #fname').count() == 1 and 'First name' in pg.inner_text('#ov .panel') and 'Optional' in pg.inner_text('#ov .panel'), '')
+    pg.fill('#fname', '  Sam   '); pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(400)
+    res('first name from About you is saved trimmed', state(pg).get('name') == 'Sam', state(pg).get('name'))
+    go(pg, 'account'); res('Account header shows the name', pg.locator('.r.prof .t').first.inner_text() == 'Sam', pg.locator('.r.prof .t').first.inner_text())
+    b.close()
+    b, pg = fresh(p, '#menu'); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); skip_q1(pg); go(pg, 'account')
+    res('Account has a First name field, empty by default, header unchanged', pg.locator('#fname').input_value() == '' and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text(), '')
+    pg.fill('#fname', 'Anna'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(200)
+    res('first name typed in Account is saved and shown in the header at once', state(pg).get('name') == 'Anna' and pg.locator('.r.prof .t').first.inner_text() == 'Anna', state(pg).get('name'))
+    pg.reload(); pg.wait_for_timeout(300)
+    res('first name survives a reload', pg.locator('#fname').input_value() == 'Anna', '')
+    pg.click('[data-export]'); pg.wait_for_timeout(250); txt_bk = pg.input_value('.exp')
+    with pg.expect_download() as dl: pg.click('[data-dl]')
+    fn = dl.value.suggested_filename
+    res('backup file name carries the name and the date', re.fullmatch(r'workout-backup-anna-\d{4}-\d{2}-\d{2}\.json', fn) is not None, fn)
+    res('backup file contains the name', json.loads(txt_bk)['state'].get('name') == 'Anna', '')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    names = []
+    for n in ['Zoë', 'A/B: C', '!!!', '   ', 'Ana María', 'x' * 40]:
+        pg.fill('#fname', n); pg.press('#fname', 'Tab'); pg.wait_for_timeout(100)
+        pg.click('[data-export]'); pg.wait_for_timeout(200)
+        with pg.expect_download() as d2: pg.click('[data-dl]')
+        names.append(d2.value.suggested_filename); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    D = r'\d{4}-\d{2}-\d{2}\.json'
+    res('backup file name: letters kept, symbols become dashes, empty or symbol-only names are left out, 24 characters at most',
+        re.fullmatch('workout-backup-zoë-' + D, names[0]) and re.fullmatch('workout-backup-a-b-c-' + D, names[1]) and re.fullmatch('workout-backup-' + D, names[2]) and re.fullmatch('workout-backup-' + D, names[3]) and re.fullmatch('workout-backup-ana-mar[ií]a-' + D, names[4]) and names[5].count('x') == 24, names)
+    pg.fill('#fname', 'Anna'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(100)
+    pg.fill('#fname', ''); pg.press('#fname', 'Tab'); pg.wait_for_timeout(150)
+    res('clearing the name removes it', not state(pg).get('name') and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text(), state(pg).get('name'))
+    ok = restore_txt(pg, txt_bk); go(pg, 'account')
+    res('restore brings the name back', ok and state(pg).get('name') == 'Anna' and pg.locator('#fname').input_value() == 'Anna', state(pg).get('name'))
+    old = json.dumps({'app': 'workout-menu', 'format': 1, 'exported': '2026-05-01T10:00:00Z', 'state': {'unit': 'kg', 'dv': 3, 'onb': 1, 'hist': [E('2026-05-01', 'full')]}})
+    ok = restore_txt(pg, old); go(pg, 'account')
+    res('an old backup without a name still restores, and shows no name or errors', ok and len(state(pg)['hist']) == 1 and not state(pg).get('name') and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text() and not pg.errs, f'ok={ok} errs={pg.errs}')
+    legacy = json.dumps({'exported': '2026-05-01T10:00:00Z', 'history': [E('2026-04-01', 'core')]})
+    ok = restore_txt(pg, legacy)
+    res('the oldest backup format still restores', ok and len(state(pg)['hist']) == 2, f'ok={ok}')
+    b.close()
+    b, pg = fresh(p, '#menu'); skip_q1(pg); go(pg, 'account'); pg.fill('#fname', 'Lee'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(150)
+    pg.click('[data-reset]'); pg.wait_for_timeout(250); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
+    res('Delete all my data also removes the name', not state(pg).get('name'), state(pg).get('name'))
+    b.close()
+
+    # silent updates (a second server on 8766 lets the test publish a "new" service worker)
+    def upd_page(tag):
+        UpdH.swver = None
+        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []
+        pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200]))
+        pg.goto(U2); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500); skip_q1(pg)
+        pg.evaluate('navigator.serviceWorker.ready.then(()=>1)'); pg.wait_for_timeout(500); pg.reload(); pg.wait_for_timeout(600)
+        return b, pg
+    def bump(pg, v):
+        UpdH.swver = v; pg.evaluate("window.__m=1"); pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())")
+    def reloaded(pg, ms):
+        for _ in range(ms // 250):
+            try:
+                if pg.evaluate('window.__m===undefined'): return True
+            except Exception: return True
+            pg.wait_for_timeout(250)
+        return False
+    b, pg = upd_page('idle')
+    res('update test setup: the page is controlled by the service worker', pg.evaluate('!!navigator.serviceWorker.controller'), '')
+    bump(pg, 'wm-test-a')
+    res('new version while idle: the app reloads once on its own', reloaded(pg, 8000), '')
+    pg.wait_for_timeout(500)
+    go(pg, 'account'); res('after the reload the Version row shows the running version', APPV in txt(pg) and json.loads(pg.evaluate("localStorage.getItem('wm-upd')")) == APPV, APPV)
+    bump(pg, 'wm-test-b')
+    res('reload guard: the same app version never reloads twice', not reloaded(pg, 4000), pg.evaluate("localStorage.getItem('wm-upd')"))
+    b.close()
+    b, pg = upd_page('workout')
+    go(pg, 's-core'); pg.click('#start'); pg.wait_for_timeout(250)
+    before = pg.evaluate("localStorage.getItem('wm-active')")
+    bump(pg, 'wm-test-c')
+    res('new version during an active workout: no reload, workout intact', not reloaded(pg, 4000) and pg.evaluate("localStorage.getItem('wm-active')") == before and before not in (None, 'null'), before and before[:60])
+    pg.click('#cancel'); pg.wait_for_timeout(150); pg.click('[data-cancelok]')
+    res('after the workout is discarded, the waiting update reloads the app', reloaded(pg, 8000), '')
+    b.close()
+    b, pg = upd_page('sheet')
+    go(pg, 's-full'); pg.locator('#app .nm').first.click(); pg.wait_for_timeout(300)
+    bump(pg, 'wm-test-d')
+    res('new version while a sheet is open: no reload', not reloaded(pg, 3500) and pg.locator('#ov:not([hidden])').count() == 1, '')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(1500)
+    res('closing the sheet alone does not reload; it waits for the app to be hidden and shown', pg.evaluate('window.__m===1'), '')
+    pg.evaluate("""()=>{const d=Object.defineProperty;d(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));d(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}""")
+    res('hidden then shown again: the waiting update reloads the app', reloaded(pg, 8000), '')
+    b.close()
+    b, pg = upd_page('checks')
+    CNT = "window.__u=0;const o=ServiceWorkerRegistration.prototype.update;ServiceWorkerRegistration.prototype.update=function(){window.__u++;return o.apply(this,arguments)}"
+    pg.add_init_script(CNT); pg.reload(); pg.wait_for_timeout(1200)
+    res('the app asks for an update on launch', pg.evaluate('window.__u') >= 1, pg.evaluate('window.__u'))
+    pg.evaluate("window.__u=0")
+    pg.evaluate("""()=>{const d=Object.defineProperty;d(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'));d(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"""); pg.wait_for_timeout(500)
+    res('the app asks for an update each time it becomes visible again', pg.evaluate('window.__u') >= 1, pg.evaluate('window.__u'))
+    b.close()
+upd_srv.shutdown()
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

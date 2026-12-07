@@ -14,7 +14,7 @@ def page(p):
     b = p.chromium.launch(args=['--no-sandbox'])
     pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
-    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('[data-onbskip]')
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('.panel [data-onbskip]')
     return b, pg
 
 def state(pg): return pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")

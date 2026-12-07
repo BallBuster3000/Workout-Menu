@@ -4,7 +4,7 @@ U='http://localhost:8765/index.html'
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--no-sandbox'])
     ctx=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=2);pg=ctx.new_page();pg.on('pageerror',lambda e:print('ERR',e))
-    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);pg.click('[data-onbskip]')
+    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);pg.click('.panel [data-onbskip]')
     pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.tips={start:1,edit:1};localStorage.setItem('wm-state',JSON.stringify(s))}")
     cdp=ctx.new_cdp_session(pg)
     def T(t,x=0,y=0):cdp.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[] if t=='touchEnd' else [{'x':x,'y':y}]})

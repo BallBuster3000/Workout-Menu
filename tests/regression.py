@@ -15,7 +15,7 @@ with sync_playwright() as p:
     pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(700)
     pg.screenshot(path='out/r_welcome.png');chk('welcome')
     print('welcome card:',pg.locator('[data-seedyes]').count())
-    pg.click('[data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
+    pg.click('.panel [data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
     for _s in ('[data-restore]','[data-export]'):
         pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click(_s);pg.wait_for_timeout(400);chk('sheet '+_s);pg.keyboard.press('Escape');pg.wait_for_timeout(250)
     pg.goto(U+'#menu');pg.wait_for_timeout(300)
@@ -135,4 +135,39 @@ with sync_playwright() as p:
     tl=pg.evaluate("document.getElementById('tm').getBoundingClientRect().left")
     if abs(tl-248)>1: issues.append(('full-screen timer starts at the sidebar edge',tl))
     pg.click('[data-tmpp]');pg.set_viewport_size({'width':390,'height':844})
+    # sheet action buttons stay reachable at every screen size (DESIGN.md 4l): inside the viewport, not covered, no scrolling needed
+    BTN="""()=>{const p=document.querySelector('#ov:not([hidden]) .panel');if(!p)return null;const vw=innerWidth,vh=innerHeight,q='.sheetb .btn,.onbn .btn,.confirm .btn',bad=[];
+      const all=[...p.querySelectorAll(q)].filter(b=>b.getBoundingClientRect().width>0);
+      all.forEach(b=>{const r=b.getBoundingClientRect(),c=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        if(!(r.top>=-0.5&&r.bottom<=vh+0.5&&r.left>=-0.5&&r.right<=vw+0.5&&c&&(c===b||b.contains(c))))bad.push({t:b.textContent.trim().slice(0,24),top:Math.round(r.top),bottom:Math.round(r.bottom),vh,hit:c&&c.className})});
+      return{n:all.length,bad}}"""
+    VPS=[(320,568),(375,667),(393,852),(430,932),(844,390),(768,1024),(1440,900)]
+    ENTRIES=[('account','[data-export]'),('account','[data-restore]'),('account','[data-reset]'),('body','[data-bopen]'),('menu','[data-sg]'),('menu','[data-sore]'),
+             ('s-full','.nm'),('s-full','[data-tm]'),('lib','[data-newex]'),('cal','.dy.w'),('settings','[data-goal]'),('guide','[data-goal]'),('menu','[data-goal]'),('menu','[data-addw]')]
+    for (vw,vh) in VPS:
+        ctx=b.new_context(viewport={'width':vw,'height':vh});q=ctx.new_page();qe=[];q.on('pageerror',lambda e:qe.append(str(e)))
+        def btn_check(tag):
+            q.wait_for_timeout(400);r=q.evaluate(BTN)
+            if r is None: issues.append((f'{tag} {vw}x{vh}: no sheet open'));return 0
+            if r['bad']: issues.append((f'{tag} {vw}x{vh}: action buttons not reachable',r['bad']))
+            return r['n']
+        q.goto(U);q.evaluate("localStorage.clear()");q.reload();q.wait_for_timeout(600)
+        for i in range(6):  # onboarding questions
+            if not btn_check(f'onboarding question {i+1}'): issues.append((f'onboarding question {i+1} {vw}x{vh}: no action buttons'))
+            q.click('#ov .panel [data-oa]');q.wait_for_timeout(80);q.click('#ov .panel [data-ob="1"]');q.wait_for_timeout(150)
+        btn_check('onboarding About you');q.click('[data-obbody]');q.wait_for_timeout(200)
+        btn_check('onboarding plan');q.click('[data-obdone]');q.wait_for_timeout(400)
+        q.goto(U+'#account');q.wait_for_timeout(300);q.click('[data-seedyes]');q.wait_for_timeout(500)
+        opened=0
+        for h,sel in ENTRIES:
+            q.goto(U+'#'+h);q.wait_for_timeout(250)
+            if q.locator(sel).count()==0: continue
+            q.locator(sel).first.click();q.wait_for_timeout(100)
+            if q.locator('#ov:not([hidden])').count()==0: continue
+            n=btn_check(f'sheet {h} {sel}');opened+=1
+            q.keyboard.press('Escape');q.wait_for_timeout(250)
+            if q.locator('#ov:not([hidden]) .confirm').count(): q.evaluate("document.querySelector('#ov .confirm [data-close],#ov [data-close]').click()");q.wait_for_timeout(200)
+        if opened<7: issues.append((f'{vw}x{vh}: only {opened} sheets could be opened for the button check',))
+        if qe: issues.append((f'{vw}x{vh} page errors',qe[:3]))
+        print('buttons reachable',vw,vh,'sheets',opened);ctx.close()
     print('ISSUES',json.dumps(issues,indent=0)[:3000])
