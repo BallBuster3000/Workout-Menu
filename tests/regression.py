@@ -98,4 +98,40 @@ with sync_playwright() as p:
     pg.emulate_media(color_scheme='light');pg.set_viewport_size({'width':320,'height':640});pg.evaluate("location.hash='s-upper-bench'");pg.wait_for_timeout(200);pg.click('#start');pg.wait_for_timeout(200);pg.screenshot(path='out/r_small.png')
     ov=pg.evaluate("document.documentElement.scrollWidth");print('scrollWidth at 320:',ov)
     pg.click('#cancel');pg.click('[data-cancelok]')
+    # --- visual design pass: contrast tokens, tap areas, desktop layout ---
+    CT="""()=>{const L=c=>{const m=c.match(/[\\d.]+/g).map(Number);const f=[m[0],m[1],m[2]].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*f[0]+.7152*f[1]+.0722*f[2]};
+      const col=v=>{const e=document.createElement('i');e.style.color='var(--'+v+')';document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c};
+      const cr=(a,b)=>{const x=L(col(a)),y=L(col(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+      const out=[];for(const [a,b] of [['alt','grp'],['alt','bg'],['alt','alt-1'],['alt','hover'],['alt','press'],['acc','grp'],['acc','bg'],['acc','acc-1'],['mute','grp'],['mute','bg'],['on-alt','alt'],['on-acc','acc'],['ink','acc-3']]){const r=cr(a,b);if(r<4.5)out.push(a+' on '+b+' '+r.toFixed(2))}return out}"""
+    for scheme in ('light','dark'):
+        pg.emulate_media(color_scheme=scheme)
+        low=pg.evaluate(CT)
+        if low: issues.append(('contrast '+scheme,low))
+    pg.emulate_media(color_scheme='light');pg.set_viewport_size({'width':390,'height':844})
+    HIT="""(sel)=>{const bad=[];let n=0;document.querySelectorAll(sel).forEach(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')return;n++;const cx=r.left+r.width/2,cy=r.top+r.height/2;const pts=[[cx,cy-21],[cx,cy+21]];for(const [x,y] of pts){if(x<0||y<0||x>innerWidth||y>innerHeight)continue;const h=document.elementFromPoint(x,y);if(!(h&&(h===e||e.contains(h)||h.closest('button,a')===e)))bad.push(sel+' '+(e.textContent||e.className).trim().slice(0,20))}});return {n,bad}}"""
+    tapn=0
+    for hh,sels in (('menu',['.lnk','.shb .lnk','.tip1 .lnk']),('s-full',['.tmb','.ib','.x']),('settings',['.stepper.sm button']),('cal',['.calb'])):
+        pg.evaluate(f"location.hash='{hh}'");pg.wait_for_timeout(300)
+        for sel in sels:
+            r=pg.evaluate(HIT,sel);tapn+=r['n']
+            if r['bad']: issues.append(('tap area 44',r['bad'][:4]))
+    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(200);pg.click('#app .nm');pg.wait_for_timeout(300)
+    r=pg.evaluate(HIT,'.x');tapn+=r['n']
+    if r['bad']: issues.append(('tap area 44 (.x)',r['bad'][:4]))
+    pg.keyboard.press('Escape');pg.wait_for_timeout(200)
+    print('tap areas checked',tapn)
+    if tapn<5: issues.append(('tap area test found too few controls',tapn))
+    # desktop: sidebar selected item, full-screen timer and toast beside the sidebar
+    pg.set_viewport_size({'width':1280,'height':800});pg.evaluate("location.hash='menu'");pg.wait_for_timeout(400)
+    sb=pg.evaluate("""(()=>{const a=document.querySelector('.tabs a.on');const t=document.createElement('i');t.style.color='var(--acc)';document.body.appendChild(t);const acc=getComputedStyle(t).color;t.style.color='var(--on-acc)';const oa=getComputedStyle(t).color;t.remove();const s=getComputedStyle(a);return [s.backgroundColor===acc,s.color===oa]})()""")
+    if sb!=[True,True]: issues.append(('desktop sidebar selected item is accent fill with on-accent text',sb))
+    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(300);pg.click('[data-tm="plank"]');pg.wait_for_timeout(200)
+    pg.evaluate("undoToast('Check position')");pg.wait_for_timeout(500)
+    g=pg.evaluate("""(()=>{const t=document.getElementById('toast').getBoundingClientRect(),m=document.querySelector('.tmm').getBoundingClientRect(),rail=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail'));return {gap:m.top-t.bottom,cx:(t.left+t.right)/2,want:rail+(innerWidth-rail)/2,tmGap:null}})()""")
+    if not(g['gap']>=7.5 and g['gap']<=8.5): issues.append(('toast sits 8px above mini timer',g))
+    if abs(g['cx']-g['want'])>1.5: issues.append(('toast centred on content column',g))
+    pg.click('.tmmx');pg.wait_for_timeout(300)
+    tl=pg.evaluate("document.getElementById('tm').getBoundingClientRect().left")
+    if abs(tl-248)>1: issues.append(('full-screen timer starts at the sidebar edge',tl))
+    pg.click('[data-tmpp]');pg.set_viewport_size({'width':390,'height':844})
     print('ISSUES',json.dumps(issues,indent=0)[:3000])
