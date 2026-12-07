@@ -22,6 +22,6 @@ Prefer a branch and pull request for larger changes: the gate runs on the PR wit
 
 ## Tests
 
-`tests/run_ci.py` is the release gate. It starts a local server on port 8765 and runs `regression.py` (every page, sheet and workout, plus a spacing check), `edge_cases.py` (41 cases), `backup_compat.py` (older backup formats, malformed files, old stored data) and `install_offline_backup.py` (manifest, service worker, offline, backup and restore). Other scripts in `tests/` (gestures, drag, fuzz, centring, performance, the 300-day simulation) are run by hand for larger changes; they need the same server: `python3 -m http.server 8765` from the repository root, then run them from `tests/`. Screenshots go to `tests/out/` (ignored by git).
+`tests/run_ci.py` is the release gate. It starts a local server on port 8765 and runs `regression.py` (every page, sheet and workout, plus a spacing check), `edge_cases.py` (79 cases), `backup_compat.py` (older backup formats, malformed files, old stored data) and `install_offline_backup.py` (manifest, service worker, offline, backup and restore). Other scripts in `tests/` (gestures, drag, fuzz, centring, performance, the 300-day simulation) are run by hand for larger changes; they need the same server: `python3 -m http.server 8765` from the repository root, then run them from `tests/`. Screenshots go to `tests/out/` (ignored by git).
 
 When a bug is fixed, add a check that would have caught it to `regression.py` or `edge_cases.py`.

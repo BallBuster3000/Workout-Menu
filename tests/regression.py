@@ -126,7 +126,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({'width':1280,'height':800});pg.evaluate("location.hash='menu'");pg.wait_for_timeout(400)
     sb=pg.evaluate("""(()=>{const a=document.querySelector('.tabs a.on');const t=document.createElement('i');t.style.color='var(--acc)';document.body.appendChild(t);const acc=getComputedStyle(t).color;t.style.color='var(--on-acc)';const oa=getComputedStyle(t).color;t.remove();const s=getComputedStyle(a);return [s.backgroundColor===acc,s.color===oa]})()""")
     if sb!=[True,True]: issues.append(('desktop sidebar selected item is accent fill with on-accent text',sb))
-    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(300);pg.click('[data-tm="plank"]');pg.wait_for_timeout(200)
+    pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(300);pg.click('[data-tm="plank"]');pg.wait_for_timeout(200);pg.click('[data-tmgo]');pg.wait_for_timeout(300)
     pg.evaluate("undoToast('Check position')");pg.wait_for_timeout(500)
     g=pg.evaluate("""(()=>{const t=document.getElementById('toast').getBoundingClientRect(),m=document.querySelector('.tmm').getBoundingClientRect(),rail=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail'));return {gap:m.top-t.bottom,cx:(t.left+t.right)/2,want:rail+(innerWidth-rail)/2,tmGap:null}})()""")
     if not(g['gap']>=7.5 and g['gap']<=8.5): issues.append(('toast sits 8px above mini timer',g))
