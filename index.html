@@ -2334,11 +2334,11 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.sck){const q=soreAsk();if(q)setSoreDay(ymd(),d.sck==='same'?Object.assign({},q.r):{});refresh();return}
  if(d.clk){state.clock=d.clk==='1';persist();refresh();liveTick();return}
  if(d.lvl){state.level=d.lvl;persist();refresh();return}
- if(d.onb!==undefined){onbA=state.ans?JSON.parse(JSON.stringify(state.ans)):{};onbA.unit=onbA.unit||state.unit||guessUnit();openOnb(0);return}
+ if(d.onb!==undefined){onbBack=null;onbA=state.ans?JSON.parse(JSON.stringify(state.ans)):{};onbA.unit=onbA.unit||state.unit||guessUnit();openOnb(0);return}
  if(d.onbskip!==undefined){state.onb=1;persist();refresh();return}
  if(d.oa){const q=ONBQ[onbI];if(q.multi){let v=onbA[q.k]||[];if(d.oa==='none')v=v.includes('none')?[]:['none'];else{v=v.filter(x=>x!=='none');v=v.includes(d.oa)?v.filter(x=>x!==d.oa):v.concat(d.oa)}onbA[q.k]=v}else onbA[q.k]=d.oa;const y=panel.scrollTop;openOnb(onbI);panel.scrollTop=y;return}
  if(d.ob){openOnb(Math.max(0,onbI+ +d.ob));return}
- if(d.obdone!==undefined){const r=buildPlan(onbA);state.ans=onbA;state.plan=r.plan;state.lvl=state.lvl||{};for(const id in r.simple)state.lvl[id]=Math.max(1,(S[id].lv||2)-1);if(Object.keys(r.simple).length)state.showLv=true;state.level=onbA.level==='new'?'new':'regular';state.goal={main:{strength:'muscle',fit:'fit',move:'move',health:'health'}[onbA.goal]||'fit',second:null,adj:{}};state.goalAt=Date.now();if(onbA.unit){state.unit=onbA.unit;syncUnit()}state.onb=1;persist();closeOv(true);location.hash='menu';refresh();return}
+ if(d.obdone!==undefined){const r=buildPlan(onbA);state.ans=onbA;state.plan=r.plan;state.lvl=state.lvl||{};for(const id in r.simple)state.lvl[id]=Math.max(1,(S[id].lv||2)-1);if(Object.keys(r.simple).length)state.showLv=true;state.level=onbA.level==='new'?'new':'regular';state.goal={main:{strength:'muscle',fit:'fit',move:'move',health:'health'}[onbA.goal]||'fit',second:null,adj:{}};state.goalAt=Date.now();if(onbA.unit){state.unit=onbA.unit;syncUnit()}state.onb=1;persist();closeOv(true);{const t=onbBack||'menu';onbBack=null;if(location.hash==='#'+t)refresh();else location.hash=t}return}
  if(d.logw){const k=d.logw;if(!active){openPre=k;openK=k;refresh()}const e=document.querySelector(`input[data-w="${k}"]`);if(e){e.scrollIntoView({block:'center'});e.focus()}return}
  if(d.edit!==undefined){editSid=curSid;refresh();return}
  if(d.edone!==undefined){editSid=null;refresh();return}
@@ -2442,7 +2442,7 @@ if('serviceWorker' in navigator&&/^https:$|^http:$/.test(location.protocol)&&(lo
 var wakeL=null;
 async function syncWake(){try{if(active&&document.visibilityState==='visible'&&'wakeLock' in navigator){if(!wakeL){wakeL=await navigator.wakeLock.request('screen');wakeL.addEventListener('release',()=>{wakeL=null})}}else if(wakeL){await wakeL.release();wakeL=null}}catch(e){wakeL=null}}
 document.addEventListener('visibilitychange',syncWake);
-var syncDone=false;const doneSync=()=>{syncDone=true;if(!location.hash||location.hash==='#'||location.hash==='#menu'){skipAnim=true;route()}};
+var syncDone=false;var onbBack=null;const doneSync=()=>{syncDone=true;if(!location.hash||location.hash==='#'||location.hash==='#menu'){skipAnim=true;route()}else if(!state.onb&&!state.ans&&!state.hist.length&&!active&&!onbBack){onbBack=location.hash.slice(1);onbA={unit:state.unit||guessUnit()};openOnb(0)}};
 (async()=>{try{if(typeof claude==='undefined'||!claude.use)return doneSync();const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return doneSync();me=await user.me();if(/^#?(account|help)?$/.test(location.hash)&&location.hash){skipAnim=true;refresh()}const uid=await user.id();if(!uid)return doneSync();
  const r=db.doc('data/users/'+uid+'/state');const timer=setTimeout(()=>{syncMsg='Account storage not reachable yet. Saved on this device.';footSync()},10000);
  const snap=await r.get();clearTimeout(timer);ref=r;

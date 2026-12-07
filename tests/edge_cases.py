@@ -231,5 +231,27 @@ with sync_playwright() as p:
     res('history dates from last year show the year', '2025' in t, t[:250])
     b.close()
 
+# first-run onboarding (whatever the first hash) and upgrades
+def fresh(p, hash_='', pre=None, w=390, h=844):
+    b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
+    if pre is not None:
+        pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
+    pg.goto(U + hash_); pg.wait_for_timeout(500); return b, pg
+def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0 or pg.locator('[data-onb]').count() > 0
+with sync_playwright() as p:
+    for hh in ['', '#menu', '#account', '#history', '#cal']:
+        for (w, h) in [(390, 844), (1280, 800)]:
+            b, pg = fresh(p, hh, None, w, h)
+            res(f'first run at {hh or "/"} {w}px asks the questions', asked(pg), pg.url)
+            b.close()
+    b, pg = fresh(p, '#account')
+    res('deep link first run: questions are a sheet over the requested page', pg.locator('#ov:not([hidden])').count() == 1 and pg.url.endswith('#account'), pg.url)
+    b.close()
+    for nm, pre in [('stored data with history', {'unit': 'kg', 'dv': 3, 'hist': [E('2026-06-01', 'full')]}),
+                    ('onboarding done', {'unit': 'kg', 'dv': 3, 'onb': 1, 'hist': []})]:
+        b, pg = fresh(p, '#account', pre)
+        res(f'existing user ({nm}) opening a deep link is not asked', not asked(pg), pg.url)
+        b.close()
+
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
