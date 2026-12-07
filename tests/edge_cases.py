@@ -297,3 +297,67 @@ with sync_playwright() as p:
     b.close()
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
+
+# ---- data safety, confirmations and privacy wording ----
+def dlg(pg): return pg.inner_text('.confirm') if pg.locator('.confirm').count() else ''
+def fire(pg, attr):
+    pg.evaluate("a=>{const b=document.createElement('button');b.setAttribute('type','button');a.split(' ').forEach(x=>{const [k,v]=x.split('=');b.setAttribute(k,v||'')});b.style.cssText='position:fixed;left:0;top:0;width:10px;height:10px;opacity:0';document.body.appendChild(b);b.click();b.remove()}", attr); pg.wait_for_timeout(120)
+def toast(pg): return pg.inner_text('#toast') if pg.locator('#toast.on').count() else ''
+
+with sync_playwright() as p:
+    b, pg = mk(p)
+    seed(pg, [E('2026-06-09', 'full')], body={'2026-06-09': {'w': 70, 'h': 170, 'u': 5}}, goal={'main': 'muscle', 'second': None, 'adj': {}}, goalAt=9, plan=['full'], never=['x'], ans={'level': 'new'}, onb=1, tips={'a': 1}, noEase=True)
+    go(pg, 'account'); pg.click('[data-reset]'); pg.wait_for_timeout(150); d = dlg(pg)
+    res('delete all: dialog says this phone, not all devices', 'this phone' in d and 'all your devices' not in d and 'cannot be undone' in d, d)
+    fire(pg, 'data-resetok'); st = state(pg)
+    res('delete all resets body, goal, plan, answers, tips, settings and shows toast', st['body'] == {} and not st.get('goal') and st['plan'] == [] and not st.get('never') and not st.get('ans') and st['onb'] == 0 and not st.get('tips') and not st.get('noEase') and st['hist'] == [] and len(st['gone']) >= 1 and 'deleted' in toast(pg), json.dumps({k: st.get(k) for k in ['body', 'goal', 'plan', 'never', 'ans', 'onb', 'tips']}) + toast(pg))
+    b.close()
+
+    b, pg = mk(p)
+    seed(pg, None, body={'2026-06-09': {'w': 70, 'u': 5}})
+    pg.evaluate("openBody('2026-06-09')"); pg.wait_for_timeout(150); pg.click('[data-bdel]'); pg.wait_for_timeout(120)
+    asked = 'cannot be undone' in dlg(pg) and not state(pg)['body']['2026-06-09'].get('del')
+    pg.click('[data-bdelok]'); pg.wait_for_timeout(150)
+    res('delete body record asks first, then toasts', asked and state(pg)['body']['2026-06-09'].get('del') and 'Deleted' in toast(pg), toast(pg))
+    pg.evaluate("openBody('2026-06-08')"); pg.wait_for_timeout(150); pg.fill('#bw', '65'); pg.evaluate('userClose()'); pg.wait_for_timeout(120)
+    t1 = dlg(pg); pg.click('[data-bkeep]'); pg.wait_for_timeout(150)
+    kept = pg.input_value('#bw') == '65'
+    pg.evaluate('userClose()'); pg.click('[data-bdisc]'); pg.wait_for_timeout(120)
+    res('body sheet: unsaved value asks, keep restores it, discard closes', 'Discard this entry?' in t1 and kept and pg.locator('#ov:visible').count() == 0, t1)
+    pg.evaluate("openBody('2026-06-08')"); pg.wait_for_timeout(120); pg.evaluate('userClose()'); pg.wait_for_timeout(100)
+    res('body sheet untouched closes without a dialog', pg.locator('#ov:visible').count() == 0)
+    pg.evaluate("openGoal()"); pg.wait_for_timeout(120); pg.evaluate('userClose()'); pg.wait_for_timeout(100)
+    plain = pg.locator('#ov:visible').count() == 0
+    pg.evaluate("openGoal()"); pg.wait_for_timeout(120); pg.click('[data-gm="muscle"]'); pg.wait_for_timeout(100); pg.evaluate('userClose()'); pg.wait_for_timeout(120)
+    t2 = dlg(pg); pg.click('[data-gkeep]'); pg.wait_for_timeout(120)
+    res('goal sheet: untouched closes, changed asks and keeps editing', plain and 'Discard your changes?' in t2 and pg.locator('[data-gsave]').count() == 1, t2)
+    b.close()
+
+    b, pg = mk(p)
+    seed(pg, None, plan=['full'], onb=1, ans={'level': 'new', 'unit': 'kg'}, rd={'2026-06-08': 1}, sdv=1, soreDays={'2026-06-08': {'a': {'elbow': 1}, 'u': 1}})
+    fire(pg, 'data-plclr'); t = dlg(pg); ok1 = 'Clear your plan?' in t and state(pg)['plan'] == ['full']
+    fire(pg, 'data-plclrok')
+    res('clear plan asks first, then toasts', ok1 and state(pg)['plan'] == [] and 'Plan cleared' in toast(pg), t)
+    fire(pg, 'data-rdt=2026-06-08'); ok2 = 'Remove this rest day?' in dlg(pg) and '2026-06-08' in state(pg)['rd']
+    pg.click('[data-rdtok]'); pg.wait_for_timeout(120)
+    res('remove rest day asks first, then toasts', ok2 and '2026-06-08' not in state(pg)['rd'] and 'Rest day removed' in toast(pg), toast(pg))
+    pg.evaluate("openSore('2026-06-08')"); pg.wait_for_timeout(120); pg.click('[data-soreclr]'); pg.wait_for_timeout(120); ok3 = 'Remove soreness?' in dlg(pg) and bool(state(pg)['soreDays'].get('2026-06-08', {}).get('a'))
+    pg.click('[data-soreclrok]'); pg.wait_for_timeout(120)
+    res('remove soreness asks first, then toasts', ok3 and not state(pg)['soreDays'].get('2026-06-08', {}).get('a') and 'Soreness removed' in toast(pg), f'{ok3} {state(pg)["soreDays"]} {toast(pg)}')
+    fire(pg, 'data-onb'); t = dlg(pg); neutral = pg.locator('.confirm .btn.red').count() == 0
+    res('retake questions says the plan is replaced, neutral button', 'replace your current plan' in t and neutral, t)
+    pg.click('.confirm [data-onb]'); pg.wait_for_timeout(150)
+    res('retake questions continues to the questions', pg.locator('.confirm').count() == 0 and pg.locator('#ov:visible').count() == 1)
+    b.close()
+
+    b, pg = mk(p)
+    seed(pg, [E('2026-06-09', 'full')])
+    old = pg.evaluate("(()=>{const r=readBackup(JSON.stringify({history:[{ts:1,d:'2026-01-01',s:'full',w:{},done:{}}]}));const n=readBackup(JSON.stringify({app:'workout-menu',state:{hist:[]}}));return [r.merge,n.merge||null]})()")
+    pg.evaluate("restoreFrom(JSON.stringify({history:[{ts:1,d:'2026-01-01',s:'full',w:{},done:{}}]}))"); pg.wait_for_timeout(120); t = dlg(pg)
+    res('old-format backup dialog says it is merged, not replaced', old == [1, None] and 'nothing is removed' in t and 'will be replaced' not in t, f'{old} {t}')
+    go(pg, 'privacy'); t = txt(pg)
+    res('privacy page has analytics, other-websites, backup-file, website-data and contact lines', all(x in t for x in ['no analytics', 'no code or fonts from other websites', 'personal files', 'website data', 'Contact', 'this or another phone']), t[:200])
+    b.close()
+
+json.dump(R, open('out/edge.json', 'w'), indent=1)
+print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
