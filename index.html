@@ -703,6 +703,12 @@ button:has(>.gi){display:inline-grid;place-items:center;line-height:0}
 .cells .dy.today{font-weight:600}
 .si em,.wd,.nxt{font-size:12px}
 .tabs a.on{background:var(--acc-1)}
+/* DESIGN.md 4q: tab bar contrast does not depend on light-dark() or on what scrolls beneath it */
+:root[data-theme=dark] .tabs{background:rgba(28,28,30,.92)}
+:root[data-theme=dark] .tabs a:not(.on){color:#f2f2f2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tabs{background:rgba(28,28,30,.92)}:root:not([data-theme=light]) .tabs a:not(.on){color:#f2f2f2}}
+:root[data-theme=light] .tabs{background:rgba(255,255,255,.9)}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]) .tabs{background:rgba(255,255,255,.9)}}
 .sorec .chip[aria-pressed=true]{color:var(--grp)}
 /* space under the large title (DESIGN.md §4q) */
 h1.lt+.grp,h1.lt+.agw{margin-top:16px!important}
