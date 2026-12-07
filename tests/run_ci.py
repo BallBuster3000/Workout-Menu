@@ -69,6 +69,11 @@ try:
     check('edge cases', bool(m) and m.group(2) == '0',
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
+    out = run('backup_compat.py', 300)
+    m = re.search(r'cases (\d+) fails (\d+)', out)
+    check('backup and stored-data compatibility', bool(m) and m.group(2) == '0',
+          '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
+
     out = run('install_offline_backup.py', 300)
     check('service worker active', 'sw True' in out, out[-400:])
     check('manifest loads', 'manifest ok Workouts 3' in out, out[-400:])

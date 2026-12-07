@@ -1565,7 +1565,7 @@ function gradCard(){if(state.level!=='new')return'';const t=ymd(),n=state.hist.f
 /* ---------- backup and restore (DESIGN.md §4r) ---------- */
 function restoreFrom(txt){const m=document.getElementById('rsm');const r=readBackup(String(txt||'').trim());if(!r){if(m)m.textContent='That is not a Workout Menu backup. Check you picked the right file.';return}pendingRestore=r;const when=r.when?new Date(r.when).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'an unknown date';confirmBox('Restore this backup?',`Backup from ${when} with ${r.n} workouts. Everything on this phone now will be replaced.`,'Restore','data-rsok')}
 document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='rsf'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result);fr.readAsText(t.files[0])}});
-const APP_VER='1.0.0';
+const APP_VER='1.0.1';
 const onClaude=()=>!!ref;
 function backupDue(){if(onClaude())return false;const real=state.hist.filter(e=>!e.sample);if(real.length<5)return false;const t=ymd(),last=state.backupAt?ymd(new Date(state.backupAt)):real.map(e=>e.d).sort()[0];if(dayDiff(last,t)<30)return false;return!(state.backupNag&&dayDiff(state.backupNag,t)<7)}
 function backupCard(){if(!backupDue())return'';return`<div class="sh">Keep your history safe</div><div class="grp"><button class="r go" type="button" data-export><span class="m"><span class="t">Save a backup</span><span class="s">${state.backupAt?'Last backup '+esc(shortD(ymd(new Date(state.backupAt)))):'No backup yet'}. Your workouts live on this phone only.</span></span></button><button class="r act" type="button" data-bknag><span class="m">Not now</span></button></div>`}
