@@ -1,6 +1,6 @@
 # Workout Menu: privacy and safety
 
-Version 1.2.0. This statement matches the "Privacy and safety" page in the app.
+Version 1.3.0. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 

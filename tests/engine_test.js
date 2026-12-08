@@ -4,8 +4,8 @@ const fs = require('fs'), vm = require('vm'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const a = src.indexOf('/*ENGINE-START*/'), b = src.indexOf('/*ENGINE-END*/');
 if (a < 0 || b < 0) { console.log('FAIL engine markers missing'); process.exit(1); }
-const sb = {}; vm.createContext(sb); vm.runInContext(src.slice(a, b) + ';this.pgPrescribe=pgPrescribe;this.PG_KG=PG_KG;', sb);
-const { pgPrescribe, PG_KG } = sb;
+const sb = {}; vm.createContext(sb); vm.runInContext(src.slice(a, b) + ';this.pgPrescribe=pgPrescribe;this.PG_KG=PG_KG;this.pgBlock=pgBlock;this.pgEarly=pgEarly;this.pgVolState=pgVolState;this.pgVolBand=pgVolBand;this.pgMon=pgMon;', sb);
+const { pgPrescribe, PG_KG, pgBlock, pgEarly, pgVolState, pgVolBand, pgMon } = sb;
 let n = 0, fails = 0;
 const ok = (name, c, d) => { n++; if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + name + (d !== undefined && !c ? ' | ' + JSON.stringify(d) : '')); };
 const addDays = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
@@ -129,31 +129,71 @@ const days = (k, step = 3) => Array.from({ length: k }, (_, i) => addDays('2026-
   const { out } = run(pw, days(8, 3), { start: 16 });
   ok('power: reps stay low (never above 5) and the bell steps only after top reps twice', out.every(p => p.n <= 5) && out.some(p => p.load > 16), out.map(p => p.n + '@' + p.load)); }
 
+
+// 16 planned deload: lighter, fewer sets, shorter holds, easier cardio, and no decision recorded
+{ const h = [X('2026-05-01', 8, 60, 4), X('2026-05-04', 9, 60, 4)];
+  const sq4 = Object.assign({}, squat, { rx0: '4x8', sets0: 4 });
+  const n = pgPrescribe(sq4, C({ today: '2026-05-08', hist: h })), d = pgPrescribe(sq4, C({ today: '2026-05-08', hist: h, deload: true }));
+  ok('deload: sets x0.6 (minimum 2 for compounds), load -10% from what was done', d.sets === 2 && d.load === 50 && d.decision === 'deload' && d.mark === 'down' && /^Easy week/.test(d.reason), d);
+  const acc = pgPrescribe({ rx0: '3x12', sets0: 3, cls: 'iso', eq: 'db', upper: true }, C({ today: '2026-05-08', hist: [X('2026-05-01', 12, 10)], deload: true }));
+  ok('deload: accessories keep at least 1 set, 2 of 3 at x0.6', acc.sets === 2, acc);
+  const pl = pgPrescribe({ rx0: '3x60 sec', sets0: 3, cls: 'hold', cap: 60 }, C({ today: '2026-05-08', hist: [X('2026-05-01', 60, 0)], deload: true }));
+  ok('deload: holds are 25% shorter', pl.n === 45, pl);
+  const wk = pgPrescribe({ rx0: '40 min', sets0: 1, cls: 'steady' }, C({ today: '2026-05-08', hist: [X('2026-05-01', 40, 0, 1)], deload: true }));
+  ok('deload: cardio is easier', wk.n === 32, wk);
+  // a deload exposure is flagged nc by the caller: no progression decision comes out of it
+  const after = pgPrescribe(sq4, C({ today: '2026-05-15', hist: h.concat([Object.assign(X('2026-05-08', 5, 50, 2), { nc: true })]) }));
+  ok('deload: a logged easy week records no progression decision', after.load === 60 && after.n === 10, after); }
+
+// 17 blocks: 4 building weeks then an easy week; a long gap starts again
+{ const mons = ['2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01'];
+  ok('block: first week with no history is week 1 of 4', pgBlock([], '2026-05-13', 4).week === 1);
+  ok('block: after 3 training weeks it is week 4 of 4', (b => b.week === 4 && !b.deload)(pgBlock(mons.slice(0, 3), '2026-06-03', 4)));
+  ok('block: after 4 training weeks the next week is the easy week', (b => b.deload && b.week === 5)(pgBlock(mons, '2026-06-10', 4)));
+  ok('block: 5+1 puts the easy week one later', !pgBlock(mons, '2026-06-10', 5).deload && pgBlock(mons.concat(['2026-06-08']), '2026-06-15', 5).deload);
+  ok('block: after the easy week a new block starts at week 1', pgBlock(mons.concat(['2026-06-08']), '2026-06-15', 4).week === 1);
+  ok('block: a break of 3 weeks or more starts again', pgBlock(mons, '2026-07-06', 4).week === 1);
+  ok('block: Off gives no block', pgBlock(mons, '2026-06-10', 0) === null);
+  ok('block: weeks start on Monday', pgMon('2026-06-10') === '2026-06-08' && pgMon('2026-06-14') === '2026-06-08' && pgMon('2026-06-15') === '2026-06-15'); }
+
+// 18 early easy week offer
+ok('early easy week: two stalled lifts', /stalled/.test(pgEarly(2, 0)), pgEarly(2, 0));
+ok('early easy week: soreness on 3 of the last 7 days', /3 of the last 7 days/.test(pgEarly(0, 3)), pgEarly(0, 3));
+ok('early easy week: one stalled lift and little soreness is not enough', pgEarly(1, 2) === '');
+
+// 19 volume bands
+{ ok('volume bands by goal', pgVolBand('muscle')[0] === 10 && pgVolBand('fit')[1] === 12 && pgVolBand('health')[1] === 10);
+  const v = pgVolState({ Legs: 14, Arms: 2, Chest: 25 }, { Legs: 12, Arms: 3, Chest: 4 }, pgVolBand('muscle'), ['Legs', 'Arms', 'Chest', 'Back']);
+  ok('volume: low two weeks running is flagged, high this week is flagged', v.low.join() === 'Arms,Back' && v.high.join() === 'Chest', v); }
+
 // 15 one step per exposure, load never runs away, over a 16-week simulation
 function sim(name, ex, o, weeks) {
   const hist = []; const traj = []; let d = '2026-01-05', brk = null;
   for (let w = 0; w < weeks; w++) for (const dd of [0, 2, 4]) {
     const day = addDays('2026-01-05', w * 7 + dd);
     if (w >= 6 && w < 9) continue;                                   // 3 week break
-    const soreWk = w === 11; const P = pgPrescribe(ex, C(Object.assign({}, o, { today: day, hist, holdWhy: soreWk ? 'your knee is sore today.' : '' })));
+    const soreWk = w === 11, q = [...new Set(hist.map(e => pgMon(e.d)))].filter(m => hist.filter(e => pgMon(e.d) === m).length >= 2).sort(), bk = pgBlock(q, day, 4), dl = !!(bk && bk.deload);
+    const P = pgPrescribe(ex, C(Object.assign({}, o, { today: day, hist, deload: dl, holdWhy: soreWk ? 'your knee is sore today.' : '' })));
     traj.push([day, w, P.rx, P.load, P.decision]);
     let sets = Array.from({ length: P.sets }, () => [P.n, P.load != null ? P.load : (o.start || 0)]);
     if ((w * 3 + dd) % 7 === 5 && P.load != null) sets = sets.map((s, i) => i === sets.length - 1 ? [Math.max(1, s[0] - 2), s[1]] : s);   // some misses
-    hist.push({ d: day, sets, mode: o.mode || 'total', nc: soreWk });
+    hist.push({ d: day, sets, mode: o.mode || 'total', nc: soreWk || dl });
   }
   return traj;
 }
 { const t = sim('squat', squat, { start: 60 }, 16), loads = t.map(x => x[3]).filter(x => x != null);
   console.log('squat trajectory (week:load): ' + t.filter((x, i) => i % 3 === 0).map(x => x[1] + ':' + x[3]).join(' '));
-  const jumps = t.slice(1).map((x, i) => (x[3] != null && t[i][3] != null) ? x[3] - t[i][3] : 0);
+  const jumps = t.slice(1).map((x, i) => (x[3] != null && t[i][3] != null && t[i][4] !== 'deload') ? x[3] - t[i][3] : 0);
   ok('simulation squat: no jump larger than one 5 kg step, and no runaway (under 150 kg)', jumps.every(j => j <= 5) && Math.max(...loads) < 150, [Math.max(...jumps), Math.max(...loads)]);
+  { const dw = [...new Set(t.filter(x => x[4] === 'deload').map(x => x[1]))]; console.log('squat deload weeks: ' + dw.join(' ')); ok('simulation squat: the easy week comes after four training weeks (week 5), and again after the new block', dw[0] === 4 && dw.every(x => x !== 11), dw); }
   ok('simulation squat: lighter after the 3 week break', (() => { const i = t.findIndex(x => x[1] === 9); return t[i][3] < t[i - 1][3]; })());
   ok('simulation squat: the sore week is held', t.filter(x => x[1] === 11).every(x => x[4] === 'hold'));
   const db = { rx0: '3x10', sets0: 3, cls: 'comp', eq: 'db', upper: true }, t2 = sim('dbbench', db, { start: 20, mode: 'each' }, 16);
   console.log('dumbbell bench trajectory (week:kg per hand): ' + t2.filter((x, i) => i % 3 === 0).map(x => x[1] + ':' + x[3]).join(' '));
   const pl = { rx0: '3x45 sec', sets0: 3, cls: 'hold', cap: 60, harder: 'plank1', harderN: 30 }, t3 = sim('plank', pl, {}, 16);
   console.log('plank trajectory (week:target): ' + t3.filter((x, i) => i % 3 === 0).map(x => x[1] + ':' + x[2]).join(' '));
-  ok('simulation dumbbell bench: steps of 2 kg a hand at most', t2.slice(1).every((x, i) => x[3] == null || t2[i][3] == null || x[3] - t2[i][3] <= 2));
+  ok('simulation dumbbell bench: steps of 2 kg a hand at most, outside the easy week', t2.slice(1).every((x, i) => x[3] == null || t2[i][3] == null || t2[i][4] === 'deload' || x[3] - t2[i][3] <= 2));
+  ok('simulation: coming back from an easy week returns to within one step of the load before it', (() => { const i = t.findIndex(x => x[4] === 'deload'), j = t.findIndex((x, k) => k > i && x[4] !== 'deload'); return t[j][3] - t[i - 1][3] <= 5 })());
   ok('simulation plank: never above 60 sec', t3.every(x => parseInt(String(x[2]).replace(/^\d+x/, '')) <= 60), t3.map(x => x[2])); }
 
 console.log('cases', n, 'fails', fails); process.exit(fails ? 1 : 0);

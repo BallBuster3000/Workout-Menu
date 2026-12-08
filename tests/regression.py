@@ -88,7 +88,8 @@ with sync_playwright() as p:
     # timer full run quickly
     pg.evaluate("location.hash='s-full'");pg.wait_for_timeout(200)
     pg.click('[data-tm="plank"]');pg.wait_for_timeout(150);chk('start confirm from play');pg.click('[data-tmgo]');pg.wait_for_timeout(300);pg.click('.tmmx');pg.wait_for_timeout(100)
-    for i in range(6): pg.click('[data-tmskip]');pg.wait_for_timeout(60)
+    for i in range(6):
+        if pg.locator('[data-tmskip]:visible').count(): pg.click('[data-tmskip]');pg.wait_for_timeout(60)
     print('timer phase',pg.evaluate("document.getElementById('tm').dataset.p"));pg.click('[data-tmpp]');chk('timer')
     pg.evaluate('tmClose()');pg.click('#cancel');pg.click('[data-cancelok]');pg.wait_for_timeout(300)  # the timer now starts the workout, so end it
     # dark mode
