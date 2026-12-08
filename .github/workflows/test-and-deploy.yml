@@ -61,5 +61,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # GitHub can take a moment to list a just-uploaded artifact; without this pause
+      # deploy-pages sometimes reports that none was found.
+      - name: Wait for the upload to register
+        run: sleep 30
       - id: deployment
         uses: actions/deploy-pages@v4
