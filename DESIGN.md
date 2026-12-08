@@ -461,6 +461,19 @@ The app runs in two places: inside Claude, and as a stand-alone web app added to
 - **Screen stays on during a workout.** A wake lock is held while a workout is active and released when it ends or the app is hidden.
 - **Version.** Shown as a value row at the end of Account, matching APP_VER and the service worker VERSION.
 
+## 4s. Progression: targets that follow what you logged
+
+The app turns the menu into a program. Each finished workout changes what the next one prescribes, by fixed rules on the phone. Nothing is sent anywhere and nothing is estimated by a model.
+
+1. **No questions, no nagging.** The app never asks how a workout felt, never asks for an effort rating, and never reminds anyone to log reps. Finishing a workout logs every exercise exactly as shown (sets, reps or time, and the shown weight). Changing a number is optional and quiet. What is logged is taken as true.
+2. **One value.** A target is one number ("4×9", "62.5 kg", "30s"). Rep ranges and rules exist only in the engine and never reach the screen.
+3. **A small mark, not a panel.** The only change to an exercise row is a small up or down arrow after the target when it differs from last time. Same as last time shows nothing. The arrow is teal for up and grey for down. The reason goes in the exercise sheet, in one plain sentence ("Up 5 kg: all 3 sets of 10 done last time.", "Held: your knee is sore today.", "Lighter: 3 weeks since you last did this."). No praise copy, streaks or points.
+4. **Held, never punished.** A different level, a swapped-in exercise, a sore area that loads the exercise, and easy, rest or easing-back days never count as a miss and never move a target up. The row shows the last target with the reason.
+5. **The person has the last word.** A typed set, rep or weight is used for that session, logged, and the next target is worked out from what was logged. A typed prescription lasts for that workout only.
+6. **Derived, not stored.** Targets are recomputed from the history, so editing or deleting a past workout changes the next target. The only stored settings are Progression on or off, the smallest weight jump for each kind of equipment, small plates, and a restart date for one exercise.
+7. **Settings.** A Progression group in Settings holds the on or off switch, the smallest jump for barbell legs and back, barbell upper body, dumbbell (per hand), kettlebell and machine, and Small plates. Defaults are 5, 2.5, 2, 4 and 5 kg, or 10, 5, 5, 8 and 10 lb. Off keeps targets as written.
+8. **Goals and training style.** Onboarding offers Build strength and muscle, Get lean and defined, Lose weight, Get fitter, Move better and Stay healthy and active. A last optional question asks for Women's training, Men's training or General. It only changes which workouts are suggested first; no workout is hidden and no weight is assumed. It can be changed in Settings and is saved with the rest of the data (PRIVACY.md and the Privacy and safety page say so).
+
 ## 5. Content and voice
 
 - **Plain, short, calm:** "Done for today", "Simpler version", "Make it easier".

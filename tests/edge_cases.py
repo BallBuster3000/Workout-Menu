@@ -406,14 +406,14 @@ U2 = 'http://localhost:8766/index.html'
 
 def skip_q1(pg): pg.click('#ov .panel [data-onbskip]'); pg.wait_for_timeout(250)
 def answer_all(pg):
-    for i in range(6):
+    for i in range(7):
         pg.click('#ov .panel [data-oa]'); pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
 def restore_txt(pg, txt):
     go(pg, 'account'); pg.click('[data-restore]'); pg.wait_for_timeout(200)
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
     return False
-def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 6' in pg.inner_text('#ov .panel')
+def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 7' in pg.inner_text('#ov .panel')
 
 with sync_playwright() as p:
     # first launch: question 1 opens by itself, on every page and size, with Skip for now visible
@@ -427,7 +427,7 @@ with sync_playwright() as p:
     res('Skip for now closes the questions and does not ask again on the next launch', pg.locator('#ov:not([hidden])').count() == 0 and state(pg).get('onb') == 1, state(pg).get('onb'))
     pg.reload(); pg.wait_for_timeout(500)
     res('after skipping, next launch shows no questions and no Welcome card', pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onbskip]').count() == 0, '')
-    go(pg, 'howrec'); res('after skipping, "Answer 6 questions" is in Settings', 'Answer 6 questions' in txt(pg), txt(pg)[:200])
+    go(pg, 'howrec'); res('after skipping, "Answer 7 questions" is in Settings', 'Answer 7 questions' in txt(pg), txt(pg)[:200])
     b.close()
     # closing with the X (not skipping): this launch only; the Welcome card stays
     b, pg = fresh(p, '#menu'); pg.click('#ov .panel [data-close]'); pg.wait_for_timeout(300)
@@ -662,6 +662,83 @@ with sync_playwright() as p:
     b, pg = mkh(p); go(pg, 'privacy', 250); pt = txt(pg)
     for frag in ['It is not medical advice and does not replace a doctor, physiotherapist or coach.', 'have fallen recently, are pregnant', 'Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular heartbeat or unusual breathlessness.', 'Mild muscle soreness the next day is normal.']:
         res('privacy: "' + frag[:40] + '..." is in the app and in PRIVACY.md', frag in pt and frag in pm, '')
+    b.close()
+
+# ---- Progression engine, Phase 1 (1.2.0) ---------------------------------------------------
+def finish_now(pg):
+    pg.click('#finish'); pg.wait_for_timeout(250)
+    if pg.locator('[data-finv="1"]').count(): pg.click('[data-finv="1"]'); pg.wait_for_timeout(250)
+
+with sync_playwright() as p:
+    b, pg = mk(p)
+    seed(pg, unit='kg')
+    go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
+    pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(200); pg.fill('#wv0', '60'); pg.click('[data-rxsave]'); pg.wait_for_timeout(200)
+    finish_now(pg)
+    e = state(pg)['hist'][-1]; sq = (e.get('sets') or {}).get('squat') or []
+    res('progression: finishing logs sets with reps and load for every exercise', len(sq) == 4 and all(s[1] == 60 for s in sq) and 'rdl' in e['sets'] and 'copen' in e['sets'], json.dumps(e.get('sets'))[:200])
+    n0 = sq[0][0]
+    pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 13, 9, 0))); pg.reload(); pg.wait_for_timeout(300)
+    go(pg, 's-lower-squat', 300); t = txt(pg)
+    res('progression: the next session shows one more rep with an up mark and the weight to try', f'4×{n0 + 1}' in t and pg.locator('.pgm').count() > 0 and 'Try 60 kg' in t, t[t.find('Exercises'):t.find('Exercises') + 160])
+    pg.click('[data-ex="squat"]'); pg.wait_for_timeout(250)
+    res('progression: the exercise sheet gives the reason in plain words', 'Up 1 rep: all 4 sets of' in pg.inner_text('#ov .panel'), pg.inner_text('#ov .panel')[-300:])
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(250)
+    res('progression: the weight sheet opens with history, shows last time and the suggestion, without errors', 'Last time' in pg.inner_text('#ov .panel') and 'Suggestion' in pg.inner_text('#ov .panel') and not pg.errs, pg.errs or pg.inner_text('#ov .panel')[:200])
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.click('#start'); pg.wait_for_timeout(250); finish_now(pg)
+    e2 = state(pg)['hist'][-1]
+    res('progression: finishing without typing logs the shown target and weight', e2['sets']['squat'][0][0] == n0 + 1 and e2['sets']['squat'][0][1] == 60 and e2['w'].get('squat') == 60, json.dumps(e2['sets']['squat']))
+    res('progression: no errors through logging and targets', not pg.errs, pg.errs)
+    # deleting the latest session brings the earlier target back
+    st = state(pg); seed(pg, hist=st['hist'][:1]); go(pg, 's-lower-squat', 300)
+    res('progression: deleting a session recomputes the target', f'4×{n0 + 1}' in txt(pg), '')
+    # off keeps today's behaviour
+    seed(pg, noProg=True); go(pg, 's-lower-squat', 300)
+    res('progression off: rows keep the written targets, no marks', pg.locator('.pgm').count() == 0 and f'4×{n0 + 1}' not in txt(pg), '')
+    b.close()
+
+with sync_playwright() as p:
+    b, pg = mk(p)
+    seed(pg, unit='kg')
+    old = dict(E('2026-06-08', 'lower-squat'), w={'squat': 60}); old.pop('done', None)
+    seed(pg, hist=[old]); go(pg, 's-lower-squat', 300); t = txt(pg)
+    res('progression: an entry from before this release (no sets) counts as done as written', pg.locator('.pgm').count() > 0 and 'Try 60 kg' in t and not pg.errs, pg.errs)
+    # rx edited for one session is respected and cleared after finishing
+    seed(pg, hist=[], rxo={'lower-squat|squat': '2x5'}); go(pg, 's-lower-squat', 300)
+    res('progression: a typed prescription wins over the engine', '2×5' in txt(pg), '')
+    pg.click('#start'); pg.wait_for_timeout(250); finish_now(pg)
+    st = state(pg)
+    res('progression: the typed prescription is logged and then cleared', st['hist'][-1]['sets']['squat'] == [[5, 0], [5, 0]] and 'lower-squat|squat' not in st['rxo'], json.dumps([st['hist'][-1]['sets'].get('squat'), st['rxo']]))
+    # settings
+    go(pg, 'settings', 300); t = txt(pg)
+    res('settings: Progression is on by default with smallest jumps per equipment', 'Progression' in t and 'Barbell, legs and back' in t and 'Machine and cable' in t and 'Small plates' in t, t[:100])
+    pg.click('[data-pgs="db"][data-d="1"]'); pg.wait_for_timeout(200)
+    res('settings: a smallest-jump stepper changes and is saved', state(pg)['steps']['db'] == 2.5, state(pg).get('steps'))
+    pg.click('[data-prog="0"]'); pg.wait_for_timeout(200)
+    res('settings: switching progression off hides the jump settings', state(pg).get('noProg') is True and 'Barbell, legs and back' not in txt(pg), '')
+    pg.click('[data-sex="m"]'); pg.wait_for_timeout(200)
+    res('settings: training style is saved', state(pg).get('sex') == 'm', state(pg).get('sex'))
+    res('settings: no errors', not pg.errs, pg.errs)
+    b.close()
+
+# new goals and the training style question
+with sync_playwright() as p:
+    b, pg = fresh(p, '')
+    pg.wait_for_timeout(300)
+    opts = pg.inner_text('#ov .panel')
+    res('onboarding: goals include getting lean and losing weight', 'Get lean and defined' in opts and 'Lose weight' in opts, opts[:300])
+    for i in range(7):
+        pg.click('#ov .panel [data-oa="lose"]' if i == 0 else '#ov .panel [data-oa]'); pg.wait_for_timeout(60)
+        if i == 5: res('onboarding: the training style question is optional and says what it changes', 'Optional' in pg.inner_text('#ov .panel') and 'General, no preference' in pg.inner_text('#ov .panel'), pg.inner_text('#ov .panel')[:200])
+        pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
+    st = state(pg)
+    res('onboarding: losing weight sets that goal and the training style is saved', st['goal']['main'] == 'lose' and st.get('sex') == 'f' and st['ans']['goal'] == 'lose' and len(st['plan']) >= 3, json.dumps({k: st.get(k) for k in ('goal', 'sex', 'plan')}))
+    go(pg, 'menu'); go(pg, 'privacy', 250)
+    pm = open('../PRIVACY.md').read()
+    res('privacy: the optional training style is mentioned in the app and in PRIVACY.md', 'optional training style' in txt(pg) and 'optional training style' in pm, '')
     b.close()
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)

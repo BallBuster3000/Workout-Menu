@@ -102,7 +102,7 @@ with sync_playwright() as p:
         BODY = {'steady': ('180', '80'), 'antoine': ('193', '93'), 'grandma': ('163', '71')}
         if PERSONA in ANS:
             pg.locator('[data-onb]').first.click()
-            for i in range(6):
+            for i in range(7):
                 for j in ANS[PERSONA][i]:
                     pg.locator('#panel [data-oa]').nth(j).click(); pg.wait_for_timeout(30)
                 pg.click('#panel [data-ob="1"]'); pg.wait_for_timeout(80)
