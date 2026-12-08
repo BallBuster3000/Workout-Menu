@@ -685,7 +685,7 @@ with sync_playwright() as p:
     res('progression: the exercise sheet gives the reason in plain words', 'Up 1 rep: all 4 sets of' in pg.inner_text('#ov .panel'), pg.inner_text('#ov .panel')[-300:])
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(250)
-    res('progression: the weight sheet opens with history, shows last time and the suggestion, without errors', 'Last time' in pg.inner_text('#ov .panel') and 'Suggestion' in pg.inner_text('#ov .panel') and not pg.errs, pg.errs or pg.inner_text('#ov .panel')[:200])
+    res('progression: the weight sheet opens with history, shows last time and the suggestion, without errors', 'Last time' in pg.inner_text('#ov .panel') and 'Suggested' in pg.inner_text('#ov .panel') and not pg.errs, pg.errs or pg.inner_text('#ov .panel')[:200])
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.click('#start'); pg.wait_for_timeout(250); finish_now(pg)
     e2 = state(pg)['hist'][-1]
@@ -739,6 +739,71 @@ with sync_playwright() as p:
     go(pg, 'menu'); go(pg, 'privacy', 250)
     pm = open('../PRIVACY.md').read()
     res('privacy: the optional training style is mentioned in the app and in PRIVACY.md', 'optional training style' in txt(pg) and 'optional training style' in pm, '')
+    b.close()
+
+# ---- Progression engine, Phase 2 and 3 (1.3.0) ---------------------------------------------
+def wk_hist(mons, sids=('lower-squat', 'upper-bench')):
+    return [E(m if i == 0 else m, s) for m in mons for i, s in enumerate(sids)] + [E(pd_add(m, 2), s) for m in mons for s in sids]
+def pd_add(d, k): return (datetime.date.fromisoformat(d) + datetime.timedelta(days=k)).isoformat()
+
+with sync_playwright() as p:
+    b, pg = mk(p); seed(pg, unit='kg')
+    go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
+    pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(200); pg.fill('#wv0', '60'); pg.click('[data-rxsave]'); pg.wait_for_timeout(200)
+    finish_now(pg); go(pg, 'menu', 300); t = txt(pg)
+    res('next time: after finishing, only the exercises whose target changed are listed, with the reason', 'Next time' in t and 'Squat' in t and 'Up 1 rep' in t, t[t.find('Next time'):t.find('Next time') + 200])
+    # progress page: estimated 1RM and restart
+    st = state(pg); e1 = dict(st['hist'][-1]); e1['sets'] = {'squat': [[8, 60]] * 4}; e1['ts'] -= 3 * 864e5 * 1000 // 1000; e1['d'] = '2026-06-07'
+    e2 = dict(st['hist'][-1]); e2['sets'] = {'squat': [[8, 65]] * 4}; e2['w'] = {'squat': 65}
+    seed(pg, hist=[dict(e1, w={'squat': 60}, ts=e1['ts'] - 1000), e2]); go(pg, 'p-squat', 350); t = txt(pg)
+    res('progress: estimated 1RM trend, stall status and restart are on the exercise page', 'Estimated 1RM' in t and 'Restart progression for this exercise' in t, t[:200])
+    pg.click('[data-pgreset="squat"]'); pg.wait_for_timeout(250)
+    res('progress: restarting asks first and says history stays', 'history stays' in pg.inner_text('.confirm'), pg.inner_text('.confirm')[:160])
+    pg.click('[data-pgresetok]'); pg.wait_for_timeout(300)
+    res('progress: restart clears targets but not history', 'squat' in state(pg)['pgReset'] and len(state(pg)['hist']) == 2, state(pg).get('pgReset'))
+    res('progress: no errors', not pg.errs, pg.errs)
+    b.close()
+
+with sync_playwright() as p:
+    # blocks and the planned easy week
+    b, pg = mk(p); seed(pg, unit='kg')
+    seed(pg, hist=wk_hist(['2026-05-18', '2026-05-25', '2026-06-01'])); go(pg, 'menu', 350)
+    res('block: week 4 of 4 is shown quietly under the title', 'Week 4 of 4' in txt(pg), txt(pg)[:120])
+    seed(pg, hist=wk_hist(['2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01'])); go(pg, 'menu', 350)
+    res('block: after four training weeks the next week is an easy week', 'Easy week' in txt(pg) and 'Week 5' not in txt(pg), txt(pg)[:120])
+    go(pg, 's-lower-squat', 350); t = txt(pg)
+    res('easy week: fewer sets, no up marks', '2×' in t[t.find('Exercises'):t.find('Exercises') + 40], t[t.find('Exercises'):t.find('Exercises') + 60])
+    pg.click('#start'); pg.wait_for_timeout(250); finish_now(pg)
+    res('easy week: the session is logged as an easy week and records no progression decision', state(pg)['hist'][-1].get('dl') == 1, state(pg)['hist'][-1].get('dl'))
+    seed(pg, blk=0); go(pg, 'menu', 350)
+    res('block: Off shows no block line and no automatic easy week', 'Week 4' not in txt(pg) and 'Easy week' not in txt(pg), txt(pg)[:100])
+    go(pg, 'settings', 300); pg.click('[data-blk="5"]'); pg.wait_for_timeout(200)
+    res('settings: block length can be 4+1, 5+1 or Off', state(pg)['blk'] == 5 and 'Build for 5 weeks' in txt(pg), state(pg).get('blk'))
+    res('block: no errors', not pg.errs, pg.errs)
+    b.close()
+
+with sync_playwright() as p:
+    # offered easy week
+    b, pg = mk(p); seed(pg, unit='kg')
+    sd = {d: {'a': {'knee': 1}, 'u': 1} for d in ('2026-06-10', '2026-06-09', '2026-06-08')}
+    seed(pg, hist=[E('2026-06-07', 'lower-squat'), E('2026-06-05', 'upper-bench')], soreDays=sd); go(pg, 'menu', 350)
+    res('easy week offer: soreness on 3 of the last 7 days offers one, with the reason', 'Take an easy week?' in txt(pg) and '3 of the last 7 days' in txt(pg), txt(pg)[:200])
+    pg.click('[data-dlno]'); pg.wait_for_timeout(250)
+    res('easy week offer: Not now hides it and is remembered', 'Take an easy week?' not in txt(pg) and state(pg).get('dlNo') == '2026-06-10', state(pg).get('dlNo'))
+    seed(pg, dlNo=None); go(pg, 'menu', 350); pg.click('[data-dlgo]'); pg.wait_for_timeout(250)
+    st = state(pg)
+    res('easy week offer: accepting starts an easy week and restarts the block after it', st['dlUntil'] == '2026-06-16' and st['blkAt'] == '2026-06-15' and 'Easy week' in txt(pg), json.dumps({k: st.get(k) for k in ('dlUntil', 'blkAt')}))
+    res('easy week offer: no errors', not pg.errs, pg.errs)
+    b.close()
+
+with sync_playwright() as p:
+    # weekly volume: an accessory is held when its area is above the maximum
+    b, pg = mk(p); seed(pg, unit='kg', goal={'main': 'muscle', 'second': None, 'adj': {}})
+    big = lambda d, ts: dict(E(d, 'upper-bench'), ts=ts, sets={'curl': [[12, 10]] * 14})
+    seed(pg, hist=[big('2026-06-08', 1781000000000), big('2026-06-09', 1781086400000)]); go(pg, 's-upper-bench', 400)
+    pg.click('[data-ex="curl"]'); pg.wait_for_timeout(250)
+    res('volume: an accessory is held when the weekly volume for its area is already high', 'Held: your weekly arms volume is already high' in pg.inner_text('#ov .panel'), pg.inner_text('#ov .panel')[-250:])
+    res('volume: no errors', not pg.errs, pg.errs)
     b.close()
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)
