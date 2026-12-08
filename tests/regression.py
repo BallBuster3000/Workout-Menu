@@ -26,6 +26,14 @@ with sync_playwright() as p:
     sids=pg.evaluate("""(()=>{const o=[];document.querySelectorAll('a').forEach(()=>{});return null})()""")
     for h in hashes:
         pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120);chk('view '+h)
+    # a subtitle or note must never touch the card under it (Preferences had 0px)
+    SUBGAP="()=>[...document.querySelectorAll('#app p.sub+.grp,#app p.note+.grp')].map(g=>Math.round(g.getBoundingClientRect().top-g.previousElementSibling.getBoundingClientRect().bottom)).filter(x=>x<8)"
+    for h in hashes+['prefs','account','settings','body','tips','privacy','howrec','recs','sore','prog']:
+        pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120)
+        sg=pg.evaluate(SUBGAP)
+        if sg: issues.append((f'subtitle touches the card below on {h}',sg))
+    pg.evaluate("location.hash='prefs'");pg.wait_for_timeout(150)
+    if pg.locator('#app h1.lt+p.sub+.grp').count()!=1: issues.append(('Preferences: title, subtitle and list not found in order',))
     # every session id via menu links
     allS=set()
     for h in hashes:
