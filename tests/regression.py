@@ -1,3 +1,4 @@
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
 from playwright.sync_api import sync_playwright
 import os; os.makedirs('out', exist_ok=True)
 import json
@@ -15,7 +16,7 @@ with sync_playwright() as p:
     pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(700)
     pg.screenshot(path='out/r_welcome.png');chk('welcome')
     print('welcome card:',pg.locator('[data-seedyes]').count())
-    pg.click('.panel [data-onbskip]');pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
+    finish_onb(pg);pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
     for _s in ('[data-restore]','[data-export]'):
         pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click(_s);pg.wait_for_timeout(400);chk('sheet '+_s);pg.keyboard.press('Escape');pg.wait_for_timeout(250)
     pg.goto(U+'#menu');pg.wait_for_timeout(300)

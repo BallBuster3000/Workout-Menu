@@ -1,4 +1,5 @@
 """Targeted edge cases. Prints JSON list of results."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb, finish_real
 import os; os.makedirs('out', exist_ok=True)
 import datetime, json, re
 from playwright.sync_api import sync_playwright
@@ -18,7 +19,7 @@ def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.clock.install(time=utc(t))
-    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('.panel [data-onbskip]')
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); finish_onb(pg)
     return b, pg
 
 def seed(pg, hist=None, **kw):
@@ -237,7 +238,7 @@ def fresh(p, hash_='', pre=None, w=390, h=844):
     if pre is not None:
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
     pg.goto(U + hash_); pg.wait_for_timeout(500); return b, pg
-def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0 or pg.locator('[data-onb]').count() > 0
+def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0
 with sync_playwright() as p:
     for hh in ['', '#menu', '#account', '#history', '#cal']:
         for (w, h) in [(390, 844), (1280, 800)]:
@@ -344,10 +345,6 @@ with sync_playwright() as p:
     pg.evaluate("openSore('2026-06-08')"); pg.wait_for_timeout(120); pg.click('[data-soreclr]'); pg.wait_for_timeout(120); ok3 = 'Remove soreness?' in dlg(pg) and bool(state(pg)['soreDays'].get('2026-06-08', {}).get('a'))
     pg.click('[data-soreclrok]'); pg.wait_for_timeout(120)
     res('remove soreness asks first, then toasts', ok3 and not state(pg)['soreDays'].get('2026-06-08', {}).get('a') and 'Soreness removed' in toast(pg), f'{ok3} {state(pg)["soreDays"]} {toast(pg)}')
-    fire(pg, 'data-onb'); t = dlg(pg); neutral = pg.locator('.confirm .btn.red').count() == 0
-    res('retake questions says the plan is replaced, neutral button', 'replace your current plan' in t and neutral, t)
-    pg.click('.confirm [data-onb]'); pg.wait_for_timeout(150)
-    res('retake questions continues to the questions', pg.locator('.confirm').count() == 0 and pg.locator('#ov:visible').count() == 1)
     b.close()
 
     b, pg = mk(p)
@@ -376,7 +373,7 @@ with sync_playwright() as p:
         for unit in ('kg', 'lb'):
             for n, base, step in ((3, 100, 10), (5, 100, 10), (8, 100, 10), (4, 102.5, 2.5), (8, 1102.5, 10)):
                 b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': 844}, color_scheme='dark' if w % 60 == 0 else 'light'); pg = ctx.new_page()
-                pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); pg.click('.panel [data-onbskip]')
+                pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); finish_onb(pg)
                 vals = [base + step * i for i in range(n)]
                 pg.evaluate("""([u,vals])=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.unit=u;localStorage.setItem('wm-state',JSON.stringify(s));const k=u==='lb'?2.2046226:1;const v=vals.map(x=>x/k);localStorage.setItem('wm-active',JSON.stringify({sid:'full',v:{squat:v,rdl:v},ps:{squat:1,rdl:1},cd:null,start:Date.now(),lvl:null}))}""", [unit, vals])
                 pg.goto(U + '#s-full'); pg.reload(); pg.wait_for_timeout(300)
@@ -404,7 +401,7 @@ upd_srv = http.server.ThreadingHTTPServer(('', 8766), functools.partial(UpdH, di
 threading.Thread(target=upd_srv.serve_forever, daemon=True).start()
 U2 = 'http://localhost:8766/index.html'
 
-def skip_q1(pg): pg.click('#ov .panel [data-onbskip]'); pg.wait_for_timeout(250)
+def skip_q1(pg): finish_onb(pg); pg.wait_for_timeout(250)
 def answer_all(pg, name=None):
     for i in range(8):
         if name and pg.locator('#oname').count(): pg.fill('#oname', name)
@@ -418,23 +415,35 @@ def restore_txt(pg, txt):
 def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 8' in pg.inner_text('#ov .panel')
 
 with sync_playwright() as p:
-    # first launch: question 1 opens by itself, on every page and size, with Skip for now visible
+    # first launch: full-screen questions open by themselves, on every page and size, and cannot be closed
     for hh in ['', '#menu', '#cal', '#account', '#history']:
         for (w, h) in [(320, 568), (390, 844), (844, 390)]:
             b, pg = fresh(p, hh, None, w, h)
-            sk = pg.locator('#ov .panel [data-onbskip]')
-            res(f'first launch {hh or "/"} {w}x{h}: question 1 opens with Skip for now in view', q1_open(pg) and sk.count() == 1 and sk.is_visible() and sk.bounding_box()['y'] + sk.bounding_box()['height'] <= h, pg.url)
+            nx = pg.locator('#ov .panel [data-ob="1"]'); bb = nx.bounding_box() if nx.count() else None
+            box = pg.locator('#ov .panel').bounding_box()
+            res(f'first launch {hh or "/"} {w}x{h}: question 1 is full screen with Next in view and no Skip or close', q1_open(pg) and bb and bb['y'] + bb['height'] <= h and box['width'] >= w - 1 and box['height'] >= h - 1 and pg.locator('#ov .panel [data-onbskip], #ov .panel [data-close]').count() == 0, f'{pg.url} {box} {bb}')
             b.close()
-    b, pg = fresh(p, '#menu'); skip_q1(pg)
-    res('Skip for now closes the questions and does not ask again on the next launch', pg.locator('#ov:not([hidden])').count() == 0 and state(pg).get('onb') == 1, state(pg).get('onb'))
-    pg.reload(); pg.wait_for_timeout(500)
-    res('after skipping, next launch shows no questions and no Welcome card', pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onbskip]').count() == 0, '')
-    go(pg, 'howrec'); res('after skipping, "Answer 7 questions" is in Settings', 'Answer 7 questions' in txt(pg), txt(pg)[:200])
+    b, pg = fresh(p, '#menu')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.mouse.click(5, 5); pg.wait_for_timeout(200)
+    res('first launch: Escape and a tap outside do not close the questions', q1_open(pg) and not state(pg).get('onb'), '')
     b.close()
-    # closing with the X (not skipping): this launch only; the Welcome card stays
-    b, pg = fresh(p, '#menu'); pg.click('#ov .panel [data-close]'); pg.wait_for_timeout(300)
-    res('closing question 1 with the X keeps the Welcome card and does not store a skip', pg.locator('[data-onb]').count() >= 1 and not state(pg).get('onb'), state(pg).get('onb'))
+    b, pg = fresh(p, '#menu'); finish_real(pg); pg.wait_for_timeout(250)
+    res('finishing the questions closes them and stores onb', pg.locator('#ov:not([hidden])').count() == 0 and state(pg).get('onb') == 1, state(pg).get('onb'))
+    pg.reload(); pg.wait_for_timeout(500)
+    res('next launch shows no questions and no Welcome card', pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onb]').count() == 0, '')
+    go(pg, 'account'); pg.click('a[href="#prefs"]'); pg.wait_for_timeout(300)
+    tx = txt(pg)
+    res('Account has Preferences listing every answer', all(k in tx for k in ['Goals', 'Activity level', 'Equipment', 'Health conditions', 'Days a week', 'About you']), tx[:300])
+    pg.click('[data-pref="days"]'); pg.wait_for_timeout(250)
+    pg.click('#ov [data-oa="5"]'); pg.click('[data-prefsave]'); pg.wait_for_timeout(300)
+    res('Preferences: changing days a week saves it and the plan follows', state(pg)['ans']['days'] == '5' and '5 days' in txt(pg) and pg.evaluate('gMix()')['str'] >= 1 and sum(pg.evaluate('gMix()').values()) == 5, str(state(pg)['ans']))
+    pg.click('[data-pref="prefs"]'); pg.wait_for_timeout(250)
+    pg.fill('#oname', 'Kim'); pg.fill('#oage', '33'); pg.click('[data-og="f"]'); pg.click('[data-ou="lb"]'); pg.click('[data-prefsave]'); pg.wait_for_timeout(300)
+    st = state(pg)
+    res('Preferences: name, age, gender and weights are saved', st['name'] == 'Kim' and st['ans']['age'] == 33 and st['sex'] == 'f' and st['unit'] == 'lb', json.dumps({k: st.get(k) for k in ('name', 'sex', 'unit')}))
+    b.close()
     # restored backup: history means no questions on the next launch
+    b, pg = fresh(p, '#menu', {'dv': 3, 'onb': 1})
     bk = json.dumps({'app': 'workout-menu', 'format': 1, 'exported': '2026-06-01T10:00:00Z', 'state': {'unit': 'kg', 'dv': 3, 'onb': 0, 'hist': [E('2026-06-01', 'full')]}})
     ok = restore_txt(pg, bk); pg.wait_for_timeout(500)
     res('restore of a backup with history: no questions afterwards', ok and len(state(pg)['hist']) == 1 and pg.locator('#ov:not([hidden])').count() == 0 and pg.locator('[data-onb]').count() == 0, f'ok={ok}')
@@ -559,7 +568,7 @@ def mkh(p, w=390):
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.clock.install(time=utc(datetime.datetime(2026, 6, 1, 9, 0)))
     pg.goto(UH); pg.evaluate('localStorage.clear()'); pg.goto(UH); pg.wait_for_timeout(300)
-    if pg.locator('.panel [data-onbskip]').count(): pg.click('.panel [data-onbskip]'); pg.wait_for_timeout(150)
+    finish_onb(pg); pg.wait_for_timeout(150)
     return b, pg
 
 NEWS = ['walk-int', 'balance', 'db-start', 'gym-start', 'int-4x4', 'soccer-warm']
@@ -735,7 +744,7 @@ with sync_playwright() as p:
         if i == 0 or pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa="lose"]' if i == 0 else '#ov .panel [data-oa]')
         pg.wait_for_timeout(60)
         if i == 7:
-            tx = pg.inner_text('#ov .panel'); res('onboarding: About you asks name, age, gender and weights, all optional', 'All optional' in tx and 'First name' in tx and 'Age' in tx and 'Woman' in tx and 'kg' in tx, tx[:200])
+            tx = pg.inner_text('#ov .panel'); res('onboarding: About you asks name, age, gender and weights, all optional', 'All optional' in tx and 'Name' in tx and 'Age' in tx and 'Woman' in tx and 'kg' in tx, tx[:200])
             pg.click('#ov .panel [data-og="f"]')
         pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
@@ -748,9 +757,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     for k in ('strength', 'fit', 'lose'): pg.click('#ov .panel [data-oa="%s"]' % k)
     on = pg.eval_on_selector_all('#ov .panel [data-oa][aria-pressed="true"]', 'e=>e.map(x=>x.dataset.oa)')
-    res('onboarding: goal question takes up to two, newest two kept', on == ['fit', 'lose'], str(on))
+    res('onboarding: goal question takes up to two, newest two kept', sorted(on) == ['fit', 'lose'], str(on))
     pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
-    for i in range(8):
+    for i in range(7):
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
         pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)

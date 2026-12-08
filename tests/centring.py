@@ -1,3 +1,4 @@
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
 from playwright.sync_api import sync_playwright
 import os; os.makedirs('out', exist_ok=True)
 from PIL import Image
@@ -15,7 +16,7 @@ def ink(png):
     return ((min(xs)+max(xs))/2-(w-1)/2)/3,((min(ys)+max(ys))/2-(h-1)/2)/3
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--no-sandbox']);pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=3)
-    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);pg.click('.panel [data-onbskip]')
+    pg.goto(U);pg.evaluate('localStorage.clear()');pg.reload();pg.wait_for_timeout(300);finish_onb(pg)
     pg.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.tips={start:1,edit:1,live:1,week:1,sg:1,hist:1};s.goal={main:'muscle'};s.showAll=true;
     const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return x.toISOString().slice(0,10)};s.hist=[1,2,3,5].map(n=>({ts:Date.now()-n*864e5,d:d(n),s:['full','swim','core','mobility'][n%4],dur:2400,eff:3}));localStorage.setItem('wm-state',JSON.stringify(s))}""")
     css="*{transition:none!important;animation:none!important}"+(f"body,button,input{{font-family:'{FONT}'!important}}" if FONT else '')

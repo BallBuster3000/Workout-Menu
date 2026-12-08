@@ -2,6 +2,7 @@
 Checks readBackup against the current format, the older `history` format and malformed input,
 and that stored state missing newer fields still loads with defaults.
 Needs the server on port 8765. Prints PASS/FAIL lines and 'cases N fails M'."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
 import os; os.makedirs('out', exist_ok=True)
 import json
 from playwright.sync_api import sync_playwright
@@ -14,7 +15,7 @@ def page(p):
     b = p.chromium.launch(args=['--no-sandbox'])
     pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
-    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); pg.click('.panel [data-onbskip]')
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); finish_onb(pg)
     return b, pg
 
 def state(pg): return pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")
