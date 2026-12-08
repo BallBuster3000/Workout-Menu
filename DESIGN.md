@@ -193,6 +193,7 @@ Every exercise row is the same grid, so everything lines up down the page:
 - **No auto-advance.** Tapping an option only selects it. The person moves on with Next, so they can change their mind.
 - **Single choice:** tapping another option moves the selection.
 - **Multiple choice** is labelled "Choose all that apply". A "None" option clears the others, and picking any other option clears "None".
+- **Limited multiple choice** is labelled "Choose up to two" (the goal question). A third pick drops the oldest pick. The first pick leads: it is the main goal and the second is the second goal.
 - **Next stays disabled** (35% opacity) until there is an answer, but it keeps its full size and position.
 
 ## 4b. Control slot (settings and editor rows)
