@@ -39,6 +39,10 @@ def txt(pg): return pg.inner_text('#app')
 def bad(pg):
     m = BAD.search(txt(pg)); return m and txt(pg)[max(0, m.start() - 60):m.end() + 30]
 
+def setname(pg, n):
+    h = pg.evaluate('location.hash')
+    go(pg, 'prefs'); pg.click('[data-pref="prefs"]'); pg.wait_for_timeout(200); pg.fill('#oname', n); pg.click('[data-prefsave]'); pg.wait_for_timeout(200)
+    go(pg, h.lstrip('#') or 'account')
 def state(pg): return pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")
 
 with sync_playwright() as p:
@@ -462,11 +466,11 @@ with sync_playwright() as p:
     go(pg, 'account'); res('Account header shows the name', pg.locator('.r.prof .t').first.inner_text() == 'Sam', pg.locator('.r.prof .t').first.inner_text())
     b.close()
     b, pg = fresh(p, '#menu'); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); skip_q1(pg); go(pg, 'account')
-    res('Account has a First name field, empty by default, header unchanged', pg.locator('#fname').input_value() == '' and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text(), '')
-    pg.fill('#fname', 'Anna'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(200)
-    res('first name typed in Account is saved and shown in the header at once', state(pg).get('name') == 'Anna' and pg.locator('.r.prof .t').first.inner_text() == 'Anna', state(pg).get('name'))
+    res('Account header is a link to Preferences, titled Your profile by default', not state(pg).get('name') and 'Your profile' in pg.locator('.r.prof .t').first.inner_text(), '')
+    setname(pg, 'Anna')
+    res('first name typed in Preferences, About you is saved and shown in the header at once', state(pg).get('name') == 'Anna' and pg.locator('.r.prof .t').first.inner_text() == 'Anna', state(pg).get('name'))
     pg.reload(); pg.wait_for_timeout(300)
-    res('first name survives a reload', pg.locator('#fname').input_value() == 'Anna', '')
+    res('first name survives a reload', state(pg).get('name') == 'Anna', '')
     pg.click('[data-export]'); pg.wait_for_timeout(250); txt_bk = pg.input_value('.exp')
     with pg.expect_download() as dl: pg.click('[data-dl]')
     fn = dl.value.suggested_filename
@@ -475,26 +479,26 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     names = []
     for n in ['Zoë', 'A/B: C', '!!!', '   ', 'Ana María', 'x' * 40]:
-        pg.fill('#fname', n); pg.press('#fname', 'Tab'); pg.wait_for_timeout(100)
+        setname(pg, n)
         pg.click('[data-export]'); pg.wait_for_timeout(200)
         with pg.expect_download() as d2: pg.click('[data-dl]')
         names.append(d2.value.suggested_filename); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     D = r'\d{4}-\d{2}-\d{2}\.json'
     res('backup file name: letters kept, symbols become dashes, empty or symbol-only names are left out, 24 characters at most',
         re.fullmatch('workout-backup-zoë-' + D, names[0]) and re.fullmatch('workout-backup-a-b-c-' + D, names[1]) and re.fullmatch('workout-backup-' + D, names[2]) and re.fullmatch('workout-backup-' + D, names[3]) and re.fullmatch('workout-backup-ana-mar[ií]a-' + D, names[4]) and names[5].count('x') == 24, names)
-    pg.fill('#fname', 'Anna'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(100)
-    pg.fill('#fname', ''); pg.press('#fname', 'Tab'); pg.wait_for_timeout(150)
-    res('clearing the name removes it', not state(pg).get('name') and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text(), state(pg).get('name'))
+    setname(pg, 'Anna')
+    setname(pg, '')
+    res('clearing the name removes it', not state(pg).get('name') and 'Your profile' in pg.locator('.r.prof .t').first.inner_text(), state(pg).get('name'))
     ok = restore_txt(pg, txt_bk); go(pg, 'account')
-    res('restore brings the name back', ok and state(pg).get('name') == 'Anna' and pg.locator('#fname').input_value() == 'Anna', state(pg).get('name'))
+    res('restore brings the name back', ok and state(pg).get('name') == 'Anna' and state(pg).get('name') == 'Anna', state(pg).get('name'))
     old = json.dumps({'app': 'workout-menu', 'format': 1, 'exported': '2026-05-01T10:00:00Z', 'state': {'unit': 'kg', 'dv': 3, 'onb': 1, 'hist': [E('2026-05-01', 'full')]}})
     ok = restore_txt(pg, old); go(pg, 'account')
-    res('an old backup without a name still restores, and shows no name or errors', ok and len(state(pg)['hist']) == 1 and not state(pg).get('name') and 'Not signed in' in pg.locator('.r.prof .t').first.inner_text() and not pg.errs, f'ok={ok} errs={pg.errs}')
+    res('an old backup without a name still restores, and shows no name or errors', ok and len(state(pg)['hist']) == 1 and not state(pg).get('name') and 'Your profile' in pg.locator('.r.prof .t').first.inner_text() and not pg.errs, f'ok={ok} errs={pg.errs}')
     legacy = json.dumps({'exported': '2026-05-01T10:00:00Z', 'history': [E('2026-04-01', 'core')]})
     ok = restore_txt(pg, legacy)
     res('the oldest backup format still restores', ok and len(state(pg)['hist']) == 2, f'ok={ok}')
     b.close()
-    b, pg = fresh(p, '#menu'); skip_q1(pg); go(pg, 'account'); pg.fill('#fname', 'Lee'); pg.press('#fname', 'Tab'); pg.wait_for_timeout(150)
+    b, pg = fresh(p, '#menu'); skip_q1(pg); go(pg, 'account'); setname(pg, 'Lee')
     pg.click('[data-reset]'); pg.wait_for_timeout(250); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
     res('Delete all my data also removes the name', not state(pg).get('name'), state(pg).get('name'))
     b.close()
@@ -953,4 +957,23 @@ with sync_playwright() as p:
     b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
     pg.click('[data-reset]'); pg.wait_for_timeout(200); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
     res('delete all data opens the first questions, full screen', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0 and not state(pg).get('onb'), '')
+    b.close()
+
+with sync_playwright() as p:
+    b, pg = fresh(p, '', None)
+    for _ in range(14):
+        if pg.locator('.panel [data-ou]').count(): break
+        if pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
+        pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(100)
+    pg.click('[data-ou="kg"]'); pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(250)
+    res('kg chosen in About you: measurements ask kg and cm', pg.inner_text('.bodyf .wt .u') == 'kg' and pg.locator('#bh').count() == 1, '')
+    pg.click('[data-hu="ft"]'); pg.wait_for_timeout(150)
+    res('height can be switched to ft and in with kg', pg.locator('#bhf').count() == 1 and pg.locator('#bhi').count() == 1 and pg.inner_text('.bodyf .wt .u') == 'kg', '')
+    b.close()
+
+with sync_playwright() as p:
+    b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'name': 'Kim', 'sex': 'f', 'unit': 'kg', 'ans': {'goal': 'fit', 'age': 33}})
+    res('Account header has no avatar and shows name and details', pg.locator('.av').count() == 0 and 'Kim' in pg.inner_text('.r.prof') and '33 years' in pg.inner_text('.r.prof') and 'Woman' in pg.inner_text('.r.prof'), pg.inner_text('.r.prof'))
+    pg.click('.r.prof'); pg.wait_for_timeout(300)
+    res('tapping the Account header opens Preferences', pg.evaluate('location.hash') == '#prefs' and 'About you' in txt(pg), '')
     b.close()

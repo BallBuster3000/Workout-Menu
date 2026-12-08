@@ -25,7 +25,7 @@ with sync_playwright() as p:
                 if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
                 pg.wait_for_timeout(80); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(200)
             res(f'{name} {w}x{h}: About you step buttons reachable', not pg.evaluate(BTN), '')
-            pg.fill('#fname', 'Sam'); pg.click('[data-obbody]'); pg.wait_for_timeout(250)
+            pg.fill('#oname', 'Sam'); pg.click('[data-obbody]'); pg.wait_for_timeout(250)
             res(f'{name} {w}x{h}: plan step buttons reachable', not pg.evaluate(BTN), '')
             pg.click('[data-obdone]'); pg.wait_for_timeout(500)
             for h2 in ['account', 'menu', 'cal', 'prog', 'lib', 'history', 'body', 'howrec', 'privacy', 's-full']:
