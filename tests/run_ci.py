@@ -40,6 +40,8 @@ check('app script parses', r.returncode == 0, r.stderr[-300:])
 r = subprocess.run(['node', '--check', os.path.join(ROOT, 'sw.js')], capture_output=True, text=True)
 check('sw.js parses', r.returncode == 0, r.stderr[-300:])
 check('no absolute paths that would break on GitHub Pages', not re.search(r'(?:src|href)="/(?!/)', html))
+r = subprocess.run(['node', os.path.join(TESTS, 'engine_test.js')], capture_output=True, text=True)
+check('progression engine unit tests (tests/engine_test.js)', r.returncode == 0, ' '.join(l for l in r.stdout.splitlines() if l.startswith('FAIL'))[:300] or r.stderr[-300:])
 
 if '--quick' in sys.argv:
     print('\nRESULT', 'FAILED: ' + ', '.join(failures) if failures else 'ALL PASSED')
