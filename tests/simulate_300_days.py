@@ -1,6 +1,7 @@
 """300-day usage simulation for Workout Menu.
 usage: python3 simulate_300_days.py <persona> <out.json>
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
 import os; os.makedirs('out', exist_ok=True)
 import datetime, json, random, sys, time, re
 from playwright.sync_api import sync_playwright
@@ -98,14 +99,16 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     # onboarding: answer it for steady, skip for others
     try:
-        ANS = {'steady': [[0], [0], [0], [0], [0], [0]], 'antoine': [[0], [2], [0], [3], [2], [0]], 'grandma': [[3], [0], [2], [0, 1], [1], [0]]}
+        # option keys per question: goals, level, equipment, careful with, health conditions, time, days a week; then About you
+        ANS = {'steady': [['strength'], ['new'], ['gym'], ['knees'], ['none'], ['10'], ['3']], 'antoine': [['strength'], ['fit'], ['gym'], ['none'], ['none'], ['45'], ['5']], 'grandma': [['fit'], ['new'], ['none'], ['knees', 'back'], ['arthritis'], ['25'], ['3']]}
+        AGE = {'steady': '35', 'antoine': '30', 'grandma': '72'}
         BODY = {'steady': ('180', '80'), 'antoine': ('193', '93'), 'grandma': ('163', '71')}
         if PERSONA in ANS:
-            pg.locator('[data-onb]').first.click()
-            for i in range(7):
-                for j in ANS[PERSONA][i]:
-                    pg.locator('#panel [data-oa]').nth(j).click(); pg.wait_for_timeout(30)
+            for keys in ANS[PERSONA]:
+                for k in keys:
+                    pg.click('#panel [data-oa="%s"]' % k); pg.wait_for_timeout(30)
                 pg.click('#panel [data-ob="1"]'); pg.wait_for_timeout(80)
+            pg.fill('#oage', AGE[PERSONA]); pg.click('#panel [data-ob="1"]'); pg.wait_for_timeout(80)
             h, w = BODY[PERSONA]
             if pg.locator('#bh').count(): pg.fill('#bh', h)
             pg.fill('#bw', w)
@@ -116,7 +119,7 @@ with sync_playwright() as p:
                 pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.goal={main:'muscle',second:'move',adj:{}};s.goalAt=Date.now();localStorage.setItem('wm-state',JSON.stringify(s))}")
             log['onboarding'] = pg.evaluate("(()=>{const s=JSON.parse(localStorage.getItem('wm-state'));return {goal:s.goal,plan:s.plan,level:s.level,ans:s.ans,showAll:s.showAll,bodyAsk:s.bodyAsk}})()")
         else:
-            pg.click('.panel [data-onbskip]')
+            finish_onb(pg)
     except Exception as e:
         finding(0, 'harness', 'onboarding failed: ' + str(e)[:200])
     pg.wait_for_timeout(200)
@@ -323,7 +326,7 @@ with sync_playwright() as p:
                     pg.wait_for_timeout(50)
                 if a['abandon'] and k == n_sess - 1:
                     rec['abandoned'] = sid; break
-                cur = datetime.datetime.fromtimestamp(pg.evaluate('Date.now()') / 1000, datetime.UTC).replace(tzinfo=None)
+                cur = datetime.datetime.fromtimestamp(pg.evaluate('Date.now()') / 1000, datetime.timezone.utc).replace(tzinfo=None)
                 pg.clock.set_system_time(cur + datetime.timedelta(minutes=rng.randint(20, 70)))
                 pg.click('#finish'); pg.wait_for_timeout(100)
                 if not pg.locator('[data-finv]').count():

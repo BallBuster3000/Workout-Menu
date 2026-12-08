@@ -729,8 +729,7 @@ with sync_playwright() as p:
     res('settings: a smallest-jump stepper changes and is saved', state(pg)['steps']['db'] == 2.5, state(pg).get('steps'))
     pg.click('[data-prog="0"]'); pg.wait_for_timeout(200)
     res('settings: switching progression off hides the jump settings', state(pg).get('noProg') is True and 'Barbell, legs and back' not in txt(pg), '')
-    pg.click('[data-sex="m"]'); pg.wait_for_timeout(200)
-    res('settings: training style is saved', state(pg).get('sex') == 'm', state(pg).get('sex'))
+    res('settings: gender is not in Settings (it is in Preferences)', 'Training style' not in txt(pg) and pg.locator('[data-sex]').count() == 0, '')
     res('settings: no errors', not pg.errs, pg.errs)
     b.close()
 
@@ -937,4 +936,21 @@ with sync_playwright() as p:
     v = list(h.values())[0]
     res('measurements: a height typed in cm is saved as 180', v.get('h') == 180 and 'bf' not in v and 'wa' not in v, str(v))
     res('measurements: the latest height reads in cm', '180 cm' in pg.inner_text('body'), pg.inner_text('body')[:300])
+    b.close()
+
+# regression: "Period ended today" only ends the period that includes today
+with sync_playwright() as p:
+    b, pg = fresh(p, '#menu', {'dv': 3, 'onb': 1, 'sex': 'f'})
+    t0 = datetime.date.today(); old = (t0 - datetime.timedelta(days=30)).isoformat(); now = (t0 - datetime.timedelta(days=1)).isoformat()
+    per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': old}, {'s': now}]})
+    pg.click('[data-perend]'); pg.wait_for_timeout(300)
+    lg = {x['s']: x.get('e') for x in state(pg)['per']['log']}
+    res('period: ending today leaves an older period untouched', lg[old] is None and lg[now] == t0.isoformat(), str(lg))
+    b.close()
+
+# delete all data starts the first questions again
+with sync_playwright() as p:
+    b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
+    pg.click('[data-reset]'); pg.wait_for_timeout(200); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
+    res('delete all data opens the first questions, full screen', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0 and not state(pg).get('onb'), '')
     b.close()

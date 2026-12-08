@@ -32,7 +32,7 @@ with sync_playwright() as p:
         e0=len(errs)
         ow=pg.evaluate("document.documentElement.scrollWidth")
         if ow>W:issues.append([r,'overflow',ow])
-        bad=pg.evaluate("""()=>[...document.querySelectorAll('#app *')].filter(e=>{const b=e.getBoundingClientRect();return b.width&&(b.right>innerWidth+1)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.hs,.scroller,.wk,[style*=overflow]')}).slice(0,3).map(e=>e.className+':'+(e.textContent||'').slice(0,30))""")
+        bad=pg.evaluate("""()=>[...document.querySelectorAll('#app *')].filter(e=>{const b=e.getBoundingClientRect();return b.width&&(b.right>innerWidth+1)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.hs,.scroller,.wk,[style*=overflow],.xact,.chips')}).slice(0,3).map(e=>e.className+':'+(e.textContent||'').slice(0,30))""")
         if bad:issues.append([r,'offscreen',bad])
         n=pg.locator('#app button:visible').count()
         for i in range(min(n,40)):

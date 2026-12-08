@@ -39,11 +39,12 @@ with sync_playwright() as p:
             except Exception as ex:pass
     for h in ['menu','cal','recs','s-core','settings']:
         pg.goto(U+'#'+h);pg.reload();pg.wait_for_timeout(400);scan(h)
-    pg.goto(U+'#build');pg.reload();pg.wait_for_timeout(300);pg.click('[data-cpopen]');pg.wait_for_timeout(300);pg.locator('[data-cpw]').first.click();pg.wait_for_timeout(400);scan('builder')
     pg.goto(U+'#s-full');pg.reload();pg.wait_for_timeout(500)
     try:
-        pg.evaluate("document.querySelector('.rxb').click()");pg.wait_for_timeout(400);scan('rxsheet')
-    except Exception as ex: print('rx skip',str(ex)[:80])
+        pg.wait_for_selector('.rxb', timeout=4000); pg.evaluate("document.querySelector('.rxb').click()");pg.wait_for_timeout(400);scan('rxsheet')
+    except Exception as ex: print('rx skip',str(ex)[:80], pg.url, pg.inner_text('#app')[:150].replace('\n',' | '), pg.locator('#ov:not([hidden])').count())
+    # the builder keeps an unsaved draft open across reloads, so it comes last
+    pg.goto(U+'#build');pg.reload();pg.wait_for_timeout(300);pg.click('[data-cpopen]');pg.wait_for_timeout(300);pg.locator('[data-cpw]').first.click();pg.wait_for_timeout(400);scan('builder')
     worst.sort(reverse=True)
     print('FONT',FONT or 'default','items',len(worst))
     for w in worst[:14]:print(f"{w[0]:.2f} {w[1]:8} {w[2][:36]:36} dx={w[3][0]:+.2f} dy={w[3][1]:+.2f}")

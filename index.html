@@ -495,7 +495,6 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr.ssr>.n:empty{background:var(--grp);border:2px solid var(--faint);width:12px;height:12px;margin:6px 5px 0}
 .ex .xr.ssr .ssv{color:var(--mute);font-size:15px}
 /* drag to reorder (edit mode) */
-.dh{width:32px;height:36px;display:grid;place-items:center;color:var(--mute);font-size:18px;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;flex:none;margin-right:-4px}
 .edr.drg{z-index:5;background:var(--grp);box-shadow:0 8px 24px rgba(0,0,0,.22);border-radius:12px;transition:none}
 .edr.drg::before{display:none}
 body.dragging{-webkit-user-select:none;user-select:none;overflow-anchor:none}
@@ -1766,7 +1765,7 @@ function gradCard(){if(state.level!=='new')return'';const t=ymd(),n=state.hist.f
 /* ---------- backup and restore (DESIGN.md §4r) ---------- */
 function restoreFrom(txt){const m=document.getElementById('rsm');const r=readBackup(String(txt||'').trim());if(!r){if(m)m.textContent='That is not a Workout Menu backup. Check you picked the right file.';return}pendingRestore=r;const when=r.when?new Date(r.when).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'an unknown date';confirmBox('Restore this backup?',`Backup from ${when} with ${r.n} workouts. ${r.merge?'This is an older backup format. Its workouts, rest days and custom workouts are added to what is on this phone, and nothing is removed.':'Everything on this phone now will be replaced.'}`,'Restore','data-rsok')}
 document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='fname'){state.name=cleanName(t.value);t.value=state.name;persist();const e=document.querySelector('.r.prof .t');if(e)e.textContent=state.name||(me&&me.name)||(me&&me.id?'Signed in with Claude':'Not signed in');return}if(t&&t.id==='rsf'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result);fr.readAsText(t.files[0])}});
-const APP_VER='1.6.0';
+const APP_VER='1.6.1';
 const onClaude=()=>!!ref;
 function backupDue(){if(onClaude())return false;const real=state.hist.filter(e=>!e.sample);if(real.length<5)return false;const t=ymd(),last=state.backupAt?ymd(new Date(state.backupAt)):real.map(e=>e.d).sort()[0];if(dayDiff(last,t)<30)return false;return!(state.backupNag&&dayDiff(state.backupNag,t)<7)}
 function backupCard(){if(!backupDue())return'';return`<div class="sh">Keep your history safe</div><div class="grp"><button class="r act" type="button" data-export><span class="m"><span class="t">Save a backup</span><span class="s">${state.backupAt?'Last backup '+esc(shortD(ymd(new Date(state.backupAt)))):'No backup yet'}. Your workouts live on this phone only.</span></span></button><button class="r act" type="button" data-bknag><span class="m">Not now</span></button></div>`}
@@ -1934,7 +1933,6 @@ function vSettings(){let h='<h1 class="lt">Settings</h1>';
 
 </div><div class="sh">Workouts</div><div class="grp"><div class="r"><span class="m"><span class="t">Workout clock</span><span class="s">${state.clock?'Elapsed time shows at the top while you train':'Time is still recorded, just not shown'}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!state.clock}" data-clk="${state.clock?0:1}" aria-label="Workout clock"></button></div>
 <div class="r"><span class="m"><span class="t">Experience</span><span class="s">New: gentler suggestions and easier levels</span></span><span class="choice"><button type="button" data-lvl="new" aria-pressed="${state.level==='new'}">New</button><button type="button" data-lvl="regular" aria-pressed="${state.level!=='new'}">Regular</button></span></div>
-<div class="r wrp"><span class="m"><span class="t">Training style</span><span class="s">Which workouts are suggested first</span></span><span class="choice"><button type="button" data-sex="f" aria-pressed="${state.sex==='f'}">Women</button><button type="button" data-sex="m" aria-pressed="${state.sex==='m'}">Men</button><button type="button" data-sex="x" aria-pressed="${!state.sex||state.sex==='x'}">General</button></span></div>
 <div class="r"><span class="m"><span class="t">Level picker on workouts</span><span class="s">Set any workout to Easy, Moderate or Hard</span></span><button type="button" class="sw" role="switch" aria-checked="${showLv()}" data-slv="${showLv()?0:1}" aria-label="Level picker on workouts"></button></div>
 <div class="r wrp"><span class="m"><span class="t">Warm-up</span><span class="s">${{never:'Never shown on workouts',auto:'Shown where the workout has one',always:'Added to every workout'}[state.warmMode||'auto']}</span></span><span class="choice"><button type="button" data-wmode="never" aria-pressed="${state.warmMode==='never'}">Never</button><button type="button" data-wmode="auto" aria-pressed="${!state.warmMode||state.warmMode==='auto'}">Default</button><button type="button" data-wmode="always" aria-pressed="${state.warmMode==='always'}">Always</button></span></div>
 ${state.warmMode==='never'?'':`<div class="r"><span class="m"><span class="t">Warm-up length</span><span class="s">Used on every workout</span></span><span class="stepper sm"><button type="button" data-pf="warm" data-d="-1" aria-label="Shorter warm-up"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${state.warm} min</b><button type="button" data-pf="warm" data-d="1" aria-label="Longer warm-up"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>`}
@@ -2414,7 +2412,7 @@ const ONBQ=[
  {k:'meno',q:'Are you going through menopause?',s:'Optional. Strength training helps keep bones and muscle, so the plan includes at least 2 strength days.',if:a=>menoAsk(a),o:[['no','No'],['peri','Perimenopause or menopause'],['post','Post-menopause'],['skip','Prefer not to say']]}];
 let onbA={},onbI=0;
 const onbList=()=>ONBQ.filter(q=>!q.if||q.if(onbA));
-function menoAsk(a){return a.sex==='f'&&a.age>40}
+function menoAsk(a){return(a.sex||state.sex)==='f'&&a.age>40}
 function menoOn(a){return menoAsk(a)&&(a.meno==='peri'||a.meno==='post')}
 /* health answers: conditions that shape the plan. Old saved answers have none of these. */
 function effLims(a){const l=new Set(a.limits||[]),c=a.cond||[];if(c.includes('arthritis'))l.add('joints');if(c.includes('bone')){l.add('back');l.add('knees')}l.delete('none');return[...l]}
@@ -2564,7 +2562,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.rspaste!==undefined){restoreFrom(document.getElementById('rst').value);return}
  if(d.rsok!==undefined){if(!pendingRestore)return;const next=pendingRestore.apply();next.backupAt=pendingRestore.when?Date.parse(pendingRestore.when)||Date.now():Date.now();pendingRestore=null;state=next;persist();LS.set('wm-active',null);closeOv(true);undoToast('Backup restored',null);setTimeout(()=>location.reload(),600);return}
  if(d.reset!==undefined){confirmBox('Delete all your data?',onClaude()?'Every workout, rest day, custom workout, body record, goal, plan and setting will be deleted on all your devices. This cannot be undone.':'Every workout, rest day, custom workout, body record, goal, plan and setting will be deleted from this phone. A backup file you saved earlier is not deleted. This cannot be undone.','Delete everything','data-resetok','Cancel');return}
- if(d.resetok!==undefined){const oc=onClaude(),now=Date.now(),gone=(state.gone||[]).concat(state.hist.map(e=>e.ts),(state.soreLog||[]).map(p=>'sore:'+p.id)),cw={},cex={},body={};if(oc){for(const k in state.cw)cw[k]=Object.assign({},state.cw[k],{del:1});for(const k in state.cex){const c=(state.cex[k]||[]).slice();c[5]=1;cex[k]=c}for(const k in state.body)body[k]={del:1,u:now}}state=Object.assign(wipeData(state),{gone:gone.slice(-3000),cw,cex,body,soreLog:[],sore:{},soreDays:{},sdv:1,soreAt:now,rsAt:now,dv:DATA_V});LS.set('wm-active',null);regCW();persist();closeOv(true);refresh();undoToast('All your data was deleted',null);return}
+ if(d.resetok!==undefined){const oc=onClaude(),now=Date.now(),gone=(state.gone||[]).concat(state.hist.map(e=>e.ts),(state.soreLog||[]).map(p=>'sore:'+p.id)),cw={},cex={},body={};if(oc){for(const k in state.cw)cw[k]=Object.assign({},state.cw[k],{del:1});for(const k in state.cex){const c=(state.cex[k]||[]).slice();c[5]=1;cex[k]=c}for(const k in state.body)body[k]={del:1,u:now}}state=Object.assign(wipeData(state),{gone:gone.slice(-3000),cw,cex,body,soreLog:[],sore:{},soreDays:{},sdv:1,soreAt:now,rsAt:now,dv:DATA_V});LS.set('wm-active',null);regCW();persist();closeOv(true);refresh();undoToast('All your data was deleted',null);if(firstRun()){onbBack=null;onbA={unit:state.unit||guessUnit()};openOnb(0)}return}
  if(d.rxe){const cur=rxOf(curSid,d.rxe,d.def,d.ssh);openRx({sid:curSid,k:d.rxe,n:d.n,def:d.def,cur,ld:d.ld==='1',ssh:d.ssh,wonly:d.wonly==='1'});return}
  if(d.wst!=null&&rxCtx){const e=document.getElementById('wv'+d.wst);let v=num(e.value);if(isNaN(v)){const lv=lastIn(rxCtx.k);v=lv!=null?+show(lv):0;if(+d.d<0)v+=wStep(rxCtx.k)}v=Math.max(0,Math.round((v+ +d.d*wStep(rxCtx.k))*100)/100);e.value=v?fmt(v):'';wHint();wFit();return}
  if(d.wps!==undefined&&rxCtx){rxReadW();if(document.getElementById('stA'))rxCtx.cur=rxVal();rxCtx.w.ps=!rxCtx.w.ps;if(!rxCtx.w.ps)rxCtx.w.vals=[rxCtx.w.vals.find(x=>x)||''];openRx(rxCtx);return}
@@ -2682,7 +2680,6 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.tipx){state.tips=Object.assign({},state.tips,{[d.tipx]:1});persist();const t=b.closest('.tip1');t.classList.add('out');setTimeout(()=>t.remove(),260);return}
  if(d.tipsr!==undefined){state.tips={};persist();refresh();undoToast('Done. Tips will show again',null);return}
  if(d.sall){state.showAll=d.sall==='1';persist();refresh();return}
- if(d.sex){state.sex=d.sex;persist();refresh();return}
  if(d.blk!==undefined){state.blk=+d.blk;persist();refresh();return}
  if(d.dlgo!==undefined){state.dlUntil=addD(ymd(),6);state.blkAt=pgMon(addD(ymd(),7));delete state.dlNo;persist();refresh();return}
  if(d.dlno!==undefined){state.dlNo=ymd();persist();refresh();return}
@@ -2693,7 +2690,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.perlen!==undefined){state.per=state.per||{log:[]};state.per.len=Math.min(10,Math.max(2,perLen()+ +d.d));persist();refresh();return}
  if(d.per!==undefined){openPer();return}
  if(d.perskip!==undefined){state.per.skip=d.perskip==='1'?ymd():null;persist();refresh();return}
- if(d.perend!==undefined){const t=ymd();for(const x of state.per.log||[])if(x.s<=t&&(!x.e||x.e>=t))x.e=t;persist();refresh();return}
+ if(d.perend!==undefined){const t=ymd();for(const x of state.per.log||[])if(x.s<=t&&t<=(x.e||addD(x.s,perLen()-1)))x.e=t;persist();refresh();return}
  if(d.perdel!==undefined){state.per.log=(state.per.log||[]).filter(x=>x.s!==d.perdel);persist();openPer();refresh();return}
  if(b.hasAttribute('data-persave')){const sv=document.getElementById('pds').value,ev2=document.getElementById('pde').value;if(!sv||(ev2&&ev2<sv)){document.getElementById('perr').hidden=false;return}state.per=state.per||{log:[]};state.per.log=(state.per.log||[]).filter(x=>x.s!==sv).concat(ev2?{s:sv,e:ev2}:{s:sv});persist();closeOv();refresh();return}
  if(d.prog!==undefined){state.noProg=d.prog==='0';persist();refresh();return}
