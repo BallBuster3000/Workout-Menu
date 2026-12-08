@@ -736,6 +736,20 @@ with sync_playwright() as p:
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg)
     res('onboarding: losing weight sets that goal and the training style is saved', st['goal']['main'] == 'lose' and st.get('sex') == 'f' and st['ans']['goal'] == 'lose' and len(st['plan']) >= 3, json.dumps({k: st.get(k) for k in ('goal', 'sex', 'plan')}))
+
+# two goals in the first question
+with sync_playwright() as p:
+    b, pg = fresh(p, '')
+    pg.wait_for_timeout(300)
+    for k in ('strength', 'fit', 'lose'): pg.click('#ov .panel [data-oa="%s"]' % k)
+    on = pg.eval_on_selector_all('#ov .panel [data-oa][aria-pressed="true"]', 'e=>e.map(x=>x.dataset.oa)')
+    res('onboarding: goal question takes up to two, newest two kept', on == ['fit', 'lose'], str(on))
+    pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    for i in range(6):
+        pg.click('#ov .panel [data-oa]'); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
+    st = state(pg)
+    res('onboarding: two goals save the first as main and the second as second', st['goal']['main'] == 'fit' and st['goal']['second'] == 'lose' and st['ans']['goal'] == 'fit', json.dumps(st.get('goal')))
     go(pg, 'menu'); go(pg, 'privacy', 250)
     pm = open('../PRIVACY.md').read()
     res('privacy: the optional training style is mentioned in the app and in PRIVACY.md', 'optional training style' in txt(pg) and 'optional training style' in pm, '')
