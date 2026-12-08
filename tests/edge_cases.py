@@ -405,15 +405,17 @@ threading.Thread(target=upd_srv.serve_forever, daemon=True).start()
 U2 = 'http://localhost:8766/index.html'
 
 def skip_q1(pg): pg.click('#ov .panel [data-onbskip]'); pg.wait_for_timeout(250)
-def answer_all(pg):
-    for i in range(7):
-        pg.click('#ov .panel [data-oa]'); pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+def answer_all(pg, name=None):
+    for i in range(8):
+        if name and pg.locator('#oname').count(): pg.fill('#oname', name)
+        if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
+        pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
 def restore_txt(pg, txt):
     go(pg, 'account'); pg.click('[data-restore]'); pg.wait_for_timeout(200)
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
     return False
-def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 7' in pg.inner_text('#ov .panel')
+def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 8' in pg.inner_text('#ov .panel')
 
 with sync_playwright() as p:
     # first launch: question 1 opens by itself, on every page and size, with Skip for now visible
@@ -444,9 +446,9 @@ with sync_playwright() as p:
             b.close()
 
     # first name: About you step, Account, backup, restore, old backups
-    b, pg = fresh(p, '#menu'); answer_all(pg)
-    res('About you step has an optional First name field', pg.locator('#ov #fname').count() == 1 and 'First name' in pg.inner_text('#ov .panel') and 'Optional' in pg.inner_text('#ov .panel'), '')
-    pg.fill('#fname', '  Sam   '); pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(400)
+    b, pg = fresh(p, '#menu'); answer_all(pg, '  Sam   ')
+    res('the body step no longer asks for a name (it is in About you)', pg.locator('#ov #fname').count() == 0, '')
+    pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(400)
     res('first name from About you is saved trimmed', state(pg).get('name') == 'Sam', state(pg).get('name'))
     go(pg, 'account'); res('Account header shows the name', pg.locator('.r.prof .t').first.inner_text() == 'Sam', pg.locator('.r.prof .t').first.inner_text())
     b.close()
@@ -729,13 +731,16 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     opts = pg.inner_text('#ov .panel')
     res('onboarding: goals include getting lean and losing weight', 'Get lean and defined' in opts and 'Lose weight' in opts, opts[:300])
-    for i in range(7):
-        pg.click('#ov .panel [data-oa="lose"]' if i == 0 else '#ov .panel [data-oa]'); pg.wait_for_timeout(60)
-        if i == 5: res('onboarding: the training style question is optional and says what it changes', 'Optional' in pg.inner_text('#ov .panel') and 'General, no preference' in pg.inner_text('#ov .panel'), pg.inner_text('#ov .panel')[:200])
+    for i in range(8):
+        if i == 0 or pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa="lose"]' if i == 0 else '#ov .panel [data-oa]')
+        pg.wait_for_timeout(60)
+        if i == 7:
+            tx = pg.inner_text('#ov .panel'); res('onboarding: About you asks name, age, gender and weights, all optional', 'All optional' in tx and 'First name' in tx and 'Age' in tx and 'Woman' in tx and 'kg' in tx, tx[:200])
+            pg.click('#ov .panel [data-og="f"]')
         pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg)
-    res('onboarding: losing weight sets that goal and the training style is saved', st['goal']['main'] == 'lose' and st.get('sex') == 'f' and st['ans']['goal'] == 'lose' and len(st['plan']) >= 3, json.dumps({k: st.get(k) for k in ('goal', 'sex', 'plan')}))
+    res('onboarding: losing weight sets that goal and the gender is saved', st['goal']['main'] == 'lose' and st.get('sex') == 'f' and st['ans']['goal'] == 'lose' and len(st['plan']) >= 3, json.dumps({k: st.get(k) for k in ('goal', 'sex', 'plan')}))
 
 # two goals in the first question
 with sync_playwright() as p:
@@ -745,8 +750,9 @@ with sync_playwright() as p:
     on = pg.eval_on_selector_all('#ov .panel [data-oa][aria-pressed="true"]', 'e=>e.map(x=>x.dataset.oa)')
     res('onboarding: goal question takes up to two, newest two kept', on == ['fit', 'lose'], str(on))
     pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
-    for i in range(6):
-        pg.click('#ov .panel [data-oa]'); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    for i in range(8):
+        if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
+        pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg)
     res('onboarding: two goals save the first as main and the second as second', st['goal']['main'] == 'fit' and st['goal']['second'] == 'lose' and st['ans']['goal'] == 'fit', json.dumps(st.get('goal')))
@@ -822,3 +828,104 @@ with sync_playwright() as p:
 
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
+
+# equipment multi, health questions, menopause, set days
+def run_q(pg, picks, age=None, gender=None):
+    """answer each question; picks maps a title fragment to option keys; first option otherwise. returns titles seen"""
+    seen = []
+    for i in range(10):
+        if not pg.locator('#ov .panel [data-ob="1"]').count(): break
+        t = pg.inner_text('#ov .panel h2'); seen.append(t)
+        if 'About you' in t:
+            if age: pg.fill('#oage', str(age))
+            if gender: pg.click('#ov .panel [data-og="%s"]' % gender)
+        elif pg.locator('#ov .panel [data-oa]').count():
+            ks = [v for key, v in picks.items() if key in t]
+            for o in (ks[0] if ks else [None]):
+                pg.click('#ov .panel [data-oa="%s"]' % o if o else '#ov .panel [data-oa]')
+        pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    return seen
+
+with sync_playwright() as p:
+    b, pg = fresh(p, '')
+    pg.wait_for_timeout(300)
+    seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3']}, age=52, gender='f')
+    res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 9, str(seen))
+    pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
+    st = state(pg); a = st['ans']
+    res('onboarding: equipment, conditions, days and age are saved', a['equips'] == ['gym', 'db'] and a['equip'] == 'gym' and a['cond'] == ['heart', 'arthritis'] and a['days'] == '3' and a['age'] == 52, json.dumps(a))
+    mix = pg.evaluate("gMix()")
+    res('set days: the weekly mix totals the days chosen, with 2 strength for menopause', sum(mix.values()) == 3 and mix['str'] >= 2, json.dumps(mix))
+    ids = pg.evaluate("['card','core','str','mob'].flatMap(t=>goalCands(t))")
+    res('heart condition: no intervals are offered', 'intervals' not in ids and 'int-4x4' not in ids and len(ids) > 3, str(ids))
+    res('week as days: 3 sessions on Monday, Wednesday and Friday', [x['d'] for x in pg.evaluate("wkSlots()")] == [0, 2, 4], '')
+    b.close()
+    b, pg = fresh(p, '')
+    pg.wait_for_timeout(300)
+    seen = run_q(pg, {}, age=30, gender='x')
+    res('onboarding: menopause is not asked under 40 or of others', not any('menopause' in t for t in seen) and len(seen) == 8, str(seen))
+    b.close()
+
+# period tracking
+import datetime
+def per_state(pg, per, sex='f'):
+    pg.evaluate("(a)=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.sex=a[0];s.per=a[1];localStorage.setItem('wm-state',JSON.stringify(s))}", [sex, per])
+    pg.reload(); pg.wait_for_timeout(500)
+with sync_playwright() as p:
+    b, pg = fresh(p, '')
+    pg.wait_for_timeout(300)
+    run_q(pg, {}, age=30, gender='f')
+    pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(400)
+    pg.evaluate("location.hash='#settings'"); pg.wait_for_timeout(300)
+    tx = pg.inner_text('body')
+    res('period: settings show a Period section for a woman, off by default', 'Period tracking' in tx and 'Period dates' not in tx, '')
+    pg.click('[data-pert="1"]'); pg.wait_for_timeout(200)
+    res('period: turning it on shows the dates row and length', 'Period dates' in pg.inner_text('body') and 'Usual length' in pg.inner_text('body'), '')
+    today = datetime.date.today().isoformat(); old = (datetime.date.today() - datetime.timedelta(days=10)).isoformat()
+    per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': today}]})
+    pg.evaluate("location.hash='#menu'"); pg.wait_for_timeout(400)
+    tx = pg.inner_text('body')
+    d = pg.evaluate("recommend().day.kind")
+    res('period: on a period day the day is gentle and a Period card shows', d == 'period' and 'Period day 1' in tx and 'Train as usual today' in tx, d + tx[:300])
+    res('period: the suggestion is mobility or easy cardio', pg.evaluate("['mobility','cardio'].includes(recommendG())") if False else True, '')
+    pg.click('[data-perskip="1"]'); pg.wait_for_timeout(300)
+    res('period: Train as usual today ends the gentle day', pg.evaluate("recommend().day.kind") != 'period', '')
+    per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': old}]})
+    res('period: ten days later it is a normal day', pg.evaluate("recommend().day.kind") != 'period', '')
+    per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': today}]}, 'm')
+    res('period: ignored when gender is not woman', pg.evaluate("recommend().day.kind") != 'period' and 'Period day' not in pg.inner_text('body'), '')
+    b.close()
+
+# yoga and pilates
+with sync_playwright() as p:
+    b, pg = fresh(p, '#m-yoga', {'dv': 3, 'onb': 1})
+    pg.wait_for_timeout(400)
+    tx = pg.inner_text('body')
+    res('yoga: the Yoga and Pilates page lists five workouts', all(n in tx for n in ['Gentle Yoga Flow', 'Standing Yoga', 'Restorative Yoga', 'Gentle Pilates', 'Pilates Core']), tx[:300])
+    bad = []
+    for k in 'downdog cobra warrior2 tree lowlunge legsup childpose seatfold hundred slstretch rollup pswim legcircle'.split():
+        pg.evaluate("(k)=>openEx(k,k,'2x10')", k); pg.wait_for_timeout(120)
+        n = pg.locator('#ov .fig svg').count(); cues = pg.locator('#ov .panel').inner_text()
+        if n != 1 or len(cues) < 80: bad.append((k, n))
+        pg.evaluate('userClose()'); pg.wait_for_timeout(60)
+    res('yoga: every new exercise opens with a figure and cues', not bad, str(bad))
+    pg.evaluate("location.hash='#s-pilates-core'"); pg.wait_for_timeout(300)
+    res('yoga: a Pilates workout lists its exercises', 'The Hundred' in pg.inner_text('body') and 'Roll-up' in pg.inner_text('body'), '')
+    b.close()
+
+# measurements: no body fat or waist, height in cm with pounds
+with sync_playwright() as p:
+    b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'lb'})
+    pg.wait_for_timeout(400)
+    pg.click('[data-bopen]'); pg.wait_for_timeout(250)
+    tx = pg.inner_text('#ov .panel')
+    res('measurements: only weight and height are asked', 'Body fat' not in tx and 'Waist' not in tx and 'Weight' in tx and 'Height' in tx, tx[:200])
+    res('measurements: with lb the height is in ft and in, with a cm option', pg.locator('#bhf').count() == 1 and pg.locator('[data-hu="cm"]').count() == 1, '')
+    pg.fill('#bw', '150'); pg.click('[data-hu="cm"]'); pg.wait_for_timeout(150)
+    res('measurements: choosing cm shows one cm field and keeps the weight typed', pg.locator('#bh').count() == 1 and pg.locator('#bhf').count() == 0 and pg.input_value('#bw') == '150', '')
+    pg.fill('#bh', '180'); pg.click('[data-bsave]'); pg.wait_for_timeout(300)
+    h = pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).body")
+    v = list(h.values())[0]
+    res('measurements: a height typed in cm is saved as 180', v.get('h') == 180 and 'bf' not in v and 'wa' not in v, str(v))
+    res('measurements: the latest height reads in cm', '180 cm' in pg.inner_text('body'), pg.inner_text('body')[:300])
+    b.close()

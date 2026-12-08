@@ -18,11 +18,12 @@ with sync_playwright() as p:
             pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
             pg.goto(U + '#account'); pg.evaluate('localStorage.clear()'); pg.goto(U + '#account'); pg.wait_for_timeout(700)
             t = pg.inner_text('#ov .panel') if pg.locator('#ov:not([hidden]) .panel').count() else ''
-            res(f'{name} {w}x{h}: question 1 opens on a deep link with Skip for now', 'Question 1 of 7' in t and 'Skip for now' in t, t[:60])
-            for i in range(7):
+            res(f'{name} {w}x{h}: question 1 opens on a deep link with Skip for now', 'Question 1 of 8' in t and 'Skip for now' in t, t[:60])
+            for i in range(8):
                 bad = pg.evaluate(BTN)
                 if bad: res(f'{name} {w}x{h}: question {i+1} buttons reachable', False, bad)
-                pg.click('#ov .panel [data-oa]'); pg.wait_for_timeout(80); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(200)
+                if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
+                pg.wait_for_timeout(80); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(200)
             res(f'{name} {w}x{h}: About you step buttons reachable', not pg.evaluate(BTN), '')
             pg.fill('#fname', 'Sam'); pg.click('[data-obbody]'); pg.wait_for_timeout(250)
             res(f'{name} {w}x{h}: plan step buttons reachable', not pg.evaluate(BTN), '')

@@ -153,9 +153,10 @@ with sync_playwright() as p:
             if r['bad']: issues.append((f'{tag} {vw}x{vh}: action buttons not reachable',r['bad']))
             return r['n']
         q.goto(U);q.evaluate("localStorage.clear()");q.reload();q.wait_for_timeout(600)
-        for i in range(7):  # onboarding questions
+        for i in range(8):  # onboarding questions
             if not btn_check(f'onboarding question {i+1}'): issues.append((f'onboarding question {i+1} {vw}x{vh}: no action buttons'))
-            q.click('#ov .panel [data-oa]');q.wait_for_timeout(80);q.click('#ov .panel [data-ob="1"]');q.wait_for_timeout(150)
+            if q.locator('#ov .panel [data-oa]').count():q.click('#ov .panel [data-oa]')
+            q.wait_for_timeout(80);q.click('#ov .panel [data-ob="1"]');q.wait_for_timeout(150)
         btn_check('onboarding About you');q.click('[data-obbody]');q.wait_for_timeout(200)
         btn_check('onboarding plan');q.click('[data-obdone]');q.wait_for_timeout(400)
         q.goto(U+'#account');q.wait_for_timeout(300);q.click('[data-seedyes]');q.wait_for_timeout(500)
