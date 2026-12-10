@@ -241,7 +241,11 @@ def fresh(p, hash_='', pre=None, w=390, h=844):
     b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
     if pre is not None:
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
-    pg.goto(U + hash_); pg.wait_for_timeout(500); return b, pg
+    pg.goto(U + hash_)
+    # a hash-only change is a same-page navigation, so load the page afresh to make the app read the seeded state
+    # (not a reload: a reload opens Workouts by design)
+    if pre is not None and hash_: pg.goto('about:blank'); pg.goto(U + hash_)
+    pg.wait_for_timeout(500); return b, pg
 def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0
 with sync_playwright() as p:
     for hh in ['', '#menu', '#account', '#history', '#cal']:
@@ -380,7 +384,7 @@ with sync_playwright() as p:
                 pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); finish_onb(pg)
                 vals = [base + step * i for i in range(n)]
                 pg.evaluate("""([u,vals])=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.unit=u;localStorage.setItem('wm-state',JSON.stringify(s));const k=u==='lb'?2.2046226:1;const v=vals.map(x=>x/k);localStorage.setItem('wm-active',JSON.stringify({sid:'full',v:{squat:v,rdl:v},ps:{squat:1,rdl:1},cd:null,start:Date.now(),lvl:null}))}""", [unit, vals])
-                pg.goto(U + '#s-full'); pg.reload(); pg.wait_for_timeout(300)
+                pg.goto('about:blank'); pg.goto(U + '#s-full'); pg.wait_for_timeout(300)
                 r = pg.evaluate("""()=>[...document.querySelectorAll('.rxw')].map(b=>{const q=b.getBoundingClientRect();return{w:Math.round(q.width),h:Math.round(q.height),bad:[b,...b.querySelectorAll(':scope *:not(svg):not(path)')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+e.scrollWidth+'>'+e.clientWidth),t:b.innerText.replace(/\\n/g,' | '),a:b.getAttribute('aria-label')}})""")
                 if not r or any(x['bad'] or x['h'] != 52 or x['w'] not in (112, 124) for x in r) or not any('Weight per set' in x['a'] for x in r):
                     over.append((w, unit, n, base, r[:1]))
@@ -407,7 +411,7 @@ U2 = 'http://localhost:8766/index.html'
 
 def skip_q1(pg): finish_onb(pg); pg.wait_for_timeout(250)
 def answer_all(pg, name=None):
-    for i in range(8):
+    for i in range(9):
         if name and pg.locator('#oname').count(): pg.fill('#oname', name)
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
         pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
@@ -416,7 +420,7 @@ def restore_txt(pg, txt):
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
     return False
-def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 8' in pg.inner_text('#ov .panel')
+def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 9' in pg.inner_text('#ov .panel')
 
 with sync_playwright() as p:
     # first launch: full-screen questions open by themselves, on every page and size, and cannot be closed
@@ -488,7 +492,7 @@ with sync_playwright() as p:
     res('backup file name: letters kept, symbols become dashes, empty or symbol-only names are left out, 24 characters at most',
         re.fullmatch('workout-backup-zoë-' + D, names[0]) and re.fullmatch('workout-backup-a-b-c-' + D, names[1]) and re.fullmatch('workout-backup-' + D, names[2]) and re.fullmatch('workout-backup-' + D, names[3]) and re.fullmatch('workout-backup-ana-mar[ií]a-' + D, names[4]) and names[5].count('x') == 24, names)
     setname(pg, 'Anna')
-    setname(pg, '')
+    setname(pg, ''); go(pg, 'account')
     res('clearing the name removes it', not state(pg).get('name') and 'Your profile' in pg.locator('.r.prof .t').first.inner_text(), state(pg).get('name'))
     ok = restore_txt(pg, txt_bk); go(pg, 'account')
     res('restore brings the name back', ok and state(pg).get('name') == 'Anna' and state(pg).get('name') == 'Anna', state(pg).get('name'))
@@ -741,7 +745,7 @@ with sync_playwright() as p:
 # new goals and the training style question
 with sync_playwright() as p:
     b, pg = fresh(p, '')
-    pg.wait_for_timeout(300)
+    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
     opts = pg.inner_text('#ov .panel')
     res('onboarding: goals include getting lean and losing weight', 'Get lean and defined' in opts and 'Lose weight' in opts, opts[:300])
     for i in range(8):
@@ -758,7 +762,7 @@ with sync_playwright() as p:
 # two goals in the first question
 with sync_playwright() as p:
     b, pg = fresh(p, '')
-    pg.wait_for_timeout(300)
+    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
     for k in ('strength', 'fit', 'lose'): pg.click('#ov .panel [data-oa="%s"]' % k)
     on = pg.eval_on_selector_all('#ov .panel [data-oa][aria-pressed="true"]', 'e=>e.map(x=>x.dataset.oa)')
     res('onboarding: goal question takes up to two, newest two kept', sorted(on) == ['fit', 'lose'], str(on))
@@ -771,7 +775,7 @@ with sync_playwright() as p:
     res('onboarding: two goals save the first as main and the second as second', st['goal']['main'] == 'fit' and st['goal']['second'] == 'lose' and st['ans']['goal'] == 'fit', json.dumps(st.get('goal')))
     go(pg, 'menu'); go(pg, 'privacy', 250)
     pm = open('../PRIVACY.md').read()
-    res('privacy: the optional training style is mentioned in the app and in PRIVACY.md', 'optional training style' in txt(pg) and 'optional training style' in pm, '')
+    res('privacy: the optional gender is mentioned in the app and in PRIVACY.md', 'the optional gender' in txt(pg) and 'the optional gender' in pm, '')
     b.close()
 
 # ---- Progression engine, Phase 2 and 3 (1.3.0) ---------------------------------------------
@@ -862,8 +866,8 @@ def run_q(pg, picks, age=None, gender=None):
 with sync_playwright() as p:
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
-    seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3']}, age=52, gender='f')
-    res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 9, str(seen))
+    seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3'], 'menopause': ['peri']}, age=52, gender='f')
+    res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 10, str(seen))
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg); a = st['ans']
     res('onboarding: equipment, conditions, days and age are saved', a['equips'] == ['gym', 'db'] and a['equip'] == 'gym' and a['cond'] == ['heart', 'arthritis'] and a['days'] == '3' and a['age'] == 52, json.dumps(a))
@@ -876,7 +880,7 @@ with sync_playwright() as p:
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
     seen = run_q(pg, {}, age=30, gender='x')
-    res('onboarding: menopause is not asked under 40 or of others', not any('menopause' in t for t in seen) and len(seen) == 8, str(seen))
+    res('onboarding: menopause is not asked under 40 or of others', not any('menopause' in t for t in seen) and len(seen) == 9, str(seen))
     b.close()
 
 # period tracking
@@ -929,7 +933,7 @@ with sync_playwright() as p:
 # measurements: no body fat or waist, height in cm with pounds
 with sync_playwright() as p:
     b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'lb'})
-    pg.wait_for_timeout(400)
+    pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.wait_for_timeout(400)
     pg.click('[data-bopen]'); pg.wait_for_timeout(250)
     tx = pg.inner_text('#ov .panel')
     res('measurements: only weight and height are asked', 'Body fat' not in tx and 'Waist' not in tx and 'Weight' in tx and 'Height' in tx, tx[:200])
@@ -938,9 +942,11 @@ with sync_playwright() as p:
     res('measurements: choosing cm shows one cm field and keeps the weight typed', pg.locator('#bh').count() == 1 and pg.locator('#bhf').count() == 0 and pg.input_value('#bw') == '150', '')
     pg.fill('#bh', '180'); pg.click('[data-bsave]'); pg.wait_for_timeout(300)
     h = pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).body")
-    v = list(h.values())[0]
+    v = (list(h.values()) or [{}])[0] if h else {}
     res('measurements: a height typed in cm is saved as 180', v.get('h') == 180 and 'bf' not in v and 'wa' not in v, str(v))
     res('measurements: the latest height reads in cm', '180 cm' in pg.inner_text('body'), pg.inner_text('body')[:300])
+    res('measurements: saving works for stored data with no body records yet', not pg.errs and h is not None, pg.errs)
+    res('measurements: with lb weights and cm height, 150 lb is stored as 68 kg and shown as 150 lb', abs(v.get('w', 0) - 68.04) < .05 and '150 lb' in pg.inner_text('body'), str(v))
     b.close()
 
 # regression: "Period ended today" only ends the period that includes today
@@ -955,7 +961,7 @@ with sync_playwright() as p:
 
 # delete all data starts the first questions again
 with sync_playwright() as p:
-    b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
+    b, pg = fresh(p, '#data', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
     pg.click('[data-reset]'); pg.wait_for_timeout(200); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
     res('delete all data opens the first questions, full screen', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0 and not state(pg).get('onb'), '')
     b.close()
@@ -981,7 +987,7 @@ with sync_playwright() as p:
 
 # Core and Conditioning: reps per side can be set to the written default and reset to the suggestion; set 3 lists both side planks; sets can be marked done
 with sync_playwright() as p:
-    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.goto(U + '#s-core'); pg.reload(); pg.wait_for_timeout(400)
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.goto('about:blank'); pg.goto(U + '#s-core'); pg.wait_for_timeout(400)
     pg.click('#start'); pg.wait_for_timeout(400)
     first = lambda: pg.locator('[data-rxe]').nth(0).inner_text()
     pg.locator('[data-rxe]').nth(0).click(); pg.wait_for_timeout(250)
@@ -1006,7 +1012,7 @@ with sync_playwright() as p:
     dd = (datetime.date.today() - datetime.timedelta(days=4)).isoformat()
     ent = {'ts': int(datetime.datetime.now().timestamp() * 1000) - 4 * 864e5, 'd': dd, 's': 'core', 'w': {'lungepress': 10, 'halo': 6, 'twist': 6},
            'sets': {'lungepress': [[12, 10]] * 3, 'halo': [[8, 6]] * 3, 'twist': [[10, 6]] * 3}}
-    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'hist': [ent], 'last': {'lungepress': 10, 'halo': 6, 'twist': 6}}); pg.goto(U + '#s-core'); pg.reload(); pg.wait_for_timeout(400)
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'hist': [ent], 'last': {'lungepress': 10, 'halo': 6, 'twist': 6}}); pg.goto('about:blank'); pg.goto(U + '#s-core'); pg.wait_for_timeout(400)
     pg.click('#start'); pg.wait_for_timeout(400)
     t = pg.locator('[data-rxe]').nth(0).inner_text().replace('\n', ' ')
     res('set: an exercise past the top of its range adds reps, never resets them without more weight', '13 reps/side' in t, t)
@@ -1055,7 +1061,7 @@ for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'),
 
 # steady cardio levels: easy is shorter, hard is intervals, not five more minutes
 with sync_playwright() as p:
-    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'showLv': 1}); pg.goto(U + '#s-bike'); pg.reload(); pg.wait_for_timeout(400)
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'showLv': 1}); pg.goto('about:blank'); pg.goto(U + '#s-bike'); pg.wait_for_timeout(400)
     got = []
     for lv in (1, 2, 3):
         pg.click('[data-lvx="%d"]' % lv); pg.wait_for_timeout(200)
@@ -1083,6 +1089,68 @@ with sync_playwright() as p:
     res('settings: a category opens its own page with its controls', 'Workout clock' in txt(pg) and 'Weight unit' not in txt(pg), '')
     pg.go_back(); pg.wait_for_timeout(300)
     res('settings: back from a category returns to the list', pg.evaluate('location.hash') == '#settings', pg.evaluate('location.hash'))
+    b.close()
+
+# persona review (Dec 2026): checks for the bugs it found
+with sync_playwright() as p:
+    # a regular trainee's plan opens every workout at its written level, and suggestion tags match the page
+    b, pg = fresh(p, '')
+    for i in range(16):
+        if not pg.locator('#ov:not([hidden]) .panel .onbn').count(): break
+        if pg.locator('[data-obdone]').count(): pg.click('[data-obdone]'); pg.wait_for_timeout(300); break
+        if pg.locator('[data-obbody]').count(): pg.click('[data-obbody]'); pg.wait_for_timeout(200); continue
+        t = pg.inner_text('#ov .panel h2')
+        pick = 'strength' if 'What do you want' in t else 'fit' if 'How active' in t else 'gym' if 'What can you use' in t else 'none' if ('careful with' in t or 'health conditions' in t) else '45' if 'How long' in t else None
+        if pick: pg.click('.panel [data-oa="%s"]' % pick)
+        elif pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
+        pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    s = state(pg); go(pg, 's-upper-incline')
+    res('persona: a regular trainee gets no easier level on the plan', s.get('onb') and 'upper-incline' in (s.get('plan') or []) and not (s.get('lvl') or {}).get('upper-incline') and 'Easier than written' not in txt(pg), (s.get('lvl'), s.get('plan')))
+    s['lvl'] = {'upper-incline': 1}; s['level'] = 'some'; s['showLv'] = 1
+    pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", s); pg.reload(); pg.wait_for_timeout(300)
+    go(pg, 's-upper-incline'); page_tag = pg.inner_text('.stags').split('\n')[0]
+    rows = []
+    go(pg, ''); hs = pg.eval_on_selector_all('a.r.go[href^="#"]', 'as=>as.map(a=>a.getAttribute("href").slice(1))')
+    for h in hs:
+        go(pg, h, 150)
+        a = pg.locator('a[href="#s-upper-incline"] .tg')
+        if a.count(): rows.append(a.first.inner_text().split('\n')[0])
+    res('persona: a workout list shows the level the workout opens at', rows and all(r == page_tag for r in rows), (page_tag, rows))
+    b.close()
+
+    # first workout ever: no easy week offered, and the next-time reasons write seconds out
+    for sid in ('quick10', 'starter'):
+        b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'level': 'new'})
+        go(pg, 's-' + sid); pg.click('#start'); pg.wait_for_timeout(150); pg.click('#finish'); pg.click('[data-finv="1"]'); pg.wait_for_timeout(400)
+        go(pg, ''); t = txt(pg)
+        res(f'persona: no easy week offered after the first workout ({sid})', 'Take an easy week' not in t, t[:200])
+        res(f'persona: next-time reasons say seconds, not sec ({sid})', not re.search(r'\bsec\b', t), re.search(r'.{30}\bsec\b.{10}', t) and re.search(r'.{30}\bsec\b.{10}', t).group(0))
+        b.close()
+
+    # comeback day: the hero does not repeat the status line
+    b, pg = mk(p)
+    seed(pg, [E('2026-05-20', 'full'), E('2026-05-27', 'upper-bench'), E('2026-06-01', 'full')], dv=3, onb=1)
+    go(pg, ''); t = txt(pg)
+    res('persona: a day rule sentence shows once on Workouts', t.count('days off.') == 1, t[:300])
+    b.close()
+
+    # descriptions beside a switch or segmented control never repeat its state
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'sex': 'f', 'noProg': 1, 'blk': 0, 'ans': {'sex': 'f'}})
+    found = []
+    for h in ('settings-general', 'settings-workouts', 'settings-progression', 'settings-body', 'settings-suggestions'):
+        go(pg, h)
+        found += pg.eval_on_selector_all('#app .r', "rs=>rs.filter(r=>r.querySelector('.sw,.choice')).map(r=>(r.querySelector('.s')||{}).textContent||'').filter(t=>/^(On|Off)\\b/.test(t))")
+    res('persona: no "On" or "Off" description beside a control', not found, found)
+    b.close()
+
+    # an age that cannot be used says so beside the field, without blocking Next
+    b, pg = fresh(p, '')
+    for i in range(10):
+        if pg.locator('#oage').count(): break
+        if pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
+        pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    pg.fill('#oage', '7'); v1 = pg.is_visible('#oagen'); pg.fill('#oage', '40'); v2 = pg.is_visible('#oagen'); pg.fill('#oage', ''); v3 = pg.is_visible('#oagen')
+    res('persona: age outside 13 to 99 shows a note, a good or empty age hides it', v1 and not v2 and not v3, (v1, v2, v3))
     b.close()
 
 # soreness: tapping an area cycles mild, moderate, strong, off, without growing the sheet
@@ -1167,3 +1235,6 @@ with sync_playwright() as p:
     pg.click('.phd [data-pref="av"]'); pg.wait_for_timeout(200); pg.click('#ov [data-oa="sun"]'); pg.click('[data-prefsave]'); pg.wait_for_timeout(300)
     res('preferences: the icon can be changed', (state(pg).get('ans') or {}).get('av') == 'sun', '')
     b.close()
+# the release gate reads this last line: every case above, including those after earlier summaries
+json.dump(R, open('out/edge.json', 'w'), indent=1)
+print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

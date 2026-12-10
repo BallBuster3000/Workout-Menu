@@ -59,21 +59,31 @@ try:
 
     def run(script, timeout):
         p = subprocess.run([sys.executable, script], cwd=TESTS, capture_output=True, text=True, timeout=timeout)
-        return p.stdout + p.stderr
+        # a script that stops part way (an exception) must fail the gate, even if it printed a passing summary first
+        return p.stdout + p.stderr + (f'\nEXIT {p.returncode}' if p.returncode else '')
+
+    def summary(out):
+        # scripts print a running summary more than once; only the last one covers every case
+        m = re.findall(r'cases (\d+) fails (\d+)', out)
+        return (int(m[-1][0]), int(m[-1][1])) if m and '\nEXIT ' not in out else None
 
     out = run('regression.py', 900)
     m = re.search(r'ISSUES (\[[\s\S]*)', out)
-    check('regression: every page, sheet and workout', bool(m) and m.group(1).strip() == '[]',
+    check('regression: every page, sheet and workout', bool(m) and m.group(1).strip() == '[]' and '\nEXIT ' not in out,
           (m.group(1)[:600] if m else out[-600:]))
 
-    out = run('edge_cases.py', 900)
-    m = re.search(r'cases (\d+) fails (\d+)', out)
-    check('edge cases', bool(m) and m.group(2) == '0',
+    out = run('edge_cases.py', 1200)
+    s = summary(out)
+    check(f'edge cases ({s[0] if s else "?"})', bool(s) and s[1] == 0 and s[0] >= 250,
+          '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
+
+    out = run('personas.py', 600)
+    check('persona walk-through: five people, every main page, a workout done', 'RESULT ALL PASSED' in out,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
     out = run('backup_compat.py', 300)
-    m = re.search(r'cases (\d+) fails (\d+)', out)
-    check('backup and stored-data compatibility', bool(m) and m.group(2) == '0',
+    s = summary(out)
+    check('backup and stored-data compatibility', bool(s) and s[1] == 0,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
     out = run('install_offline_backup.py', 300)
