@@ -1,0 +1,318 @@
+[
+ {
+  "case": "workout open 8 h: warning shown, saved on start day without duration",
+  "ok": true,
+  "detail": "d=2026-06-10 dur=None"
+ },
+ {
+  "case": "workout open 3 days: closed automatically, saved on start day, note shown",
+  "ok": true,
+  "detail": "hist=[{'ts': 1781085601239, 'd': '2026-06-10', 's': 'full', 'cd': None, 'w': {}, 'sets': {'squat': [[8, 0], [8, 0], [8, 0]], 'rdl': [[8, 0], [8, 0], [8, 0]], 'dbbench': [[8, 0], [8, 0], [8, 0]], 'pullup': [[8, 0], [8, 0], [8, 0]], 'sarow': [[10, 0], [10, 0], [10, 0]], 'ohpseat': [[8, 0], [8, 0], [8, 0]], 'hammer': [[12, 0], [12, 0], [12, 0]], 'ohtri': [[12, 0], [12, 0], [12, 0]], 'plank': [[45, 0], [45, 0], [45, 0]]}, 'auto': 1}] active=null"
+ },
+ {
+  "case": "workout across midnight logged on the start day",
+  "ok": true,
+  "detail": "d=2026-06-10 dur=2699"
+ },
+ {
+  "case": "after midnight workout, Workouts page has no bad tokens",
+  "ok": true,
+  "detail": null
+ },
+ {
+  "case": "3 sessions in a day: done card lists all",
+  "ok": true,
+  "detail": "Workouts\nDone for today\n\nSwimming, Core and Conditioning\n\nT\nF\nS\nS\nM\nT\nW\n\u2713\nAdd another workout today\nLight stretching\n10 min\nEasy walk or ride\n30 min, easy pace\nBrisk Walk\nYou already trained hard today, so keep this one light.\nEasy\n40 min\nMobility\nAn easy recovery option\nEasy\n25 min\nEasy Cardio\nCard"
+ },
+ {
+  "case": "after 2 hard sessions, \"another workout\" list offers easy options",
+  "ok": true,
+  "detail": "Workouts\nDone for today\n\nSwimming, Core and Conditioning\n\nT\nF\nS\nS\nM\nT\nW\n\u2713\nAnother workout today\nLight stretching\n10 min\nEasy walk or ride\n30 min, easy pace\nBrisk Walk\nYou already trained hard today, so keep this one light.\nEasy\n40 min\nMobility\nAn easy recovery option\nEasy\n25 min\nEasy Cardio\nCardio, light on the joints\nEasy\n45 min\nNext time\nLunge with One-Arm Press, each side\n10/side \u00b7 Up 1 rep: al"
+ },
+ {
+  "case": "calendar renders with 3 sessions on one day",
+  "ok": true,
+  "detail": []
+ },
+ {
+  "case": "comeback after ~60 days: easier start message",
+  "ok": true,
+  "detail": "Workouts\n\n64 days off. Start easier and about 20% lighter.\n\nThis week fills up as you train. Tap it to see what is left.\n\nGot it\nThis week\nEdit plan\nGeneral fitness\n0 of 6 \u00b7 Next: Strength \u00b7 Legs Without Squats\nSuggested for today\n1\nToday's pick\nLegs Without Squats\nModerate\n25 min\nKnee-friendly\nNo s"
+ },
+ {
+  "case": "comeback: plan rows show last-done date sensibly",
+  "ok": true,
+  "detail": "This week fills up as you train. Tap it to see what is left.\n\nGot it\nThis week\nEdit plan\nGeneral fitness\n0 of 6 \u00b7 Next: Strength \u00b7 Legs Without Squats\nSuggested for today\n1\nToday's pick\nLegs Without Squats\nModerate\n25 min\nKnee-friendly\nNo squats\n\nNo strength yet this week. Why this?\n\nOpen workout\nNe"
+ },
+ {
+  "case": "progress after gap renders",
+  "ok": true,
+  "detail": "Progress\n7 days\n4 weeks\n3 months\n1 year\nAll\n20\nWorkouts\n0.4\nPer week\n20\nActive days\nWorkouts per week\n0\n2\n4\nJun 9, 2025\nDec 8, 2025\nJun 8\n\nTap a bar for details.\n\nMix\nStrength\n10\nCore and functional\n0\nCardio\n0\nMobility and stretching\n10\nExercises\nNo weights logged in this period."
+ },
+ {
+  "case": "many workouts set to \"never\": still a sensible suggestion",
+  "ok": true,
+  "detail": "hero=Cardio Machines errs=[] \"Workouts\\n\\nThis week fills up as you train. Tap it to see what is left.\\n\\nGot it\\nThis week\\nEdit plan\\nGeneral fitness\\n1 of 6 \u00b7 Next: Cardio \u00b7 Cardio Machines\\nSuggested for today\\nToday's pick\\nCardio Machi\""
+ },
+ {
+  "case": "target 14 dots fit at 320px",
+  "ok": true,
+  "detail": "scrollWidth=320"
+ },
+ {
+  "case": "week spanning new year counts Mon 28 Dec onward",
+  "ok": true,
+  "detail": "3 of 6 \u00b7 Next"
+ },
+ {
+  "case": "Europe/Malta: day after DST change \u2014 check-in shown and counts right",
+  "ok": true,
+  "detail": "Workouts\nCheck-in\nYesterday: elbow sore. How is it today?\nUntil you answer, workouts that strain it are left out today.\nBetter now\nStill sore\nDifferent, update it\n\nEarly morning: warm-up +5 min, heavy"
+ },
+ {
+  "case": "Europe/Malta: calendar after DST renders",
+  "ok": true,
+  "detail": []
+ },
+ {
+  "case": "Asia/Dubai: day after DST change \u2014 check-in shown and counts right",
+  "ok": true,
+  "detail": "Workouts\nCheck-in\nYesterday: elbow sore. How is it today?\nUntil you answer, workouts that strain it are left out today.\nBetter now\nStill sore\nDifferent, update it\nYour week\nSet your goal\nPick a goal a"
+ },
+ {
+  "case": "Asia/Dubai: calendar after DST renders",
+  "ok": true,
+  "detail": []
+ },
+ {
+  "case": "America/Toronto: day after DST change \u2014 check-in shown and counts right",
+  "ok": true,
+  "detail": "Workouts\nCheck-in\nYesterday: elbow sore. How is it today?\nUntil you answer, workouts that strain it are left out today.\nBetter now\nStill sore\nDifferent, update it\n\nEarly morning: warm-up +5 min, heavy"
+ },
+ {
+  "case": "America/Toronto: calendar after DST renders",
+  "ok": true,
+  "detail": []
+ },
+ {
+  "case": "lb mode: body page shows lb and ft/in",
+  "ok": true,
+  "detail": "Body\nLatest\nWeight\nJun 1\n176.4 lb\nHeight\n5\u2032 11\u2033\nEntries\nAdd measurements\nMon, Jun 1, 2026\n176.4 lb \u00b7 5\u2032 11\u2033\nWeekly weight check-in\nAsks on Workouts when a week has passed"
+ },
+ {
+  "case": "lb mode: suggested weights shown in lb",
+  "ok": true,
+  "detail": [
+   "Try 132.3 lb"
+  ]
+ },
+ {
+  "case": "3 years / 1100 workouts: storage size",
+  "ok": true,
+  "detail": "200 KB"
+ },
+ {
+  "case": "3 years / 1100 workouts: page render times under 150ms",
+  "ok": true,
+  "detail": {
+   "menu": 10,
+   "prog": 27,
+   "history": 29,
+   "cal": 20,
+   "body": 36,
+   "sore": 11,
+   "recs": 16,
+   "account": 21
+  }
+ },
+ {
+  "case": "3 years: cold open",
+  "ok": true,
+  "detail": "76 ms"
+ },
+ {
+  "case": "history list size with 1100 workouts",
+  "ok": true,
+  "detail": "42 rows rendered at once"
+ },
+ {
+  "case": "sore analysis with 99 sore days",
+  "ok": true,
+  "detail": "Soreness\n\nWhat came before each sore day.\n\nBy area\nElbow\nOften before: Dumbbell Floor Press, Hammer Curl\n99\u00d7\n\nShows what came before, not what caused it.\n\nLog\nElbow \u00b7 moderate\nSat, May 23\nElbow \u00b7 mode"
+ },
+ {
+  "case": "no page errors with heavy data",
+  "ok": true,
+  "detail": []
+ },
+ {
+  "case": "three days in a row with no effort answers",
+  "ok": true,
+  "detail": "Workouts\nYour week\nSet your goal\nPick a goal and the app balances your week around it\nSuggested for today\nToday's pick\nMobility\nEasy\n25 min\nJoint-friendly\nGentle\n\nYou have trained 3 days in a row, so take it easier.\n\nOpen workout\nNext best\nEasy Cardi"
+ },
+ {
+  "case": "body check-in after 3 months shows last weight date",
+  "ok": true,
+  "detail": "Weekly check-in\nLog your weight\nLast: 176.4 lb on Mar 1\nNot this week\nSore or in pain?\nBrowse\nEasy Start\nShort, gentle s"
+ },
+ {
+  "case": "\"Not this week\" hides it for 6 days",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "case": "check-in returns after 7 days",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "case": "all workouts deleted: menu still sensible",
+  "ok": true,
+  "detail": "Workouts\nSuggested for today\nToday's pick\nFull Body\nModerate\n60 min\nGym\n\nNo strength yet this week.\n\nOpen workout\nSee other options\nSore or in pain?\nB"
+ },
+ {
+  "case": "all workouts deleted: prog still sensible",
+  "ok": true,
+  "detail": "Progress\n0\nWorkouts\n0\nThis week\nCharts appear after your 3rd workout\nStart with today's workout on the Workouts tab."
+ },
+ {
+  "case": "all workouts deleted: history still sensible",
+  "ok": true,
+  "detail": "History\n\n0 workouts logged\n\nCalendar\nNothing logged yet."
+ },
+ {
+  "case": "all workouts deleted: cal still sensible",
+  "ok": true,
+  "detail": "Calendar\nJune 2026\nM\nT\nW\nT\nF\nS\nS\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\nWorkout\nStretching\nRest day\nSore\nThi"
+ },
+ {
+  "case": "all workouts deleted: sore still sensible",
+  "ok": true,
+  "detail": "Soreness\n\nWhat came before each sore day.\n\nNothing logged yet. Use \"Sore or in pain?\" on the Workouts page."
+ },
+ {
+  "case": "reload during workout keeps values, double-tap saves once",
+  "ok": true,
+  "detail": "hash after reload=#s-full entries=1 w={'squat': 28.35}"
+ },
+ {
+  "case": "rest day marked on a day with a logged workout",
+  "ok": true,
+  "detail": "Workouts\nDone for today\n\nSwimming\n\nT\nF\nS\nS\nM\nT\nW\n\u2713\nAdd another workout today\nLight stretching\n10 min\nEasy walk or ride\n30 min, easy pace\nLower \u00b7 Squat Focus\nYou have not logged a strength day yet.\nHard\n60 min\nSoccer Intervals\nCardio, light on the joi"
+ },
+ {
+  "case": "app left open past midnight updates to the new day",
+  "ok": true,
+  "detail": "before='Sore today: elbow' after='Yesterday: elbow sore. How is it today?'"
+ },
+ {
+  "case": "beginner with 18 workouts in 6 weeks is offered regular suggestions",
+  "ok": true,
+  "detail": "Brisk Walk -> Brisk Walk"
+ },
+ {
+  "case": "history dates from last year show the year",
+  "ok": true,
+  "detail": "History\n\n2 workouts logged\n\nSwipe left on a workout to delete it. Swipe from the left edge of the screen to go back.\n\nGot it\nCalendar\nMon, Jun 1\nDelete\nCore and Conditioning\n12:00 PM\nWed, Jun 11, 2025\nDelete\nFull Body\n12:00 PM\n\nSwipe left on a workou"
+ },
+ {
+  "case": "first run at / 390px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html"
+ },
+ {
+  "case": "first run at / 1280px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html"
+ },
+ {
+  "case": "first run at #menu 390px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#menu"
+ },
+ {
+  "case": "first run at #menu 1280px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#menu"
+ },
+ {
+  "case": "first run at #account 390px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#account"
+ },
+ {
+  "case": "first run at #account 1280px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#account"
+ },
+ {
+  "case": "first run at #history 390px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#history"
+ },
+ {
+  "case": "first run at #history 1280px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#history"
+ },
+ {
+  "case": "first run at #cal 390px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#cal"
+ },
+ {
+  "case": "first run at #cal 1280px asks the questions",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#cal"
+ },
+ {
+  "case": "deep link first run: questions are a sheet over the requested page",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#account"
+ },
+ {
+  "case": "existing user (stored data with history) opening a deep link is not asked",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#account"
+ },
+ {
+  "case": "existing user (onboarding done) opening a deep link is not asked",
+  "ok": true,
+  "detail": "http://localhost:8765/index.html#account"
+ },
+ {
+  "case": "soreness doctor warning ignores different areas on different days",
+  "ok": true,
+  "detail": "Workouts\nTake an easy week?\nYou logged soreness on 3 of the last 7 days. A lighter week lets you recover, then targets carry on.\nStart an easy week\nNot now\nSore today: elbow and knee\nWorkouts that str"
+ },
+ {
+  "case": "soreness doctor warning shows for the same area 3 days running",
+  "ok": true,
+  "detail": "Workouts\nTake an easy week?\nYou logged soreness on 3 of the last 7 days. A lighter week lets you recover, then targets carry on.\nStart an easy week\nNot now\nSore today: knee\nWorkouts that strain it are"
+ },
+ {
+  "case": "soreness log with more than 8 entries starts with 6 and Show all",
+  "ok": true,
+  "detail": "6 1 10"
+ },
+ {
+  "case": "Show tips again row becomes Tips are on",
+  "ok": true,
+  "detail": "General\nShow everything\nMore options appear as you use the app\nTips are on\nWeight unit\nkg\nlb"
+ },
+ {
+  "case": "workout page shows the year for last year",
+  "ok": true,
+  "detail": "Strength\nFull Body\n\nWednesday, June 11, 2025, 12:00 PM\n\nExercises\nSquat\n3\u00d78\n\u2014\nRomanian Deadlift\n3\u00d78\n\u2014\nDumbbell Bench Press\n3\u00d78\n\u2014\nPull-ups or Lat Pulldown\n3\u00d78\nSingle-Arm Dumbbell Row, each side\n3\u00d710\n\u2014\n"
+ },
+ {
+  "case": "builder title is sentence case",
+  "ok": true,
+  "detail": "New workout\nName\nSection\nChoose a section\n\nThe workout is added to this part of the menu.\n\nExercises"
+ },
+ {
+  "case": "stage 2 options sheet has no Why this? or favourites",
+  "ok": true,
+  "detail": "st=2"
+ }
+]

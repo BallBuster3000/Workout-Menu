@@ -241,7 +241,10 @@ def fresh(p, hash_='', pre=None, w=390, h=844):
     b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
     if pre is not None:
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
-    pg.goto(U + hash_); pg.wait_for_timeout(500); return b, pg
+    pg.goto(U + hash_)
+    # a hash-only change is a same-page navigation, so reload to make the app read the seeded state
+    if pre is not None and hash_: pg.reload()
+    pg.wait_for_timeout(500); return b, pg
 def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0
 with sync_playwright() as p:
     for hh in ['', '#menu', '#account', '#history', '#cal']:
@@ -770,7 +773,7 @@ with sync_playwright() as p:
     res('onboarding: two goals save the first as main and the second as second', st['goal']['main'] == 'fit' and st['goal']['second'] == 'lose' and st['ans']['goal'] == 'fit', json.dumps(st.get('goal')))
     go(pg, 'menu'); go(pg, 'privacy', 250)
     pm = open('../PRIVACY.md').read()
-    res('privacy: the optional training style is mentioned in the app and in PRIVACY.md', 'optional training style' in txt(pg) and 'optional training style' in pm, '')
+    res('privacy: the optional gender is mentioned in the app and in PRIVACY.md', 'the optional gender' in txt(pg) and 'the optional gender' in pm, '')
     b.close()
 
 # ---- Progression engine, Phase 2 and 3 (1.3.0) ---------------------------------------------
@@ -861,7 +864,7 @@ def run_q(pg, picks, age=None, gender=None):
 with sync_playwright() as p:
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
-    seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3']}, age=52, gender='f')
+    seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3'], 'menopause': ['peri']}, age=52, gender='f')
     res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 9, str(seen))
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg); a = st['ans']
@@ -928,7 +931,7 @@ with sync_playwright() as p:
 # measurements: no body fat or waist, height in cm with pounds
 with sync_playwright() as p:
     b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'lb'})
-    pg.wait_for_timeout(400)
+    pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.wait_for_timeout(400)
     pg.click('[data-bopen]'); pg.wait_for_timeout(250)
     tx = pg.inner_text('#ov .panel')
     res('measurements: only weight and height are asked', 'Body fat' not in tx and 'Waist' not in tx and 'Weight' in tx and 'Height' in tx, tx[:200])
@@ -937,9 +940,11 @@ with sync_playwright() as p:
     res('measurements: choosing cm shows one cm field and keeps the weight typed', pg.locator('#bh').count() == 1 and pg.locator('#bhf').count() == 0 and pg.input_value('#bw') == '150', '')
     pg.fill('#bh', '180'); pg.click('[data-bsave]'); pg.wait_for_timeout(300)
     h = pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).body")
-    v = list(h.values())[0]
+    v = (list(h.values()) or [{}])[0] if h else {}
     res('measurements: a height typed in cm is saved as 180', v.get('h') == 180 and 'bf' not in v and 'wa' not in v, str(v))
     res('measurements: the latest height reads in cm', '180 cm' in pg.inner_text('body'), pg.inner_text('body')[:300])
+    res('measurements: saving works for stored data with no body records yet', not pg.errs and h is not None, pg.errs)
+    res('measurements: with lb weights and cm height, 150 lb is stored as 68 kg and shown as 150 lb', abs(v.get('w', 0) - 68.04) < .05 and '150 lb' in pg.inner_text('body'), str(v))
     b.close()
 
 # regression: "Period ended today" only ends the period that includes today
@@ -1077,3 +1082,69 @@ with sync_playwright() as p:
     pg.go_back(); pg.wait_for_timeout(300)
     res('settings: back from a category returns to the list', pg.evaluate('location.hash') == '#settings', pg.evaluate('location.hash'))
     b.close()
+
+# persona review (Dec 2026): checks for the bugs it found
+with sync_playwright() as p:
+    # a regular trainee's plan opens every workout at its written level, and suggestion tags match the page
+    b, pg = fresh(p, '')
+    for i in range(16):
+        if not pg.locator('#ov:not([hidden]) .panel .onbn').count(): break
+        if pg.locator('[data-obdone]').count(): pg.click('[data-obdone]'); pg.wait_for_timeout(300); break
+        if pg.locator('[data-obbody]').count(): pg.click('[data-obbody]'); pg.wait_for_timeout(200); continue
+        t = pg.inner_text('#ov .panel h2')
+        pick = 'strength' if 'What do you want' in t else 'fit' if 'How active' in t else 'gym' if 'What can you use' in t else 'none' if ('careful with' in t or 'health conditions' in t) else '45' if 'How long' in t else None
+        if pick: pg.click('.panel [data-oa="%s"]' % pick)
+        elif pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
+        pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    s = state(pg); go(pg, 's-upper-incline')
+    res('persona: a regular trainee gets no easier level on the plan', s.get('onb') and 'upper-incline' in (s.get('plan') or []) and not (s.get('lvl') or {}).get('upper-incline') and 'Easier than written' not in txt(pg), (s.get('lvl'), s.get('plan')))
+    s['lvl'] = {'upper-incline': 1}; s['level'] = 'some'; s['showLv'] = 1
+    pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", s); pg.reload(); pg.wait_for_timeout(300)
+    go(pg, 's-upper-incline'); page_tag = pg.inner_text('.stags').split('\n')[0]
+    rows = []
+    go(pg, ''); hs = pg.eval_on_selector_all('a.r.go[href^="#"]', 'as=>as.map(a=>a.getAttribute("href").slice(1))')
+    for h in hs:
+        go(pg, h, 150)
+        a = pg.locator('a[href="#s-upper-incline"] .tg')
+        if a.count(): rows.append(a.first.inner_text().split('\n')[0])
+    res('persona: a workout list shows the level the workout opens at', rows and all(r == page_tag for r in rows), (page_tag, rows))
+    b.close()
+
+    # first workout ever: no easy week offered, and the next-time reasons write seconds out
+    for sid in ('quick10', 'starter'):
+        b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'level': 'new'})
+        go(pg, 's-' + sid); pg.click('#start'); pg.wait_for_timeout(150); pg.click('#finish'); pg.click('[data-finv="1"]'); pg.wait_for_timeout(400)
+        go(pg, ''); t = txt(pg)
+        res(f'persona: no easy week offered after the first workout ({sid})', 'Take an easy week' not in t, t[:200])
+        res(f'persona: next-time reasons say seconds, not sec ({sid})', not re.search(r'\bsec\b', t), re.search(r'.{30}\bsec\b.{10}', t) and re.search(r'.{30}\bsec\b.{10}', t).group(0))
+        b.close()
+
+    # comeback day: the hero does not repeat the status line
+    b, pg = mk(p)
+    seed(pg, [E('2026-05-20', 'full'), E('2026-05-27', 'upper-bench'), E('2026-06-01', 'full')], dv=3, onb=1)
+    go(pg, ''); t = txt(pg)
+    res('persona: a day rule sentence shows once on Workouts', t.count('days off.') == 1, t[:300])
+    b.close()
+
+    # descriptions beside a switch or segmented control never repeat its state
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'sex': 'f', 'noProg': 1, 'blk': 0, 'ans': {'sex': 'f'}})
+    found = []
+    for h in ('settings-general', 'settings-workouts', 'settings-progression', 'settings-body', 'settings-suggestions'):
+        go(pg, h)
+        found += pg.eval_on_selector_all('#app .r', "rs=>rs.filter(r=>r.querySelector('.sw,.choice')).map(r=>(r.querySelector('.s')||{}).textContent||'').filter(t=>/^(On|Off)\\b/.test(t))")
+    res('persona: no "On" or "Off" description beside a control', not found, found)
+    b.close()
+
+    # an age that cannot be used says so beside the field, without blocking Next
+    b, pg = fresh(p, '')
+    for i in range(10):
+        if pg.locator('#oage').count(): break
+        if pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
+        pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    pg.fill('#oage', '7'); v1 = pg.is_visible('#oagen'); pg.fill('#oage', '40'); v2 = pg.is_visible('#oagen'); pg.fill('#oage', ''); v3 = pg.is_visible('#oagen')
+    res('persona: age outside 13 to 99 shows a note, a good or empty age hides it', v1 and not v2 and not v3, (v1, v2, v3))
+    b.close()
+
+# the release gate reads this last line: every case above, including those after earlier summaries
+json.dump(R, open('out/edge.json', 'w'), indent=1)
+print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
