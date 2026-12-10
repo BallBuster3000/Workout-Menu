@@ -350,7 +350,7 @@ One layout, three widths. Content stays a single reading column; only the column
 - **Mobility finishers.** When the plan includes mobility, the "Done for today" card offers a "Mobility finisher" (10 min) after a strength day.
 - **Ranked rows in goal mode** read "<Type> · 1 of 3 this week", plus "favourite" when it applies.
 - **Migration.** An existing plan or onboarding answer becomes a goal automatically (Strength → Build muscle, Fitter → General fitness, Move better → Move better and sport, Healthy → Healthy and active).
-- **The week shows what was done.** The expanded plan lists each finished workout on the day it was done, ticked, with its name. Planned days that are still open follow in day order, unticked: "Not done yet" for a day that has passed, "Today", or "Planned". A finished workout fills the first open planned day of its type, so a day that has not come yet is never ticked early. Today's pick uses the same matching.
+- **The week shows what was done.** The expanded plan lists each finished workout on the day it was done, ticked, with its name. A finished workout fills the first open planned slot of its type. The slots still open are moved onto today and the days after it, spread out and unticked ("Today" for the first, "Planned" for the rest), so a missed day never sits in the past beside what was done that day, and a day that has not come yet is never ticked early. Today's pick uses the same rows. A logged rest day shows as a ticked "Rest" row on its day. When today is a rest day, logged or suggested, the open workouts start tomorrow and a "Rest" row ("Suggested today" when not logged) takes today.
 
 ## 4k. Simplicity: progressive disclosure, tips and plain words
 

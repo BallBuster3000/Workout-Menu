@@ -1020,7 +1020,9 @@ with sync_playwright() as p:
     if pg.locator('[data-plexp][aria-expanded="false"]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(300)
     rows = pg.evaluate("[...document.querySelectorAll('.pck')].map(e=>[e.classList.contains('on'),e.parentElement.querySelector('.t').textContent])")
     ok_ = [r for r in rows if r[0]]
+    days_ = [r[1].split(' · ')[0] for r in rows]
     res('this week: only the workouts done are ticked, on the days done', len(ok_) == 3 and any('Tuesday' in r[1] and 'Core' in r[1] for r in ok_) and not any(('Friday' in r[1] or 'Saturday' in r[1]) for r in ok_), rows)
+    res('this week: open workouts move to today and later, so no day shows a done and an open workout', all(days_.count(d) == 1 for d in ('Monday', 'Tuesday', 'Wednesday')) and [r[1] for r in rows if not r[0]][0].startswith('Thursday'), rows)
     b.close()
 
 # soreness: each area has its own severity, and specific areas can be picked
@@ -1034,3 +1036,17 @@ with sync_playwright() as p:
     res('soreness: one area mild and another moderate, with a specific area', a == {'neck': 1, 'knee_r': 0}, a)
     res('soreness: the banner names the specific area', 'right knee' in pg.inner_text('.sorebar'), '')
     b.close()
+
+# This week and rest days: a logged or suggested rest day takes today, and open workouts start tomorrow
+for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'), E('2026-06-09', 'core')], {'rd': {'2026-06-11': 1}}),
+                           ('5 days in a row', [E('2026-06-06', 'upper-single'), E('2026-06-07', 'core'), E('2026-06-08', 'upper-single'), E('2026-06-09', 'core'), E('2026-06-10', 'core')], {})]:
+    with sync_playwright() as p:
+        b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
+        seed(pg, hist, goal={'main': 'muscle', 'second': 'lean', 'adj': {}}, ans={'days': 6, 'goal': 'strength', 'equip': 'gym'}, level='regular', dv=3, onb=1, **extra)
+        go(pg, '', 500)
+        if pg.locator('[data-plexp][aria-expanded="false"]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(300)
+        rows = pg.evaluate("[...document.querySelectorAll('.pck')].map(e=>[e.classList.contains('on'),e.parentElement.querySelector('.t').textContent,e.parentElement.querySelector('.s').textContent])")
+        thu = [r for r in rows if r[1].startswith('Thursday')]
+        fri = [r for r in rows if r[1].startswith('Friday')]
+        res('this week, ' + label + ': Thursday is rest and open workouts start on Friday', len(thu) == 1 and 'Rest' in thu[0][1] and len(fri) >= 1 and not any(r[2] == 'Today' for r in rows), rows)
+        b.close()
