@@ -1030,7 +1030,8 @@ with sync_playwright() as p:
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
     pg.click('[data-sore]'); pg.wait_for_timeout(250)
     pg.click('[data-sorek="neck"]'); pg.click('[data-sorex]'); pg.click('[data-sorek="knee_r"]'); pg.wait_for_timeout(150)
-    pg.click('[data-sva="neck"][data-sev="1"]'); pg.click('[data-sva="knee_r"][data-sev="0"]')
+    pg.click('[data-sorek="neck"]'); pg.wait_for_timeout(100)
+    res('soreness: the sheet has no separate How bad section and the chip shows its level', 'How bad' not in pg.inner_text('#ov') and 'Moderate' in pg.inner_text('[data-sorek="neck"]'), '')
     pg.click('[data-soreok]'); pg.wait_for_timeout(300)
     a = pg.evaluate("Object.values(JSON.parse(localStorage.getItem('wm-state')).soreDays)[0].a")
     res('soreness: one area mild and another moderate, with a specific area', a == {'neck': 1, 'knee_r': 0}, a)
@@ -1076,4 +1077,17 @@ with sync_playwright() as p:
     res('settings: a category opens its own page with its controls', 'Workout clock' in txt(pg) and 'Weight unit' not in txt(pg), '')
     pg.go_back(); pg.wait_for_timeout(300)
     res('settings: back from a category returns to the list', pg.evaluate('location.hash') == '#settings', pg.evaluate('location.hash'))
+    b.close()
+
+# soreness: tapping an area cycles mild, moderate, strong, off, without growing the sheet
+with sync_playwright() as p:
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('[data-sore]'); pg.wait_for_timeout(250)
+    h0 = pg.evaluate("document.querySelector('#ov .sheet, #ov > div').getBoundingClientRect().height")
+    seq = []
+    for _ in range(4):
+        pg.click('[data-sorek="ankle"]'); pg.wait_for_timeout(80); seq.append(pg.inner_text('[data-sorek="ankle"]').replace('\n', ' '))
+    h1 = pg.evaluate("document.querySelector('#ov .sheet, #ov > div').getBoundingClientRect().height")
+    res('soreness: an area cycles Mild, Moderate, Strong, then off', [x.split()[-1] for x in seq[:3]] == ['Mild', 'Moderate', 'Strong'] and seq[3] == 'Ankle', seq)
+    res('soreness: the sheet height does not change as levels are set', abs(h0 - h1) < 2, (h0, h1))
     b.close()
