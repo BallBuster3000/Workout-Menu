@@ -1652,6 +1652,9 @@ function recommend0(){const h=[...state.hist].filter(e=>!String(e.s).startsWith(
 
 /* ---------- rendering ---------- */
 const app=document.getElementById('app'),nav=document.getElementById('nav'),bar=document.getElementById('bar'),under=document.getElementById('under');
+/* a value line that would run past its box (very large weights, wide fonts) tightens its letter spacing a little; the size never changes (DESIGN.md 4b) */
+function fitRwa(){app.querySelectorAll('.rwa').forEach(r=>{const ls=r.querySelectorAll('b,small');ls.forEach(e=>e.style.letterSpacing='');for(const v of[-.2,-.4,-.6]){if(r.scrollWidth<=r.clientWidth)break;ls.forEach(e=>{if(e.scrollWidth>=r.clientWidth||r.scrollWidth>r.clientWidth)e.style.letterSpacing=v+'px'})}})}
+{let fq=0;const fit=()=>{if(fq)return;fq=requestAnimationFrame(()=>{fq=0;fitRwa()})};new MutationObserver(fit).observe(app,{childList:true,subtree:true});addEventListener('resize',fit)}
 const EXN={};for(const id in S)for(const it of S[id].items)for(const x of (it.ss?it.items:[it]))if(!EXN[x[0]])EXN[x[0]]=x[1].split(',')[0].replace(/^If time: /,'');
 /* outline icons for settings and account rows: one stroke, 24 grid, neutral tile */
 /* profile icons (DESIGN.md 4g): plain objects and animals, line drawn on the 24 grid, so they suit any age and gender */
