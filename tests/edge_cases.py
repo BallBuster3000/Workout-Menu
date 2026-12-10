@@ -980,17 +980,17 @@ with sync_playwright() as p:
 
 # Core and Conditioning: reps per side can be set to the written default and reset to the suggestion; set 3 lists both side planks; sets can be marked done
 with sync_playwright() as p:
-    b, pg = fresh(p, '#s-core', {'dv': 3, 'onb': 1})
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.goto(U + '#s-core'); pg.reload(); pg.wait_for_timeout(400)
     pg.click('#start'); pg.wait_for_timeout(400)
     first = lambda: pg.locator('[data-rxe]').nth(0).inner_text()
     pg.locator('[data-rxe]').nth(0).click(); pg.wait_for_timeout(250)
     for _ in range(3): pg.click('[data-st="a"][data-d="1"]')
     pg.click('[data-rxsave]'); pg.wait_for_timeout(250)
-    res('core: 8 a side sticks when it equals the written default', '8 reps/side' in first(), first())
+    res('core: reps a side can be changed in a live workout', '11 reps/side' in first(), first())
     pg.locator('[data-rxe]').nth(0).click(); pg.wait_for_timeout(250)
     res('core: reps edit offers a reset', pg.locator('[data-rxreset]').count() == 1, '')
     pg.click('[data-rxreset]'); pg.wait_for_timeout(250)
-    res('core: reset returns to the suggested reps', '5 reps/side' in first(), first())
+    res('core: reset returns to the suggested reps', '8 reps/side' in first(), first())
     t = pg.inner_text('#app')
     res('core: set 3 lists right and left side plank', 'right side' in t and 'left side' in t, '')
     pg.click('[data-sdn="0"]'); pg.wait_for_timeout(300)
@@ -998,4 +998,39 @@ with sync_playwright() as p:
     pg.click('[data-sdn="0"]'); pg.wait_for_timeout(200)
     res('core: undo mark set done', pg.locator('.xr.sdn').count() == 0, '')
     res('no pinch zoom', 'user-scalable=no' in pg.evaluate("document.querySelector('meta[name=viewport]').content"), '')
+    b.close()
+
+# a back-to-back set moves up together: when most of it is not ready, an exercise that is ready keeps its reps and weight (reps must not reset without more weight)
+with sync_playwright() as p:
+    dd = (datetime.date.today() - datetime.timedelta(days=4)).isoformat()
+    ent = {'ts': int(datetime.datetime.now().timestamp() * 1000) - 4 * 864e5, 'd': dd, 's': 'core', 'w': {'lungepress': 10, 'halo': 6, 'twist': 6},
+           'sets': {'lungepress': [[12, 10]] * 3, 'halo': [[8, 6]] * 3, 'twist': [[10, 6]] * 3}}
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'hist': [ent], 'last': {'lungepress': 10, 'halo': 6, 'twist': 6}}); pg.goto(U + '#s-core'); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('#start'); pg.wait_for_timeout(400)
+    t = pg.locator('[data-rxe]').nth(0).inner_text().replace('\n', ' ')
+    res('set: an exercise past the top of its range adds reps, never resets them without more weight', '13 reps/side' in t, t)
+    b.close()
+
+# This week lists the workouts as they were done, on the days they were done; planned days not yet reached stay unticked
+with sync_playwright() as p:
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
+    gy = 'yoga-flow'
+    seed(pg, [E('2026-06-08', 'upper-single'), E('2026-06-09', 'core'), E('2026-06-10', gy)], goal={'main': 'muscle', 'second': 'lean', 'adj': {}}, ans={'days': 6, 'goal': 'strength', 'equip': 'gym'}, level='regular', dv=3, onb=1)
+    go(pg, '', 500)
+    if pg.locator('[data-plexp][aria-expanded="false"]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(300)
+    rows = pg.evaluate("[...document.querySelectorAll('.pck')].map(e=>[e.classList.contains('on'),e.parentElement.querySelector('.t').textContent])")
+    ok_ = [r for r in rows if r[0]]
+    res('this week: only the workouts done are ticked, on the days done', len(ok_) == 3 and any('Tuesday' in r[1] and 'Core' in r[1] for r in ok_) and not any(('Friday' in r[1] or 'Saturday' in r[1]) for r in ok_), rows)
+    b.close()
+
+# soreness: each area has its own severity, and specific areas can be picked
+with sync_playwright() as p:
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('[data-sore]'); pg.wait_for_timeout(250)
+    pg.click('[data-sorek="neck"]'); pg.click('[data-sorex]'); pg.click('[data-sorek="knee_r"]'); pg.wait_for_timeout(150)
+    pg.click('[data-sva="neck"][data-sev="1"]'); pg.click('[data-sva="knee_r"][data-sev="0"]')
+    pg.click('[data-soreok]'); pg.wait_for_timeout(300)
+    a = pg.evaluate("Object.values(JSON.parse(localStorage.getItem('wm-state')).soreDays)[0].a")
+    res('soreness: one area mild and another moderate, with a specific area', a == {'neck': 1, 'knee_r': 0}, a)
+    res('soreness: the banner names the specific area', 'right knee' in pg.inner_text('.sorebar'), '')
     b.close()

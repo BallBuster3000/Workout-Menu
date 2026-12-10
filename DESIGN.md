@@ -185,6 +185,8 @@ Every exercise row is the same grid, so everything lines up down the page:
 - **Column 2** holds the name, which may wrap. The weight entry or "Last:" line spans columns 2–3 below it.
 - **Column 3** holds the timer button (only if the exercise is timed) and then the sets and reps box. The box is always the right-most item.
 - **Back-to-back header:** a 22 round badge with the number, "Back to back" with the rounds detail under it, and the rounds on the right, lined up with the sets and reps text. The word "Superset" is not used (see 4k).
+- **Mark set done.** During a workout, each back-to-back set has a teal text button under its name, "Mark set done". Tapping it dims that set's rows, changes the button to "Done. Tap to undo" and scrolls to the next set that is not done. It is a convenience only: it logs nothing and changes no target. A switch, "Mark sets done" in Preferences (on by default), removes the buttons.
+- **Reps and weight are labelled.** A weighted exercise box shows the reps with the word "reps" on the first line ("8 reps/side", "10 reps") and the weight on the second line, so the two are never mixed up. Times and distances ("30s", "225m") stay as they are.
 - **Numbers** in column 1 are centred in the column and share the first-line baseline with the name.
 - **Add exercise** is the last row of the grid: a + icon centred in column 1, "Add exercise" on the name line in accent, and the hairline above it starts at the name column like every other exercise hairline.
 
@@ -240,6 +242,7 @@ Only one **dock** is on screen at a time: the tab bar on top-level pages, or the
 - Every fact about a day (workouts, soreness, rest day) can be viewed and edited from that day's sheet in the Calendar. The 7-day row on the Workouts page opens the same sheet.
 - Editing a day changes that day only. It never deletes or rewrites other days.
 - Soreness applies to the day it is recorded only. Nothing carries forward silently.
+- **Soreness has a severity for each area.** The sheet lists areas in groups (Head and neck, Back and chest, Shoulders and arms, Hips and legs, Ankles and feet). Selecting an area adds a row under "How bad" with its own Mild, Moderate and Strong control at full width, so one area can be mild and another moderate. "More specific areas" adds left and right joints and parts such as upper back, hamstring, calf and foot. A specific area strains exercises like its joint. Older records stay valid.
 - **Next-day check-in.** If yesterday was sore and today has no record, Workouts opens with a "Check-in" group: a status row ("Yesterday: elbow sore. How is it today?") and three action rows: Better now (records today as not sore), Still sore (copies yesterday to today) and Different, update it (opens the sore sheet, prefilled). Until it is answered, yesterday's areas still apply for today only. On the day after that, nothing applies.
 - When soreness is recorded for today, the status row reads "Sore today: …" and says the next day will ask how it feels.
 - The plan's "Next" never names a workout that today's soreness rules out.
@@ -321,6 +324,9 @@ One layout, three widths. Content stays a single reading column; only the column
 - **Plan "Next" follows the suggestion order.** It names the highest-ranked plan workout that fits today. If none fits, it says so.
 - **Short suggestion lists.** Suggested for today shows the top pick plus 2 ("Next best"), rest-day alternatives show 3, and "Another workout today" shows 3. Everything else is under More recommendations.
 - **Default weekly target** is 3, or the number of plan workouts up to 5 if that is larger.
+14. **A back-to-back set moves up together.** Exercises in one set share a pair of dumbbells or a kettlebell, so a weight goes up only when more than half of the weighted exercises in that set are ready, and then the others in the set keep their reps and weight ("most of the exercises in this set are not ready for more weight"). A new exercise in a set is never suggested heavier than the heaviest weight already used in that set. The written reps are respected: an exercise written with 6 or more reps is never turned into a 3 to 5 rep power set.
+15. **Steps are the next step up.** A weight goes up to the next multiple of the equipment step above the last weight, never two steps. When one step is more than 15% of the weight (2 kg on 11 kg), reps are added first, up to 3 above the usual top. A reset, a gap or an easy week lowers the weight by about 10%, never by more than about 20%, even on a large step.
+16. **Reset goes to what is suggested.** In the sets, reps and weight sheet, "Reset" returns to the suggested target for today, not to the written default, and the sheet says "Suggested" when they differ.
 
 ## 4j. Goal-based weekly plan
 
@@ -344,6 +350,7 @@ One layout, three widths. Content stays a single reading column; only the column
 - **Mobility finishers.** When the plan includes mobility, the "Done for today" card offers a "Mobility finisher" (10 min) after a strength day.
 - **Ranked rows in goal mode** read "<Type> · 1 of 3 this week", plus "favourite" when it applies.
 - **Migration.** An existing plan or onboarding answer becomes a goal automatically (Strength → Build muscle, Fitter → General fitness, Move better → Move better and sport, Healthy → Healthy and active).
+- **The week shows what was done.** The expanded plan lists each finished workout on the day it was done, ticked, with its name. Planned days that are still open follow in day order, unticked: "Not done yet" for a day that has passed, "Today", or "Planned". A finished workout fills the first open planned day of its type, so a day that has not come yet is never ticked early. Today's pick uses the same matching.
 
 ## 4k. Simplicity: progressive disclosure, tips and plain words
 

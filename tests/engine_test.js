@@ -196,4 +196,16 @@ function sim(name, ex, o, weeks) {
   ok('simulation: coming back from an easy week returns to within one step of the load before it', (() => { const i = t.findIndex(x => x[4] === 'deload'), j = t.findIndex((x, k) => k > i && x[4] !== 'deload'); return t[j][3] - t[i - 1][3] <= 5 })());
   ok('simulation plank: never above 60 sec', t3.every(x => parseInt(String(x[2]).replace(/^\d+x/, '')) <= 60), t3.map(x => x[2])); }
 
+
+// next step is the next multiple above the weight, never a double step
+{ const ex = { rx0: '3x8', sets0: 3, cls: 'comp', eq: 'db', upper: true };
+  const P = pgPrescribe(ex, C({ mode: 'each', hist: [X('2026-06-25', 12, 21, 3, { mode: 'each' })] }));
+  ok('weight step: 21 kg a hand at the top of the range goes to 22, not 24', P.decision === 'up' && P.load === 22, P); }
+{ const ex = { rx0: '3x8', sets0: 3, cls: 'comp', eq: 'db', upper: true };
+  const P = pgPrescribe(ex, C({ mode: 'each', hist: [X('2026-06-25', 12, 11, 3, { mode: 'each' })] }));
+  ok('weight step: a 2 kg step on 11 kg is 18%, so reps come first', P.decision === 'reps' && P.load === 11 && P.n === 13, P); }
+// a reset or easy week does not cut a light weight on a big step by almost half
+vm.runInContext('this.pgDn=pgDn', sb);
+ok('lighter weight: 90% of 7 kg on a 4 kg step stays near it, not 4 kg', sb.pgDn(6.3, 4) >= 6, sb.pgDn(6.3, 4));
+ok('lighter weight: on an even step it is the step below', sb.pgDn(90, 5) === 90 && sb.pgDn(87, 5) === 85, [sb.pgDn(90, 5), sb.pgDn(87, 5)]);
 console.log('cases', n, 'fails', fails); process.exit(fails ? 1 : 0);
