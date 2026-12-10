@@ -1177,9 +1177,14 @@ function bestSwap(k,inSess,sid){if(!META[k])return null;const p=PAT[k],a=META[k]
 function dswToday(){const t=ymd(),d=state.dsw||{};return d[t]||{}}
 function applySw(items,m){if(!m||!Object.keys(m).length)return items;const one=x=>m[x[0]]&&META[m[x[0]]]?[m[x[0]],exName(m[x[0]]),x[2],ldOf(m[x[0]])?1:0,x[4],x[0]]:x;return items.map(it=>it.ss?Object.assign({},it,{items:it.items.map(one)}):one(it))}
 function itemsOf(sid,L){return applySw(itemsOf0(sid,L),dswToday()[sid])}
+/* steady cardio written as minutes (a bike ride, a swim): easy is a shorter session, hard is intervals of the same length. Walks, runs and anything with a written easier or harder version keep their own. */
+const CARDIOACT={bike:'Bike',swim:'Swim',ellip:'Cross-trainer',rowsteady:'Rowing',stairs:'Stairs',run:'Cardio'};
+function cardioLv(s,x,diff,strong){if(s.g!=='cardio'||x.ss||x[3])return null;const[k,n,rx]=x,m=/^(\d+)\s*min$/i.exec(String(rx));if(!m)return null;const T=+m[1];
+ if(diff<0){if(EASY[k]||T<10)return null;return[k,n,Math.max(5,Math.round(T*(strong?.5:.67)/5)*5)+' min',0]}
+ if(HARDER[k]||T<15||gentle(state.ans||{}))return null;const h=diff>=2?3:2,r=Math.min(12,Math.max(3,Math.round(T/(h+2))));return['run',(CARDIOACT[k]||'Cardio')+' intervals: '+h+' min hard / 2 min easy',r+'x',0]}
 function itemsOf0(sid,L){const s=S[sid];if(!s)return[];const base=s.lv||2;if(L===true)L=Math.max(1,base-1);if(L===false||L==null||L===base)return s.items;const diff=L-base,strong=diff<=-2||state.level==='new';
  const seen=new Set(s.items.flatMap(it=>it.ss?it.items.map(x=>x[0]):[it[0]]).filter(k=>!(diff<0?EASY:HARDER)[k]));
- const iv=s.g==='intervals',one=x=>diff<0?simpItem(x,seen,strong):iv?x:hardItem(x,seen,diff),hdr=r=>diff<0?simpRx(r):hardRx(r,diff);
+ const iv=s.g==='intervals',one=x=>cardioLv(s,x,diff,strong)||(diff<0?simpItem(x,seen,strong):iv?x:hardItem(x,seen,diff)),hdr=r=>diff<0?simpRx(r):hardRx(r,diff);
  return s.items.map(it=>it.ss?{ss:hdr(it.ss),title:it.title,wk:it.wk,items:it.items.map(one)}:one(it))}
 const HARDER={wallpush:'inclpush',inclpush:'pushup',pushup:'decline',kneeplank:'plank',plank:'plank1',march:'climber',bridge:'bridge1',lunge:'jumplunge',stepup:'bulgarian',deadbug:'hollow',sideplank:'copen',sideplank2:'copen',gentlewalk:'brisk',brisk:'run',walk:'brisk',superman:'supermanpull',chairsq:'jumpsq',birddog:'plank1',bwsquat:'lunge',minisq:'chairsq',tandemst:'onelegst',onelegst:'slstance'};
 const hardRx=(rx,d)=>String(rx).replace(/^(\d+)(\s*x)/i,(m,a,x)=>Math.min(6,+a+d)+x).replace(/(\d+)(?:-(\d+))?(\s*sec)/i,(m,a,b2,u)=>(+(b2||a)+15*d)+u).replace(/(\d+)(?:-(\d+))?(\s*min)/i,(m,a,b2,u)=>(+(b2||a)+5*d)+u);
@@ -1785,7 +1790,7 @@ function gradCard(){if(state.level!=='new')return'';const t=ymd(),n=state.hist.f
 /* ---------- backup and restore (DESIGN.md §4r) ---------- */
 function restoreFrom(txt){const m=document.getElementById('rsm');const r=readBackup(String(txt||'').trim());if(!r){if(m)m.textContent='That is not a Workout Menu backup. Check you picked the right file.';return}pendingRestore=r;const when=r.when?new Date(r.when).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'an unknown date';confirmBox('Restore this backup?',`Backup from ${when} with ${r.n} workouts. ${r.merge?'This is an older backup format. Its workouts, rest days and custom workouts are added to what is on this phone, and nothing is removed.':'Everything on this phone now will be replaced.'}`,'Restore','data-rsok')}
 document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='fname'){state.name=cleanName(t.value);t.value=state.name;persist();const e=document.querySelector('.r.prof .t');if(e)e.textContent=state.name||(me&&me.name)||(me&&me.id?'Signed in with Claude':'Not signed in');return}if(t&&t.id==='rsf'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>restoreFrom(fr.result);fr.readAsText(t.files[0])}});
-const APP_VER='1.6.6';
+const APP_VER='1.6.7';
 const onClaude=()=>!!ref;
 function backupDue(){if(onClaude())return false;const real=state.hist.filter(e=>!e.sample);if(real.length<5)return false;const t=ymd(),last=state.backupAt?ymd(new Date(state.backupAt)):real.map(e=>e.d).sort()[0];if(dayDiff(last,t)<30)return false;return!(state.backupNag&&dayDiff(state.backupNag,t)<7)}
 function backupCard(){if(!backupDue())return'';return`<div class="sh">Keep your history safe</div><div class="grp"><button class="r act" type="button" data-export><span class="m"><span class="t">Save a backup</span><span class="s">${state.backupAt?'Last backup '+esc(shortD(ymd(new Date(state.backupAt)))):'No backup yet'}. Your workouts live on this phone only.</span></span></button><button class="r act" type="button" data-bknag><span class="m">Not now</span></button></div>`}

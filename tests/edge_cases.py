@@ -1050,3 +1050,17 @@ for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'),
         fri = [r for r in rows if r[1].startswith('Friday')]
         res('this week, ' + label + ': Thursday is rest and open workouts start on Friday', len(thu) == 1 and 'Rest' in thu[0][1] and len(fri) >= 1 and not any(r[2] == 'Today' for r in rows), rows)
         b.close()
+
+# steady cardio levels: easy is shorter, hard is intervals, not five more minutes
+with sync_playwright() as p:
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'showLv': 1}); pg.goto(U + '#s-bike'); pg.reload(); pg.wait_for_timeout(400)
+    got = []
+    for lv in (1, 2, 3):
+        pg.click('[data-lvx="%d"]' % lv); pg.wait_for_timeout(200)
+        got.append(pg.inner_text('.grp.ex').replace('\n', ' '))
+    res('bike levels: easy 30 min, moderate 45 min, hard is intervals', '30 min' in got[0] and '45 min' in got[1] and 'min hard / 2 min easy' in got[2] and '50 min' not in got[2], got)
+    pg.click('[data-lvx="3"]'); pg.click('#start'); pg.wait_for_timeout(300)
+    pg.locator('[data-tm]').nth(0).click(); pg.wait_for_timeout(500)
+    tt = pg.inner_text('body')
+    res('bike hard: the timer runs 11 rounds of 2 min with 2 min rest', '11 ×' in tt and '2:00' in tt, tt[:200])
+    b.close()
