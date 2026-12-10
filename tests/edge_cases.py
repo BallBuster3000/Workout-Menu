@@ -128,7 +128,7 @@ with sync_playwright() as p:
     # 9. unit switch with body + suggested weights
     b, pg = mk(p)
     seed(pg, [dict(E('2026-06-08', 'full'), w={'squat': 60, 'bench': 50}, done={'squat': True, 'bench': True})], body={'2026-06-01': {'w': 80, 'h': 180, 'u': 1}})
-    go(pg, 'settings'); pg.locator('#app [data-u="lb"]').click(); pg.wait_for_timeout(150)
+    go(pg, 'settings-general'); pg.locator('#app [data-u="lb"]').click(); pg.wait_for_timeout(150)
     go(pg, 'body'); t = txt(pg)
     res('lb mode: body page shows lb and ft/in', '176' in t and '′' in t, t[:300])
     go(pg, 's-full'); t = txt(pg)
@@ -282,7 +282,7 @@ with sync_playwright() as p:
     b.close()
     # tips row stays after reset
     b, pg = mk(p)
-    seed(pg, None, tips={'a': 1}); go(pg, 'settings'); pg.click('[data-tipsr]'); pg.wait_for_timeout(300)
+    seed(pg, None, tips={'a': 1}); go(pg, 'settings-general'); pg.click('[data-tipsr]'); pg.wait_for_timeout(300)
     res('Show tips again row becomes Tips are on', 'Tips are on' in txt(pg), txt(pg)[:200])
     b.close()
     # workout page shows the year for older dates; builder title sentence case
@@ -727,7 +727,7 @@ with sync_playwright() as p:
     st = state(pg)
     res('progression: the typed prescription is logged and then cleared', st['hist'][-1]['sets']['squat'] == [[5, 0], [5, 0]] and 'lower-squat|squat' not in st['rxo'], json.dumps([st['hist'][-1]['sets'].get('squat'), st['rxo']]))
     # settings
-    go(pg, 'settings', 300); t = txt(pg)
+    go(pg, 'settings-progression', 300); t = txt(pg)
     res('settings: Progression is on by default with smallest jumps per equipment', 'Progression' in t and 'Barbell, legs and back' in t and 'Machine and cable' in t and 'Small plates' in t, t[:100])
     pg.click('[data-pgs="db"][data-d="1"]'); pg.wait_for_timeout(200)
     res('settings: a smallest-jump stepper changes and is saved', state(pg)['steps']['db'] == 2.5, state(pg).get('steps'))
@@ -809,7 +809,7 @@ with sync_playwright() as p:
     res('easy week: the session is logged as an easy week and records no progression decision', state(pg)['hist'][-1].get('dl') == 1, state(pg)['hist'][-1].get('dl'))
     seed(pg, blk=0); go(pg, 'menu', 350)
     res('block: Off shows no block line and no automatic easy week', 'Week 4' not in txt(pg) and 'Easy week' not in txt(pg), txt(pg)[:100])
-    go(pg, 'settings', 300); pg.click('[data-blk="5"]'); pg.wait_for_timeout(200)
+    go(pg, 'settings-progression', 300); pg.click('[data-blk="5"]'); pg.wait_for_timeout(200)
     res('settings: block length can be 4+1, 5+1 or Off', state(pg)['blk'] == 5 and 'Build for 5 weeks' in txt(pg), state(pg).get('blk'))
     res('block: no errors', not pg.errs, pg.errs)
     b.close()
@@ -888,7 +888,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     run_q(pg, {}, age=30, gender='f')
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(400)
-    pg.evaluate("location.hash='#settings'"); pg.wait_for_timeout(300)
+    pg.evaluate("location.hash='#settings-body'"); pg.wait_for_timeout(300)
     tx = pg.inner_text('body')
     res('period: settings show a Period section for a woman, off by default', 'Period tracking' in tx and 'Period dates' not in tx, '')
     pg.click('[data-pert="1"]'); pg.wait_for_timeout(200)
@@ -1063,4 +1063,17 @@ with sync_playwright() as p:
     pg.locator('[data-tm]').nth(0).click(); pg.wait_for_timeout(500)
     tt = pg.inner_text('body')
     res('bike hard: the timer runs 11 rounds of 2 min with 2 min rest', '11 ×' in tt and '2:00' in tt, tt[:200])
+    b.close()
+
+# account and settings: categories, each on its own page
+with sync_playwright() as p:
+    b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'name': 'Kim Lee', 'ans': {'age': 33}})
+    t = txt(pg)
+    res('account: initials avatar, grouped sections, delete in its own group last', pg.locator('.pav').inner_text() == 'KL' and all(x in t for x in ('Activity', 'Preferences', 'Help', 'Data and privacy', 'About')) and t.rfind('Delete all my data') > t.rfind('Version'), t[:200])
+    pg.click('a[href="#settings"]'); pg.wait_for_timeout(300)
+    res('settings: a list of categories, no controls on it', all(x in txt(pg) for x in ('General', 'Workouts', 'Progression', 'Body and health', 'Suggestions')) and pg.locator('.sw').count() == 0, txt(pg)[:150])
+    pg.click('a[href="#settings-workouts"]'); pg.wait_for_timeout(300)
+    res('settings: a category opens its own page with its controls', 'Workout clock' in txt(pg) and 'Weight unit' not in txt(pg), '')
+    pg.go_back(); pg.wait_for_timeout(300)
+    res('settings: back from a category returns to the list', pg.evaluate('location.hash') == '#settings', pg.evaluate('location.hash'))
     b.close()

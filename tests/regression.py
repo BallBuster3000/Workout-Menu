@@ -28,7 +28,7 @@ with sync_playwright() as p:
         pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120);chk('view '+h)
     # a subtitle or note must never touch the card under it (Preferences had 0px)
     SUBGAP="()=>[...document.querySelectorAll('#app p.sub+.grp,#app p.note+.grp')].map(g=>Math.round(g.getBoundingClientRect().top-g.previousElementSibling.getBoundingClientRect().bottom)).filter(x=>x<8)"
-    for h in hashes+['prefs','account','settings','body','tips','privacy','howrec','recs','sore','prog']:
+    for h in hashes+['prefs','account','settings','settings-general','settings-workouts','settings-progression','settings-body','body','tips','privacy','howrec','recs','sore','prog']:
         pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120)
         sg=pg.evaluate(SUBGAP)
         if sg: issues.append((f'subtitle touches the card below on {h}',sg))
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     pg.emulate_media(color_scheme='light');pg.set_viewport_size({'width':390,'height':844})
     HIT="""(sel)=>{const bad=[];let n=0;document.querySelectorAll(sel).forEach(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')return;n++;const cx=r.left+r.width/2,cy=r.top+r.height/2;const pts=[[cx,cy-21],[cx,cy+21]];for(const [x,y] of pts){if(x<0||y<0||x>innerWidth||y>innerHeight)continue;const h=document.elementFromPoint(x,y);if(!(h&&(h===e||e.contains(h)||h.closest('button,a')===e)))bad.push(sel+' '+(e.textContent||e.className).trim().slice(0,20))}});return {n,bad}}"""
     tapn=0
-    for hh,sels in (('menu',['.lnk','.shb .lnk','.tip1 .lnk']),('s-full',['.tmb','.ib','.x']),('settings',['.stepper.sm button']),('cal',['.calb'])):
+    for hh,sels in (('menu',['.lnk','.shb .lnk','.tip1 .lnk']),('s-full',['.tmb','.ib','.x']),('settings-progression',['.stepper.sm button']),('cal',['.calb'])):
         pg.evaluate(f"location.hash='{hh}'");pg.wait_for_timeout(300)
         for sel in sels:
             r=pg.evaluate(HIT,sel);tapn+=r['n']
