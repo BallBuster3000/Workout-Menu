@@ -312,7 +312,7 @@ def toast(pg): return pg.inner_text('#toast') if pg.locator('#toast.on').count()
 with sync_playwright() as p:
     b, pg = mk(p)
     seed(pg, [E('2026-06-09', 'full')], body={'2026-06-09': {'w': 70, 'h': 170, 'u': 5}}, goal={'main': 'muscle', 'second': None, 'adj': {}}, goalAt=9, plan=['full'], never=['x'], ans={'level': 'new'}, onb=1, tips={'a': 1}, noEase=True)
-    go(pg, 'account'); pg.click('[data-reset]'); pg.wait_for_timeout(150); d = dlg(pg)
+    go(pg, 'data'); pg.click('[data-reset]'); pg.wait_for_timeout(150); d = dlg(pg)
     res('delete all: dialog says this phone, not all devices', 'this phone' in d and 'all your devices' not in d and 'cannot be undone' in d, d)
     fire(pg, 'data-resetok'); st = state(pg)
     res('delete all resets body, goal, plan, answers, tips, settings and shows toast', st['body'] == {} and not st.get('goal') and st['plan'] == [] and not st.get('never') and not st.get('ans') and st['onb'] == 0 and not st.get('tips') and not st.get('noEase') and st['hist'] == [] and len(st['gone']) >= 1 and 'deleted' in toast(pg), json.dumps({k: st.get(k) for k in ['body', 'goal', 'plan', 'never', 'ans', 'onb', 'tips']}) + toast(pg))
@@ -412,7 +412,7 @@ def answer_all(pg, name=None):
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
         pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
 def restore_txt(pg, txt):
-    go(pg, 'account'); pg.click('[data-restore]'); pg.wait_for_timeout(200)
+    go(pg, 'data'); pg.click('[data-restore]'); pg.wait_for_timeout(200)
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
     return False
@@ -471,7 +471,8 @@ with sync_playwright() as p:
     res('first name typed in Preferences, About you is saved and shown in the header at once', state(pg).get('name') == 'Anna' and pg.locator('.r.prof .t').first.inner_text() == 'Anna', state(pg).get('name'))
     pg.reload(); pg.wait_for_timeout(300)
     res('first name survives a reload', state(pg).get('name') == 'Anna', '')
-    pg.click('[data-export]'); pg.wait_for_timeout(250); txt_bk = pg.input_value('.exp')
+    go(pg, 'data'); pg.click('[data-export]'); pg.wait_for_timeout(250); txt_bk = pg.evaluate("JSON.stringify({app:'workout-menu',format:1,exported:new Date().toISOString(),state:JSON.parse(localStorage.getItem('wm-state'))})")
+    res('the backup sheet shows no backup data, only the two buttons', pg.locator('#ov .panel textarea').count() == 0 and pg.locator('#ov [data-dl]').count() == 1 and pg.locator('#ov [data-copy]').count() == 1, '')
     with pg.expect_download() as dl: pg.click('[data-dl]')
     fn = dl.value.suggested_filename
     res('backup file name carries the name and the date', re.fullmatch(r'workout-backup-anna-\d{4}-\d{2}-\d{2}\.json', fn) is not None, fn)
@@ -480,7 +481,7 @@ with sync_playwright() as p:
     names = []
     for n in ['Zoë', 'A/B: C', '!!!', '   ', 'Ana María', 'x' * 40]:
         setname(pg, n)
-        pg.click('[data-export]'); pg.wait_for_timeout(200)
+        go(pg, 'data'); pg.click('[data-export]'); pg.wait_for_timeout(200)
         with pg.expect_download() as d2: pg.click('[data-dl]')
         names.append(d2.value.suggested_filename); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     D = r'\d{4}-\d{2}-\d{2}\.json'
@@ -499,7 +500,7 @@ with sync_playwright() as p:
     res('the oldest backup format still restores', ok and len(state(pg)['hist']) == 2, f'ok={ok}')
     b.close()
     b, pg = fresh(p, '#menu'); skip_q1(pg); go(pg, 'account'); setname(pg, 'Lee')
-    pg.click('[data-reset]'); pg.wait_for_timeout(250); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
+    go(pg, 'data'); pg.click('[data-reset]'); pg.wait_for_timeout(250); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
     res('Delete all my data also removes the name', not state(pg).get('name'), state(pg).get('name'))
     b.close()
 
@@ -525,7 +526,7 @@ with sync_playwright() as p:
     bump(pg, 'wm-test-a')
     res('new version while idle: the app reloads once on its own', reloaded(pg, 8000), '')
     pg.wait_for_timeout(500)
-    go(pg, 'account'); res('after the reload the Version row shows the running version', APPV in txt(pg) and json.loads(pg.evaluate("localStorage.getItem('wm-upd')")) == APPV, APPV)
+    go(pg, 'about'); res('after the reload the Version row shows the running version', APPV in txt(pg) and json.loads(pg.evaluate("localStorage.getItem('wm-upd')")) == APPV, APPV)
     bump(pg, 'wm-test-b')
     res('reload guard: the same app version never reloads twice', not reloaded(pg, 4000), pg.evaluate("localStorage.getItem('wm-upd')"))
     b.close()
@@ -1070,7 +1071,12 @@ with sync_playwright() as p:
 with sync_playwright() as p:
     b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'name': 'Kim Lee', 'ans': {'age': 33}})
     t = txt(pg)
-    res('account: initials avatar, grouped sections, delete in its own group last', pg.locator('.pav').inner_text() == 'KL' and all(x in t for x in ('Activity', 'Preferences', 'Help', 'Data and privacy', 'About')) and t.rfind('Delete all my data') > t.rfind('Version'), t[:200])
+    res('account: initials avatar, grouped sections, Data and privacy and About as their own pages', pg.locator('.pav').inner_text() == 'KL' and all(x in t for x in ('Activity', 'Preferences', 'Help', 'Send feedback', 'Data and privacy', 'About')) and 'Delete all my data' not in t and 'Exercise illustrations' not in t, t[:200])
+    go(pg, 'data'); t = txt(pg)
+    res('data and privacy page: backup, restore, privacy, then delete last', all(x in t for x in ('Back up my data', 'Restore from a backup', 'Privacy and safety')) and t.rfind('Delete all my data') > t.rfind('Privacy and safety'), t[:200])
+    go(pg, 'about'); t = txt(pg)
+    res('about page: version and the illustration credits', 'Version' in t and 'Exercise illustrations' in t and 'CC BY-SA 4.0' in t, t[:200])
+    go(pg, 'account')
     pg.click('a[href="#settings"]'); pg.wait_for_timeout(300)
     res('settings: a list of categories, no controls on it', all(x in txt(pg) for x in ('General', 'Workouts', 'Progression', 'Body and health', 'Suggestions')) and pg.locator('.sw').count() == 0, txt(pg)[:150])
     pg.click('a[href="#settings-workouts"]'); pg.wait_for_timeout(300)
@@ -1090,4 +1096,74 @@ with sync_playwright() as p:
     h1 = pg.evaluate("document.querySelector('#ov .sheet, #ov > div').getBoundingClientRect().height")
     res('soreness: an area cycles Mild, Moderate, Strong, then off', [x.split()[-1] for x in seq[:3]] == ['Mild', 'Moderate', 'Strong'] and seq[3] == 'Ankle', seq)
     res('soreness: the sheet height does not change as levels are set', abs(h0 - h1) < 2, (h0, h1))
+    b.close()
+
+# 1.7.0: plan limits, steady soreness chips, discard prompts, reload to Workouts, first frame, profile icon, sheets, feedback
+import urllib.request
+with sync_playwright() as p:
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
+    html = urllib.request.urlopen(U).read().decode()
+    res('first frame: the kg/lb switch starts hidden and the page starts as a grey skeleton', 'id="useg" hidden' in html and 'class="skel"' in html, '')
+    res('first frame: the skeleton is gone once a page is drawn', pg.locator('#app .skel').count() == 0 and pg.locator('#useg').is_hidden(), '')
+    pg.click('[data-sore]'); pg.wait_for_timeout(250)
+    ws = []
+    for _ in range(3):
+        pg.click('[data-sorek="ankle"]'); pg.wait_for_timeout(80); ws.append(round(pg.locator('[data-sorek="ankle"]').bounding_box()['width']))
+    res('soreness: a chip keeps one width at Mild, Moderate and Strong', len(set(ws)) == 1, ws)
+    res('sheet open: the tab bar is covered', pg.evaluate("document.body.classList.contains('ovon')&&getComputedStyle(document.getElementById('tabs')).visibility==='hidden'"), '')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    res('soreness: closing after tapping asks "Discard your changes?"', 'Discard your changes?' in dlg(pg), dlg(pg))
+    pg.click('[data-skeep]'); pg.wait_for_timeout(200)
+    res('soreness: Keep editing puts back what was tapped', pg.locator('[data-sorek="ankle"][aria-pressed="true"]').count() == 1, '')
+    pg.click('[data-close]'); pg.wait_for_timeout(150); pg.click('[data-sdisc]'); pg.wait_for_timeout(200)
+    res('soreness: Discard closes without saving', pg.locator('#ov').is_hidden() and not any((state(pg).get('soreDays') or {}).values()), state(pg).get('soreDays'))
+    pg.click('[data-sore]'); pg.wait_for_timeout(200); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    res('soreness: closing untouched asks nothing', pg.locator('#ov').is_hidden(), dlg(pg))
+    # plan limits
+    pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.goal={main:'fit',second:null,adj:{str:9,card:9,core:9,mob:9}};s.showAll=1;localStorage.setItem('wm-state',JSON.stringify(s))}"); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('[data-goal]'); pg.wait_for_timeout(250)
+    m = [int(x) for x in pg.locator('#ov .stepper b').all_inner_texts()]
+    res('plan: an older plan above the limits is read as at most 5 of a type and 7 a week', max(m) <= 5 and sum(m) <= 7, m)
+    m0 = m; pg.click('[data-gadj="str"][data-v="-1"]'); pg.wait_for_timeout(80); m1 = [int(x) for x in pg.locator('#ov .stepper b').all_inner_texts()]
+    for _ in range(8): pg.evaluate("document.querySelector('[data-gadj=\"str\"][data-v=\"1\"]').click()")
+    m = [int(x) for x in pg.locator('#ov .stepper b').all_inner_texts()]
+    res('plan: on an older plan, − steps down from the numbers shown', m0[0] - 1 == m1[0], (m0, m1))
+    res('plan: + stops at 7 a week and 5 of one type, and says so', max(m) <= 5 and sum(m) <= 7 and pg.locator('[data-gadj="str"][data-v="1"]').is_disabled() and 'Up to 7 workouts a week' in pg.inner_text('#ov'), m)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    if pg.locator('[data-gdisc]').count(): pg.click('[data-gdisc]'); pg.wait_for_timeout(150)
+    # reload opens Workouts
+    go(pg, 'prefs'); pg.reload(); pg.wait_for_timeout(400)
+    res('a reload opens Workouts', pg.evaluate('location.hash') == '#menu', pg.evaluate('location.hash'))
+    # More menu and feedback
+    res('More button shows on tab pages', pg.locator('#more').is_visible(), '')
+    go(pg, 'prefs'); res('More button hides on inner pages', pg.locator('#more').is_hidden(), '')
+    go(pg, 'menu'); pg.click('#more'); pg.wait_for_timeout(200)
+    res('More sheet offers Send feedback, Tips and About', all(x in pg.inner_text('#ov') for x in ('Send feedback', 'Tips for using the app', 'About')), pg.inner_text('#ov')[:100])
+    pg.click('#ov [data-fb]'); pg.wait_for_timeout(200)
+    res('feedback: Open email app waits for a message', pg.locator('[data-fbsend]').is_disabled(), '')
+    pg.fill('#fbt', 'More stretching please'); pg.wait_for_timeout(50)
+    res('feedback: typing enables Open email app', pg.locator('[data-fbsend]').is_enabled(), '')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    res('feedback: closing with a message asks first', 'Discard this message?' in dlg(pg), dlg(pg))
+    pg.click('[data-fbkeep]'); pg.wait_for_timeout(150)
+    res('feedback: Keep editing keeps the message', pg.input_value('#fbt') == 'More stretching please', '')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150); pg.click('[data-fbdisc]'); pg.wait_for_timeout(150)
+    # progress and history wording
+    go(pg, 'data'); pg.click('[data-seedyes]'); pg.wait_for_timeout(400)
+    go(pg, 'prog'); t = txt(pg)
+    res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Days you trained' in t and 'Since ' in t, t[:200])
+    go(pg, 'history')
+    hs = pg.locator('#app .sh').all_inner_texts()
+    res('history: one card per month, rows carry the date', any(re.match(r'^[A-Z][a-z]+ \d{4} · \d+ workout', x) for x in hs) and re.search(r'(Mon|Tue|Wed|Thu|Fri|Sat|Sun), ', pg.locator('#app .grp .r .s').nth(1).inner_text()) is not None, hs[:4])
+    b.close()
+    # profile icon: first question, saved, shown, changed in Preferences
+    b, pg = fresh(p, ''); pg.wait_for_timeout(300)
+    res('first question: Choose your icon', 'Choose your icon' in pg.inner_text('#ov h2') and pg.locator('#ov .avb').count() == 12, pg.inner_text('#ov h2'))
+    pg.click('#ov [data-oa="dog"]'); pg.wait_for_timeout(100); pg.click('#ov [data-ob="1"]'); pg.wait_for_timeout(150)
+    finish_real(pg); pg.wait_for_timeout(300)
+    res('profile icon: saved with the answers and shown on Account', (state(pg).get('ans') or {}).get('av') == 'dog' and (go(pg, 'account') or pg.locator('.prof .pav svg').count() == 1), (state(pg).get('ans') or {}).get('av'))
+    go(pg, 'prefs')
+    res('preferences: icon and name header on top, then grouped sections', pg.locator('.phd .pav svg').count() == 1 and all(x in txt(pg) for x in ('About you', 'Goals and week', 'Training', 'Health')), txt(pg)[:150])
+    pg.click('.phd [data-pref="av"]'); pg.wait_for_timeout(200); pg.click('#ov [data-oa="sun"]'); pg.click('[data-prefsave]'); pg.wait_for_timeout(300)
+    res('preferences: the icon can be changed', (state(pg).get('ans') or {}).get('av') == 'sun', '')
     b.close()

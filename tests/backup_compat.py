@@ -26,7 +26,7 @@ def seed(pg, **kw):
 
 def restore(pg, txt):
     """Restore through the UI (paste), as a user would. Returns the confirm text or the error message."""
-    pg.evaluate("location.hash='account'"); pg.wait_for_timeout(250)
+    pg.evaluate("location.hash='data'"); pg.wait_for_timeout(250)
     pg.click('[data-restore]'); pg.wait_for_timeout(200)
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count():
@@ -51,8 +51,9 @@ with sync_playwright() as p:
     seed(pg, hist=[ent(1781000000000, '2026-06-09'), ent(1781100000000, '2026-06-10', 'core')],
          rd={'2026-06-08': 1}, unit='lb', rest=30, body={'2026-06-01': {'w': 80, 'u': 1}}, goal='strength', goalAt=5)
     before = state(pg)
-    pg.evaluate("location.hash='account'"); pg.wait_for_timeout(250); pg.click('[data-export]'); pg.wait_for_timeout(250)
-    bk = pg.input_value('.exp'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.evaluate("location.hash='data'"); pg.wait_for_timeout(250); pg.click('[data-export]'); pg.wait_for_timeout(250)
+    with pg.expect_download() as dl: pg.click('[data-dl]')
+    bk = open(dl.value.path(), encoding='utf-8').read(); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     o = json.loads(bk)
     res('backup file has app, format, version and exported date', o['app'] == 'workout-menu' and o['format'] == 1 and o['version'] and o['exported'], {k: o.get(k) for k in ('app', 'format', 'version', 'exported')})
     seed(pg, hist=[], rd={}, unit='kg', rest=15, body={}, goal=None)

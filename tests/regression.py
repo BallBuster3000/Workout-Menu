@@ -16,9 +16,9 @@ with sync_playwright() as p:
     pg.goto(U);pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(700)
     pg.screenshot(path='out/r_welcome.png');chk('welcome')
     print('welcome card:',pg.locator('[data-seedyes]').count())
-    finish_onb(pg);pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
+    finish_onb(pg);pg.goto(U+'#data');pg.wait_for_timeout(300);pg.click('[data-seedyes]');pg.goto(U+'#menu');pg.wait_for_timeout(200);pg.wait_for_timeout(400);chk('seed');
     for _s in ('[data-restore]','[data-export]'):
-        pg.goto(U+'#account');pg.wait_for_timeout(300);pg.click(_s);pg.wait_for_timeout(400);chk('sheet '+_s);pg.keyboard.press('Escape');pg.wait_for_timeout(250)
+        pg.goto(U+'#data');pg.wait_for_timeout(300);pg.click(_s);pg.wait_for_timeout(400);chk('sheet '+_s);pg.keyboard.press('Escape');pg.wait_for_timeout(250)
     pg.goto(U+'#menu');pg.wait_for_timeout(300)
     # every hash
     ids=pg.evaluate("Object.keys(MENU_IDS=window.__x||{})") if False else None
@@ -33,7 +33,7 @@ with sync_playwright() as p:
         sg=pg.evaluate(SUBGAP)
         if sg: issues.append((f'subtitle touches the card below on {h}',sg))
     pg.evaluate("location.hash='prefs'");pg.wait_for_timeout(150)
-    if pg.locator('#app h1.lt+p.sub+.grp').count()!=1: issues.append(('Preferences: title, subtitle and list not found in order',))
+    if pg.locator('#app h1.lt+.phd').count()!=1 or pg.locator('#app .phd~.grp').count()<4: issues.append(('Preferences: title, profile header and grouped sections not found in order',))
     # every session id via menu links
     allS=set()
     for h in hashes:
@@ -152,7 +152,7 @@ with sync_playwright() as p:
         if(!(r.top>=-0.5&&r.bottom<=vh+0.5&&r.left>=-0.5&&r.right<=vw+0.5&&c&&(c===b||b.contains(c))))bad.push({t:b.textContent.trim().slice(0,24),top:Math.round(r.top),bottom:Math.round(r.bottom),vh,hit:c&&c.className})});
       return{n:all.length,bad}}"""
     VPS=[(320,568),(375,667),(393,852),(430,932),(844,390),(768,1024),(1440,900)]
-    ENTRIES=[('account','[data-export]'),('account','[data-restore]'),('account','[data-reset]'),('body','[data-bopen]'),('menu','[data-sg]'),('menu','[data-sore]'),
+    ENTRIES=[('data','[data-export]'),('data','[data-restore]'),('data','[data-reset]'),('menu','[data-more]'),('account','[data-fb]'),('body','[data-bopen]'),('menu','[data-sg]'),('menu','[data-sore]'),
              ('s-full','.nm'),('s-full','[data-tm]'),('lib','[data-newex]'),('cal','.dy.w'),('settings','[data-goal]'),('guide','[data-goal]'),('menu','[data-goal]'),('menu','[data-addw]')]
     for (vw,vh) in VPS:
         ctx=b.new_context(viewport={'width':vw,'height':vh});q=ctx.new_page();qe=[];q.on('pageerror',lambda e:qe.append(str(e)))
@@ -162,13 +162,13 @@ with sync_playwright() as p:
             if r['bad']: issues.append((f'{tag} {vw}x{vh}: action buttons not reachable',r['bad']))
             return r['n']
         q.goto(U);q.evaluate("localStorage.clear()");q.reload();q.wait_for_timeout(600)
-        for i in range(8):  # onboarding questions
+        for i in range(9):  # onboarding questions
             if not btn_check(f'onboarding question {i+1}'): issues.append((f'onboarding question {i+1} {vw}x{vh}: no action buttons'))
             if q.locator('#ov .panel [data-oa]').count():q.click('#ov .panel [data-oa]')
             q.wait_for_timeout(80);q.click('#ov .panel [data-ob="1"]');q.wait_for_timeout(150)
         btn_check('onboarding About you');q.click('[data-obbody]');q.wait_for_timeout(200)
         btn_check('onboarding plan');q.click('[data-obdone]');q.wait_for_timeout(400)
-        q.goto(U+'#account');q.wait_for_timeout(300);q.click('[data-seedyes]');q.wait_for_timeout(500)
+        q.goto(U+'#data');q.wait_for_timeout(300);q.click('[data-seedyes]');q.wait_for_timeout(500)
         opened=0
         for h,sel in ENTRIES:
             q.goto(U+'#'+h);q.wait_for_timeout(250)

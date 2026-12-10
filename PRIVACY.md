@@ -1,6 +1,6 @@
 # Workout Menu: privacy and safety
 
-Version 1.3.0. This statement matches the "Privacy and safety" page in the app.
+Version 1.7.0. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 
@@ -10,7 +10,7 @@ Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular hea
 
 ## Your data
 
-Your workouts, body records and settings are saved only on this device, in the browser storage that belongs to the app. Nothing is sent to a server. There is no account, no analytics, no tracking and no advertising. Your first name, if you give it, stays on this phone and is part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
+Your workouts, body records and settings are saved only on this device, in the browser storage that belongs to the app. Nothing is sent to a server. There is no account, no analytics, no tracking and no advertising. Your first name and profile icon, if you choose them, stay on this phone and are part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
 
 When the app is used inside Claude, the same data is also saved in your Claude account, private to you. Your first name, if you give it, is saved with them. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way.
 
@@ -24,4 +24,4 @@ Weight, height and soreness are used only to show your own progress and to adjus
 
 ## Contact
 
-Questions about this app go to the person who shared it with you.
+Questions about this app go to the person who shared it with you. Send feedback, under Account and the ⋯ button, opens your own email app with a message to them. Nothing is sent until you send it from there. The message holds what you write, the app version and the phone type, and nothing else.

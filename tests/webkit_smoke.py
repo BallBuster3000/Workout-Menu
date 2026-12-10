@@ -18,8 +18,8 @@ with sync_playwright() as p:
             pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
             pg.goto(U + '#account'); pg.evaluate('localStorage.clear()'); pg.goto(U + '#account'); pg.wait_for_timeout(700)
             t = pg.inner_text('#ov .panel') if pg.locator('#ov:not([hidden]) .panel').count() else ''
-            res(f'{name} {w}x{h}: question 1 opens full screen on a deep link, with no Skip or close', 'Question 1 of 8' in t and pg.locator('#ov .panel [data-onbskip], #ov .panel [data-close]').count() == 0, t[:60])
-            for i in range(8):
+            res(f'{name} {w}x{h}: question 1 opens full screen on a deep link, with no Skip or close', 'Question 1 of 9' in t and pg.locator('#ov .panel [data-onbskip], #ov .panel [data-close]').count() == 0, t[:60])
+            for i in range(9):
                 bad = pg.evaluate(BTN)
                 if bad: res(f'{name} {w}x{h}: question {i+1} buttons reachable', False, bad)
                 if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')

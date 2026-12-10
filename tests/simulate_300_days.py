@@ -104,7 +104,7 @@ with sync_playwright() as p:
         AGE = {'steady': '35', 'antoine': '30', 'grandma': '72'}
         BODY = {'steady': ('180', '80'), 'antoine': ('193', '93'), 'grandma': ('163', '71')}
         if PERSONA in ANS:
-            for keys in ANS[PERSONA]:
+            for keys in [['cat']] + ANS[PERSONA]:  # the icon comes first
                 for k in keys:
                     pg.click('#panel [data-oa="%s"]' % k); pg.wait_for_timeout(30)
                 pg.click('#panel [data-ob="1"]'); pg.wait_for_timeout(80)
