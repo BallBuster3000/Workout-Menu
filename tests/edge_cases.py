@@ -1222,7 +1222,22 @@ with sync_playwright() as p:
     res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Days you trained' in t and 'Since ' in t, t[:200])
     go(pg, 'history')
     hs = pg.locator('#app .sh').all_inner_texts()
+    ex0 = [x.get_attribute('aria-expanded') for x in pg.locator('#app .hmo').all()]
+    res('history: newest month open, older months closed', len(ex0) > 1 and ex0[0] == 'true' and all(x == 'false' for x in ex0[1:]), ex0)
+    pg.click('#app .hmo >> nth=1'); pg.wait_for_timeout(200)
+    res('history: tapping a closed month opens it', pg.locator('#app .hmo').nth(1).get_attribute('aria-expanded') == 'true', '')
+    pg.click('#app .hmo >> nth=0'); pg.wait_for_timeout(200)
+    res('history: tapping an open month closes it', pg.locator('#app .hmo').nth(0).get_attribute('aria-expanded') == 'false', '')
+    for i in range(pg.locator('#app .hmo').count()):
+        if pg.locator('#app .hmo').nth(i).get_attribute('aria-expanded') == 'false':
+            pg.locator('#app .hmo').nth(i).click(); pg.wait_for_timeout(150)
     res('history: one card per month, rows carry the date', any(re.match(r'^[A-Z][a-z]+ \d{4} · \d+ workout', x) for x in hs) and re.search(r'(Mon|Tue|Wed|Thu|Fri|Sat|Sun), ', pg.locator('#app .grp .r .s').nth(1).inner_text()) is not None, hs[:4])
+    def rbk(rd, d):
+        seed(pg, rd=rd); return pg.evaluate("d=>restBlock(d)", d)
+    r1 = rbk({'2026-06-08': 1}, '2026-06-09'); r2 = rbk({'2026-06-02': 1, '2026-06-04': 1, '2026-06-06': 1}, '2026-06-08'); r3 = rbk({'2026-06-02': 1}, '2026-06-05')
+    res('rest days: not next to another, not more than three in 7 days, otherwise allowed', bool(r1) and bool(r2) and r3 == '', [r1, r2, r3])
+    seed(pg, rd={datetime.date.today().isoformat(): 1}); go(pg, 'menu')
+    res('rest days: the week strip shows a check on a rest day', pg.locator('.wd.z i').first.inner_text() == '\u2713', '')
     b.close()
     # profile icon: first question, saved, shown, changed in Preferences
     b, pg = fresh(p, ''); pg.wait_for_timeout(300)

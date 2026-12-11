@@ -28,7 +28,8 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 | `--mute` | #6C6C70 | #98989F | Secondary text, labels, units (4.5:1 on white and on `--bg`) |
 | `--faint` | #C2C2C6 | #5A5A5E | Placeholders, chevrons, empty states |
 | `--sep` | #E2E2E6 | #38383A | Hairlines between rows |
-| `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag, rest days |
+| `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag |
+| `--rest` | #5F918A | #4F7F79 | Rest days: week-row circle, calendar day, Rest day hero. A muted teal, so rest sits inside the palette without reading as a workout. The check on it uses `--on-acc` |
 | `--track` | #E4E4E9 | #2C2C2E | Segmented-control tracks, search fields, empty progress dots |
 | `--thumb` | #FFFFFF | #636366 | The raised selected segment |
 | `--grp2` | #F2F2F7 | #2C2C2E | A grouped list inside a sheet |
@@ -45,7 +46,7 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 
 Rules:
 - **Two hues, each with one meaning.** Teal = tap it, or it went well. Coral = be careful, or it removes something. No blue, green, amber, purple or other one-off colours.
-- **Rest is neutral, not a colour.** Rest days, the rest-day check and the Moderate tag use grey, because rest is not good or bad.
+- **Rest is muted, not bright.** Rest days and the rest-day check use `--rest`, a muted teal, so they match the theme and stay quieter than a workout day. The Moderate tag stays grey.
 - **Tints before solids.** Large areas use the lightest tint (`-1`); solid teal or coral is for small marks only (dots, ticks, badges, one bar series).
 - **Difficulty** reads as a scale across the pair: Easy = teal tint, Moderate = neutral, Hard = coral tint, always with the 1–3 bar icon and a word, so colour is never the only signal.
 - **Primary buttons stay black (white in dark mode).** Colour is not needed to make the main action stand out.
@@ -248,6 +249,8 @@ Only one **dock** is on screen at a time: the tab bar on top-level pages, or the
 - The plan's "Next" never names a workout that today's soreness rules out.
 - Past days can get a workout added after the fact ("Add a workout to this day"). It opens straight into edit mode to set reps and weights.
 - Future days only allow marking a rest day.
+- **Rest-day limits.** A rest day cannot sit next to another rest day, and no 7-day stretch holds more than three. A day that breaks either rule is a non-workout day: its sheet shows the reason in place of "Mark as rest day" and only "Add a workout" remains. Home does not offer "Mark today as rest" on such a day.
+- A marked rest day shows a check in the 7-day row, on `--rest`, the same as a workout day shows its check.
 - Deleting from a log (for example a soreness period) asks first (4o) and only removes that one fact, never neighbouring days.
 
 ## 4e. Suggested numbers and extra sessions
@@ -543,3 +546,12 @@ The release gate (`tests/run_ci.py`) is the only proof that a change is safe, so
 - **Every summary counts.** A test script may print a running summary more than once; the gate reads the last one, and a script that stops part way fails the gate even if an earlier summary passed. New checks go before the final summary line.
 - **Seeded state is really loaded.** A test that seeds stored data and then opens a page by its hash reloads the page, because a hash-only change does not restart the app.
 - **A fix comes with a check that would have caught it**, run once against the previous build to see it fail.
+
+
+## Added in 1.7.2
+
+- **History months fold.** On the History page each month heading is a button with a chevron. The newest month starts open and older months start closed. Tapping a heading opens or closes that month and keeps the scroll position.
+- **The large title shares the top row.** On the main pages the large title sits in the same row as the More (…) button instead of below it. The bar is clear at the top and fills in once the page scrolls. Pages whose title row has its own action (the Calendar's Today link) keep the title below the bar.
+- **Marking a set done scrolls to the set.** The next set's header line ("Set 2") is placed just under the top bar, not the first exercise in it.
+- **One row per day in the week list.** Workouts planned or done on the same day share one row ("Sunday · Cardio + Strength"). A day never appears twice.
+- **"Why this?" says each fact once.** The type count and the favourite note are not repeated by later lines.
