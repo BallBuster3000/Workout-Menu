@@ -162,7 +162,7 @@ with sync_playwright() as p:
             if r['bad']: issues.append((f'{tag} {vw}x{vh}: action buttons not reachable',r['bad']))
             return r['n']
         q.goto(U);q.evaluate("localStorage.clear()");q.reload();q.wait_for_timeout(600)
-        for i in range(9):  # onboarding questions
+        for i in range(10):  # onboarding questions
             if not btn_check(f'onboarding question {i+1}'): issues.append((f'onboarding question {i+1} {vw}x{vh}: no action buttons'))
             if q.locator('#ov .panel [data-oa]').count():q.click('#ov .panel [data-oa]')
             q.wait_for_timeout(80);q.click('#ov .panel [data-ob="1"]');q.wait_for_timeout(150)

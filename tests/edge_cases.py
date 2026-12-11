@@ -411,7 +411,7 @@ U2 = 'http://localhost:8766/index.html'
 
 def skip_q1(pg): finish_onb(pg); pg.wait_for_timeout(250)
 def answer_all(pg, name=None):
-    for i in range(9):
+    for i in range(10):
         if name and pg.locator('#oname').count(): pg.fill('#oname', name)
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
         pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
@@ -420,7 +420,7 @@ def restore_txt(pg, txt):
     pg.fill('#rst', txt); pg.click('[data-rspaste]'); pg.wait_for_timeout(200)
     if pg.locator('[data-rsok]').count(): pg.click('[data-rsok]'); pg.wait_for_timeout(1300); return True
     return False
-def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 9' in pg.inner_text('#ov .panel')
+def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 10' in pg.inner_text('#ov .panel')
 
 with sync_playwright() as p:
     # first launch: full-screen questions open by themselves, on every page and size, and cannot be closed
@@ -745,7 +745,8 @@ with sync_playwright() as p:
 # new goals and the training style question
 with sync_playwright() as p:
     b, pg = fresh(p, '')
-    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
+    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the appearance question
+    pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
     opts = pg.inner_text('#ov .panel')
     res('onboarding: goals include getting lean and losing weight', 'Get lean and defined' in opts and 'Lose weight' in opts, opts[:300])
     for i in range(8):
@@ -762,7 +763,8 @@ with sync_playwright() as p:
 # two goals in the first question
 with sync_playwright() as p:
     b, pg = fresh(p, '')
-    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
+    pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the appearance question
+    pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
     for k in ('strength', 'fit', 'lose'): pg.click('#ov .panel [data-oa="%s"]' % k)
     on = pg.eval_on_selector_all('#ov .panel [data-oa][aria-pressed="true"]', 'e=>e.map(x=>x.dataset.oa)')
     res('onboarding: goal question takes up to two, newest two kept', sorted(on) == ['fit', 'lose'], str(on))
@@ -850,7 +852,7 @@ print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
 def run_q(pg, picks, age=None, gender=None):
     """answer each question; picks maps a title fragment to option keys; first option otherwise. returns titles seen"""
     seen = []
-    for i in range(10):
+    for i in range(12):
         if not pg.locator('#ov .panel [data-ob="1"]').count(): break
         t = pg.inner_text('#ov .panel h2'); seen.append(t)
         if 'About you' in t:
@@ -867,7 +869,7 @@ with sync_playwright() as p:
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
     seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3'], 'menopause': ['peri']}, age=52, gender='f')
-    res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 10, str(seen))
+    res('onboarding: menopause is asked of a woman over 40', any('menopause' in t for t in seen) and len(seen) == 11, str(seen))
     pg.click('[data-obbody]'); pg.wait_for_timeout(250); pg.click('[data-obdone]'); pg.wait_for_timeout(300)
     st = state(pg); a = st['ans']
     res('onboarding: equipment, conditions, days and age are saved', a['equips'] == ['gym', 'db'] and a['equip'] == 'gym' and a['cond'] == ['heart', 'arthritis'] and a['days'] == '3' and a['age'] == 52, json.dumps(a))
@@ -880,7 +882,7 @@ with sync_playwright() as p:
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
     seen = run_q(pg, {}, age=30, gender='x')
-    res('onboarding: menopause is not asked under 40 or of others', not any('menopause' in t for t in seen) and len(seen) == 9, str(seen))
+    res('onboarding: menopause is not asked under 40 or of others', not any('menopause' in t for t in seen) and len(seen) == 10, str(seen))
     b.close()
 
 # period tracking
@@ -1206,7 +1208,7 @@ with sync_playwright() as p:
     res('More button shows on tab pages', pg.locator('#more').is_visible(), '')
     go(pg, 'prefs'); res('More button hides on inner pages', pg.locator('#more').is_hidden(), '')
     go(pg, 'menu'); pg.click('#more'); pg.wait_for_timeout(200)
-    res('More sheet offers Send feedback, Tips and About', all(x in pg.inner_text('#ov') for x in ('Send feedback', 'Tips for using the app', 'About')), pg.inner_text('#ov')[:100])
+    res('More sheet offers only Send feedback and About', all(x in pg.inner_text('#ov') for x in ('Send feedback', 'About')) and 'Tips' not in pg.inner_text('#ov'), pg.inner_text('#ov')[:100])
     pg.click('#ov [data-fb]'); pg.wait_for_timeout(200)
     res('feedback: Open email app waits for a message', pg.locator('[data-fbsend]').is_disabled(), '')
     pg.fill('#fbt', 'More stretching please'); pg.wait_for_timeout(50)
@@ -1238,9 +1240,25 @@ with sync_playwright() as p:
     res('rest days: not next to another, not more than three in 7 days, otherwise allowed', bool(r1) and bool(r2) and r3 == '', [r1, r2, r3])
     seed(pg, rd={datetime.date.today().isoformat(): 1}); go(pg, 'menu')
     res('rest days: the week strip shows a check on a rest day', pg.locator('.wd.z i').first.inner_text() == '\u2713', '')
+    go(pg, 'account'); pg.click('[data-pref="theme"]'); pg.wait_for_timeout(250)
+    th = lambda: pg.evaluate("document.documentElement.dataset.theme || ''")
+    got = {}
+    for k in ('dark', 'light', 'auto', 'time'):
+        pg.click('#ov [data-oa="%s"]' % k); pg.wait_for_timeout(150); got[k] = th()
+    hr = datetime.datetime.now().hour
+    res('appearance: Account sheet switches Dark, Light, Device and By time at once', got['dark'] == 'dark' and got['light'] == 'light' and got['auto'] == '' and got['time'] == ('light' if 7 <= hr < 19 else 'dark'), got)
+    pg.click('[data-prefsave]'); pg.wait_for_timeout(250); go(pg, 'account')
+    for hh in ('lib', 'menu', 'prog', 'account'):
+        go(pg, hh); mx = pg.evaluate("[document.getElementById('more').getBoundingClientRect().right, innerWidth, document.querySelector('#app h1').getBoundingClientRect().top]")
+        res(f'top bar {hh}: the More button sits at the right edge and the title shares its row', mx[0] > mx[1] - 24 and mx[2] < 30, mx)
+    res('appearance: Account row shows the choice and it is kept after reload', 'By time' in txt(pg) and (pg.reload() or True) and state(pg).get('theme') == 'time', state(pg).get('theme'))
     b.close()
     # profile icon: first question, saved, shown, changed in Preferences
     b, pg = fresh(p, ''); pg.wait_for_timeout(300)
+    res('first question: How should it look, four icon cards', 'How should it look' in pg.inner_text('#ov h2') and pg.locator('#ov .thb').count() == 4, pg.inner_text('#ov h2'))
+    pg.click('#ov [data-oa="dark"]'); pg.wait_for_timeout(150)
+    res('first question: tapping Dark changes the look at once', pg.evaluate("document.documentElement.dataset.theme") == 'dark', '')
+    pg.click('#ov [data-oa="auto"]'); pg.wait_for_timeout(100); pg.click('#ov [data-ob="1"]'); pg.wait_for_timeout(150)
     res('first question: Choose your icon', 'Choose your icon' in pg.inner_text('#ov h2') and pg.locator('#ov .avb').count() == 12, pg.inner_text('#ov h2'))
     pg.click('#ov [data-oa="dog"]'); pg.wait_for_timeout(100); pg.click('#ov [data-ob="1"]'); pg.wait_for_timeout(150)
     finish_real(pg); pg.wait_for_timeout(300)

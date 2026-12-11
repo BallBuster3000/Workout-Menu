@@ -489,7 +489,7 @@ The app runs in two places: inside Claude, and as a stand-alone web app added to
 - **Version.** Shown as a value row on the About page, matching APP_VER and the service worker VERSION.
 - **A reload opens Workouts.** When the page is reloaded (a silent update, pull to refresh, or the phone restoring the app) it opens on Workouts, unless a workout is in progress, which always opens its own page. A link opened directly still opens its page.
 - **The first frame is a skeleton.** Until the first page is drawn, the page shows grey shapes (a title bar and two cards) and the header shows nothing. No control, unit or value is shown before the app knows it, so the kg/lb switch never flashes on a page that does not use it.
-- **Send feedback.** A ⋯ button sits at the top right of the five tab pages (32 round icon button, 44 tap area). It opens a short "More" sheet: Send feedback, Tips for using the app, About. Send feedback is also in Account, Help and on About. Its sheet has a kind (Idea, Problem, Other) as a full-width segmented control, a message field and "Open email app", which is disabled until something is typed. It opens the person's own email app with a message to `FEEDBACK_TO` (set in index.html; the address is never shown on any page or sheet), the subject "Workout Menu feedback: Idea", and the app version and phone type added at the end. The app sends nothing itself; Privacy and safety and PRIVACY.md say so.
+- **Send feedback.** A ⋯ button sits at the top right of the five tab pages (32 round icon button, 44 tap area). It opens a short "More" sheet: Send feedback and About only. Tips stay in Account, Help. Send feedback is also in Account, Help and on About. Its sheet has a kind (Idea, Problem, Other) as a full-width segmented control, a message field and "Open email app", which is disabled until something is typed. It opens the person's own email app with a message to `FEEDBACK_TO` (set in index.html; the address is never shown on any page or sheet), the subject "Workout Menu feedback: Idea", and the app version and phone type added at the end. The app sends nothing itself; Privacy and safety and PRIVACY.md say so.
 
 ## 4s. Progression: targets that follow what you logged
 
@@ -555,3 +555,9 @@ The release gate (`tests/run_ci.py`) is the only proof that a change is safe, so
 - **Marking a set done scrolls to the set.** The next set's header line ("Set 2") is placed just under the top bar, not the first exercise in it.
 - **One row per day in the week list.** Workouts planned or done on the same day share one row ("Sunday · Cardio + Strength"). A day never appears twice.
 - **"Why this?" says each fact once.** The type count and the favourite note are not repeated by later lines.
+
+## 4t. Appearance (1.7.3)
+
+- **Four choices:** Device (follows the phone, the default), Light, Dark, and By time (light from 7:00 to 19:00, dark otherwise). It is stored as `state.theme` and applied as `data-theme` on the page, so every `light-dark()` token follows it. The setting is applied before the first paint and rechecked every minute and when the app returns to the front.
+- **First question.** "How should it look?" is the first onboarding question, drawn as a 2 × 2 grid of icon cards (half circle, sun, moon, clock) with a one-line description. Tapping a card changes the look at once, so the choice can be judged before moving on.
+- **Editable in Account.** Account, Preferences has an Appearance row showing the current choice. It opens the same cards in a sheet; the change applies on tap and Save closes the sheet.

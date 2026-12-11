@@ -6,6 +6,7 @@
 <title>Workout Menu</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ffffff">
+<script>try{var _t=(JSON.parse(localStorage.getItem("wm-state"))||{}).theme,_h=new Date().getHours();if(_t==="time")_t=_h>=7&&_h<19?"light":"dark";if(_t==="light"||_t==="dark")document.documentElement.dataset.theme=_t}catch(e){}</script>
 <meta name="apple-mobile-web-app-title" content="Workouts">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
@@ -329,6 +330,7 @@ body.kb .tabs{display:none}
 .pav{width:56px;height:56px;border-radius:50%;background:var(--acc-1);color:var(--acc);display:grid;place-items:center;font-size:22px;font-weight:600;flex:none}
 .pav svg{width:28px;height:28px}
 /* chosen icon (DESIGN.md 4g): a line icon on the teal tint, picked in the first questions and in Preferences */
+.thg{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0}.thb{border:0;border-radius:16px;background:var(--neu);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 10px;cursor:pointer;font:inherit;box-shadow:inset 0 0 0 2px transparent;text-align:center}.thb b{font-size:17px;font-weight:600}.thb span{font-size:13px;color:var(--mute);line-height:1.3}.thb[aria-pressed=true]{background:var(--acc-1);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 .avg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:4px 0}
 .avb{aspect-ratio:1;border:0;border-radius:50%;background:var(--neu);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:inset 0 0 0 2px transparent}
 .avb svg{width:44%;height:44%}
@@ -356,7 +358,7 @@ body.ovon .tabs,body.ovon .tabfade,body.ovon .tmm{visibility:hidden}
 .top{transition:box-shadow .2s;background:color-mix(in srgb,var(--bg) 94%,transparent)}
 #ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 .top.scr #ttl{opacity:1}
-.top.rt:not(.scr){background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.top.rt+#stage{margin-top:-50px}.top.rt+#stage #app>h1.lt:first-child{margin-top:6px;margin-right:56px}
+.top.tin:not(.scr){background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.top.tin+#stage{margin-top:-50px}.top.tin+#stage #app>h1.lt:first-child{margin-top:6px;margin-right:56px}
 body.lv #ttl{display:none}
 .ex .wt:has(.last){margin-top:4px}
 .ex .ssv{padding:1px 26px 0 0}
@@ -1388,6 +1390,11 @@ const show=kg=>{if(kg==null||isNaN(kg))return'';const v=state.unit==='kg'?kg:kg*
 const toKg=v=>state.unit==='kg'?v:v/KG;
 
 var PGC=null,PGM=null,PGB=null;
+/* appearance: Device follows the phone, Light and Dark are fixed, By time is light from 7:00 to 19:00 and dark otherwise (DESIGN.md 4t) */
+function themeNow(){const t=state.theme||'auto',h=new Date().getHours();return t==='time'?(h>=7&&h<19?'light':'dark'):t==='light'||t==='dark'?t:''}
+function applyTheme(){const m=themeNow(),r=document.documentElement;if(m)r.dataset.theme=m;else delete r.dataset.theme;const c=document.querySelector('meta[name=theme-color]');if(c)c.content=(m||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark'?'#000000':'#ffffff'}
+const THEMES=[['auto','Device','Follows your phone','<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'],['light','Light','Always light','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'],['dark','Dark','Always dark','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],['time','By time','Light from 7:00 to 19:00, dark after','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>']];
+function themeLbl(){return(THEMES.find(x=>x[0]===(state.theme||'auto'))||THEMES[0])[1]}
 function persist(){PGC=null;PGM=null;PGB=null;LS.set('wm-state',state);if(!ref)return;const body=JSON.parse(JSON.stringify(state));writing=writing.then(()=>ref.set(body)).then(()=>{syncMsg='Synced to your account.';footSync()}).catch(()=>{syncMsg='Could not sync. Saved on this device.';footSync()})}
 function saveActive(){LS.set('wm-active',active);if(!active)setTimeout(updGo,0)}
 function footSync(){const el=document.getElementById('sync');if(el)el.textContent=syncMsg}
@@ -1850,7 +1857,7 @@ document.addEventListener('change',ev=>{const t=ev.target;if(t&&t.id==='fname'){
    FEEDBACK_TO is the address feedback goes to. It is visible to anyone who reads this page's source. */
 const FEEDBACK_TO=['antoinesmirnov','gmail.com'].join('@'),FBK={idea:'Idea',problem:'Problem',other:'Other'};let fbKind=null,fbStash='';
 function fbSheet(t){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">Send feedback</h2><p class="prx">Your email app opens with this message. Nothing is sent until you send it there. The app version and phone type are added.</p></div>${X}</div><div class="choice" role="group" aria-label="Kind of feedback" style="width:100%">${Object.keys(FBK).map(k=>`<button type="button" data-fbk="${k}" aria-pressed="${fbKind===k}">${FBK[k]}</button>`).join('')}</div><p class="lbl" style="margin-top:20px">Message</p><textarea class="fld2" id="fbt" rows="6" placeholder="${fbKind==='problem'?'What happened, and what did you expect?':'What would make the app better for you?'}" aria-label="Message">${esc(t||'')}</textarea><div class="sheetb"><button class="btn" type="button" data-fbsend${(t||'').trim()?'':' disabled'}>Open email app</button></div>`;showOv();const ta=document.getElementById('fbt');ta.addEventListener('input',()=>{panel.querySelector('[data-fbsend]').disabled=!ta.value.trim()})}
-const APP_VER='1.7.2';
+const APP_VER='1.7.3';
 const onClaude=()=>!!ref;
 function backupDue(){if(onClaude())return false;const real=state.hist.filter(e=>!e.sample);if(real.length<5)return false;const t=ymd(),last=state.backupAt?ymd(new Date(state.backupAt)):real.map(e=>e.d).sort()[0];if(dayDiff(last,t)<30)return false;return!(state.backupNag&&dayDiff(state.backupNag,t)<7)}
 function backupCard(){if(!backupDue())return'';return`<div class="sh">Keep your history safe</div><div class="grp"><button class="r act" type="button" data-export><span class="m"><span class="t">Save a backup</span><span class="s">${state.backupAt?'Last backup '+esc(shortD(ymd(new Date(state.backupAt)))):'No backup yet'}. Your workouts live on this phone only.</span></span></button><button class="r act" type="button" data-bknag><span class="m">Not now</span></button></div>`}
@@ -2048,7 +2055,7 @@ function vAcct(){const n=state.hist.length,nm=me&&me.name,dn=state.name||nm;let 
  const sx={f:'Woman',m:'Man',x:'Other'},ans=state.ans||{},ab=[ans.age>0?ans.age+' years':'',sx[state.sex],state.unit].filter(Boolean).join(' · ');
  h+=`<div class="sh"></div><div class="grp"><a class="r go prof" href="#prefs"><span class="pav" aria-hidden="true">${pavIn()}</span><span class="m"><span class="t">${esc(dn||(me&&me.id?'Signed in with Claude':'Your profile'))}</span><span class="s">${esc(ab||'Add your name and details')}${me&&me.id&&dn?' · Signed in with Claude':''}</span></span></a></div>`;
  h+=`<div class="sh">Activity</div><div class="grp ic"><a class="r go" href="#history">${ico('history')}<span class="m"><span class="t">All history</span><span class="s">Every workout you have logged</span></span><span class="v">${n}</span></a><a class="r go" href="#body">${ico('body')}<span class="m"><span class="t">Body</span><span class="s">${(()=>{const l=bodyLast('w');return l?'Weight '+esc(bwTxt(l.v))+' · '+esc(shortD(l.d)):'Weight, height and measurements'})()}</span></span></a></div>`;
- h+=`<div class="sh">Preferences</div><div class="grp ic"><a class="r go" href="#prefs">${ico('person')}<span class="m"><span class="t">Your answers</span><span class="s">Goals, equipment, time and days</span></span></a><a class="r go" href="#settings">${ico('gear')}<span class="m"><span class="t">Settings</span><span class="s">Units, workouts, progression and body</span></span></a></div>`;
+ h+=`<div class="sh">Preferences</div><div class="grp ic"><a class="r go" href="#prefs">${ico('person')}<span class="m"><span class="t">Your answers</span><span class="s">Goals, equipment, time and days</span></span></a><button class="r go" type="button" data-pref="theme">${ico('sliders')}<span class="m"><span class="t">Appearance</span><span class="s">${esc(themeLbl())}</span></span></button><a class="r go" href="#settings">${ico('gear')}<span class="m"><span class="t">Settings</span><span class="s">Units, workouts, progression and body</span></span></a></div>`;
  h+=`<div class="sh">Help</div><div class="grp ic"><a class="r go" href="#guide">${ico('list')}<span class="m"><span class="t">How to choose a workout</span><span class="s">Pick by how you feel</span></span></a><a class="r go" href="#tips">${ico('info')}<span class="m"><span class="t">Tips for using the app</span><span class="s">Timers, weights, sets and reps</span></span></a><button class="r act" type="button" data-fb>${ico('mail')}<span class="m"><span class="t">Send feedback</span><span class="s">Opens your email app</span></span></button></div>`;
  h+=`<div class="sh">Data and about</div><div class="grp ic"><a class="r go" href="#data">${ico('lock')}<span class="m"><span class="t">Data and privacy</span><span class="s">${state.backupAt?'Last backup '+esc(shortD(ymd(new Date(state.backupAt)))):onClaude()?'Backup, restore and what is stored':'No backup yet'}</span></span></a><a class="r go" href="#about">${ico('about')}<span class="m"><span class="t">About</span><span class="s">Version ${APP_VER} and credits</span></span></a></div>`;
  return{h}}
@@ -2088,7 +2095,7 @@ function route(){{const nid0=decodeURIComponent(location.hash.slice(1));if(cur==
  const ent=!skipAnim;skipAnim=false;cur=id;app.classList.toggle('enter',ent);app.innerHTML=v.h;document.body.dataset.st=stage();placeTip(id);markSS();bar.innerHTML=v.b||'';app.classList.remove('fwd','bck','drag');app.style.transform='';
  if(dir){void app.offsetWidth;app.classList.add(dir)}
  const wUnit=id==='body'||(id.startsWith('h-')?!!(state.hist.find(x=>String(x.ts)===id.slice(2))||{}).w&&Object.keys((state.hist.find(x=>String(x.ts)===id.slice(2))||{}).w).length>0:id.startsWith('s-')&&S[id.slice(2)]&&S[id.slice(2)].items.some(it=>(it.wk||(it.ss?it.items:[it]).some(x=>x[3]))));
- document.getElementById('useg').hidden=!wUnit;document.getElementById('more').hidden=!!active||!ROOTS.includes(id);_top().classList.toggle('rt',!active&&ROOTS.includes(id));
+ document.getElementById('useg').hidden=!wUnit;document.getElementById('more').hidden=!!active||!ROOTS.includes(id);_top().classList.toggle('tin',!active&&ROOTS.includes(id));applyTheme();
  const tb=document.getElementById('tabs');tb.hidden=!!(active||v.b);tb.classList.toggle('lock',!!active);document.getElementById('tabfade').hidden=tb.hidden;requestAnimationFrame(setDock);const nt=tabOf(id),bumpT=window.__lt&&window.__lt!==nt;window.__lt=nt;tb.querySelectorAll('a').forEach(a=>{const on=a.dataset.t===nt;a.classList.toggle('bump',on&&bumpT);a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  window.scrollTo(0,popped&&scrollPos[id]!=null?scrollPos[id]:0);if(!popped&&!ROOTS.includes(id))delete scrollPos[id];const lt=app.querySelector('.lt');document.getElementById('ttl').textContent=lt?lt.textContent:'';onScr();{const pc=app.querySelector('.chips [aria-pressed=true]');if(pc&&pc.textContent.trim()!=='All')chipInView(pc)}app.querySelectorAll('.chips').forEach(chipFade);if(typeof syncWake==='function')syncWake();justSaved=null;if(typeof liveTick==='function')liveTick()}
 
@@ -2546,6 +2553,7 @@ function vProgEx0(k){const from=rangeStart(),p=exSeries(k,from),all=exSeries(k),
 
 /* ---------- onboarding questions and starting plan ---------- */
 const ONBQ=[
+ {k:'theme',q:'How should it look?',s:'Tap one to see it. You can change it later in Account.',theme:1},
  {k:'av',q:'Choose your icon',s:'It shows on your profile. You can change it later in Preferences.',av:1},
  {k:'goals',q:'What do you want from exercise?',s:'Choose up to two. The first one leads.',multi:1,max:2,o:[['strength','Build strength and muscle'],['lean','Get lean and defined'],['lose','Lose weight'],['fit','Get fitter, more energy'],['move','Move better, feel less stiff'],['health','Stay healthy and active']]},
  {k:'level',q:'How active are you now?',o:[['new','Just starting, or coming back after a break'],['some','Some exercise most weeks'],['fit','I train regularly']]},
@@ -2586,17 +2594,18 @@ function buildOne(a,goal){const gt=gentle(a),hrt=(a.cond||[]).includes('heart'),
 const GMAP={strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'};
 let prefQ=null,onbLock=false;
 function qBody(q){const v=onbA[q.k];
+ if(q.theme)return`<div class="thg" role="group" aria-label="Appearance">${THEMES.map(([k,l,d,i])=>`<button class="thb" type="button" data-oa="${k}" aria-pressed="${(state.theme||'auto')===k}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i}</svg><b>${l}</b><span>${d}</span></button>`).join('')}</div>`;
  if(q.av)return`<div class="avg" role="group" aria-label="Icons">${Object.keys(AV).map(k=>`<button class="avb" type="button" data-oa="${k}" aria-pressed="${v===k}" aria-label="${AV[k][0]}">${avSvg(k)}</button>`).join('')}</div>`;
  if(q.prefs)return`<div class="grp ovl obo"><label class="r"><span class="m"><span class="t">Name</span></span><span class="wt"><input id="oname" type="text" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" value="${esc(onbA.name!=null?onbA.name:state.name||'')}" placeholder="Name" aria-label="First name"></span></label><label class="r"><span class="m"><span class="t">Age</span><span class="s agen" id="oagen" role="status" hidden>Use 13 to 99, or leave empty</span></span><span class="wt"><input id="oage" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" value="${onbA.age>0?onbA.age:''}" placeholder="Years" aria-label="Age in years"></span></label><div class="r wrp"><span class="m"><span class="t">Gender</span></span><span class="choice">${[['f','Woman'],['m','Man'],['x','Other']].map(([k,l])=>`<button type="button" data-og="${k}" aria-pressed="${onbA.sex===k}">${l}</button>`).join('')}</span></div><div class="r wrp"><span class="m"><span class="t">Weights</span></span><span class="choice">${[['kg','kg'],['lb','lb']].map(([k,l])=>`<button type="button" data-ou="${k}" aria-pressed="${onbA.unit===k}">${l}</button>`).join('')}</span></div></div>`;
  return`<div class="grp ovl obo">${q.o.map(([k,l])=>`<button class="r pk" type="button" data-oa="${k}" aria-pressed="${q.multi?(v||[]).includes(k):v===k}"><span class="ck"></span><span class="m">${esc(l)}</span></button>`).join('')}</div>`}
-const qOk=q=>q.prefs||q.av||(q.multi?(onbA[q.k]&&onbA[q.k].length):onbA[q.k]);
+const qOk=q=>q.prefs||q.av||q.theme||(q.multi?(onbA[q.k]&&onbA[q.k].length):onbA[q.k]);
 /* the first questions: full screen, shown once, cannot be dismissed. Later changes are made in Account, Preferences. */
 function openOnb(i){onbLock=true;prefQ=null;onbI=i;const QL=onbList();if(i===QL.length)return openOnbBody();const last=i>QL.length;let h=`<div class="ph"><div><p class="prx">${last?'Your starting plan':'Question '+(i+1)+' of '+QL.length}</p><h2 id="ovt">${last?'Here is where to start':esc(QL[i].q)}</h2>${!last&&QL[i].s?`<p class="prx">${esc(QL[i].s)}</p>`:''}</div></div><div class="obar"><i style="width:${Math.round(100*Math.min(i,QL.length)/QL.length)}%"></i></div>`;
  if(!last){const q=QL[i];h+=`<div class="obs">${qBody(q)}</div><div class="sheetb onbn">${i?'<button class="btn lt2" type="button" data-ob="-1">Back</button>':''}<button class="btn" type="button" data-ob="1"${qOk(q)?'':' disabled'}>${i===QL.length-1?'See my plan':'Next'}</button></div>`}
  else{const r=buildPlan(onbA);h+=`<div class="obs"><p class="prx">Do these in any order. The app suggests the next one each day.</p>${gentle(onbA)?'<p class="prx" style="margin-top:8px">Check with your doctor before you start. Stop and rest if you feel chest pain, dizziness or unusual breathlessness.</p>':''}<div class="grp ovl obo" style="margin-top:12px">${r.plan.map(id=>`<div class="r"><span class="m"><span class="t">${esc(sName(id))}${r.simple[id]?' <span class="simpl">Easier level</span>':''}</span>${tagsH(S[id],2)}</span></div>`).join('')}</div></div><div class="sheetb onbn"><button class="btn lt2" type="button" data-ob="-1">Back</button><button class="btn" type="button" data-obdone>Start my plan</button></div>`}
  panel.innerHTML=h;showOv('fs')}
 /* Account, Preferences: change one answer at a time */
-const PREFL={av:'Icon',goals:'Goals',level:'Activity level',equips:'Equipment',limits:'Careful with',cond:'Health conditions',time:'Time per workout',days:'Days a week',prefs:'About you',meno:'Menopause'};
+const PREFL={theme:'Appearance',av:'Icon',goals:'Goals',level:'Activity level',equips:'Equipment',limits:'Careful with',cond:'Health conditions',time:'Time per workout',days:'Days a week',prefs:'About you',meno:'Menopause'};
 function prefInit(){onbA=state.ans?JSON.parse(JSON.stringify(state.ans)):{};if(!onbA.goals&&onbA.goal)onbA.goals=[onbA.goal];if(!onbA.equips&&onbA.equip)onbA.equips=[onbA.equip];onbA.unit=state.unit||guessUnit();if(state.sex)onbA.sex=state.sex;onbA.name=state.name||''}
 function openPref(k){if(k){prefInit();prefQ=ONBQ.find(q=>q.k===k)}const q=prefQ;
  panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${esc(q.q)}</h2>${q.s?`<p class="prx">${esc(q.s)}</p>`:''}</div>${X}</div>${qBody(q)}<div class="sheetb"><button class="btn" type="button" data-prefsave${qOk(q)?'':' disabled'}>Save</button></div>`;showOv()}
@@ -2605,6 +2614,7 @@ function prefSave(){const q=prefQ,k=q.k,a=state.ans=state.ans||{};
  else if(k==='level'){a.level=onbA.level;state.level=a.level==='new'?'new':'regular'}
  else if(k==='equips'){a.equips=onbA.equips;a.equip=a.equips.includes('gym')?'gym':a.equips.includes('db')?'db':'none'}
  else if(k==='prefs'){if(onbA.age>0)a.age=onbA.age;else delete a.age;if(onbA.sex){a.sex=onbA.sex;state.sex=onbA.sex}else{delete a.sex;delete state.sex}state.name=cleanName(onbA.name);a.unit=onbA.unit;if(onbA.unit&&onbA.unit!==state.unit){state.unit=onbA.unit;syncUnit()}}
+ else if(k==='theme'){}
  else a[k]=onbA[k];
  prefQ=null;persist();closeOv();refresh()}
 function vPrefs(){const a=state.ans||{},lab=(k,v)=>{const q=ONBQ.find(x=>x.k===k),o=q.o.find(x=>x[0]===v);return o?o[1]:''},list=(k,vs)=>(vs||[]).map(v=>lab(k,v)).filter(Boolean).join(', ')||'Not answered';
@@ -2712,7 +2722,7 @@ setInterval(()=>{if(active&&state.clock)liveTick()},1000);
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.warm!==undefined){openRx({warm:1,n:'Warm-up',def:'10 min',cur:state.warm+' min'});return}
  if(d.pf){if(d.pf==='warm')state.warm=Math.min(60,Math.max(1,state.warm+ +d.d));else state.rest=Math.min(180,Math.max(5,state.rest+ +d.d));persist();refresh();return}
- if(d.more!==undefined){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">More</h2></div>${X}</div><div class="grp ovl ic"><button class="r act" type="button" data-fb>${ico('mail')}<span class="m"><span class="t">Send feedback</span><span class="s">An idea, a problem or a question</span></span></button><a class="r go" href="#tips">${ico('info')}<span class="m"><span class="t">Tips for using the app</span></span></a><a class="r go" href="#about">${ico('about')}<span class="m"><span class="t">About</span><span class="s">Version ${APP_VER} and credits</span></span></a></div>`;showOv();return}
+ if(d.more!==undefined){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">More</h2></div>${X}</div><div class="grp ovl ic"><button class="r act" type="button" data-fb>${ico('mail')}<span class="m"><span class="t">Send feedback</span><span class="s">An idea, a problem or a question</span></span></button><a class="r go" href="#about">${ico('about')}<span class="m"><span class="t">About</span><span class="s">Version ${APP_VER} and credits</span></span></a></div>`;showOv();return}
  if(d.fb!==undefined){fbKind=fbKind||'idea';fbSheet();return}
  if(d.fbk){fbKind=d.fbk;const t=(document.getElementById('fbt')||{}).value||'';fbSheet(t);return}
  if(d.fbsend!==undefined){const t=(document.getElementById('fbt')||{}).value.trim();if(!t)return;const ua=navigator.userAgent,dev=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Mac/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'Other';const sub='Workout Menu feedback: '+FBK[fbKind];location.href='mailto:'+encodeURIComponent(FEEDBACK_TO).replace('%40','@')+'?subject='+encodeURIComponent(sub)+'&body='+encodeURIComponent(t+'\n\n--\nVersion '+APP_VER+' · '+dev);fbKind=null;closeOv(true);undoToast('Opening your email app',null);return}
@@ -2869,7 +2879,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.prefsave!==undefined){prefSave();return}
  const rr=()=>{const c=panel.querySelector('.obs'),y=c?c.scrollTop:panel.scrollTop;prefQ?openPref():openOnb(onbI);const n=panel.querySelector('.obs');if(n)n.scrollTop=y;else panel.scrollTop=y};
  if(d.og||d.ou){if(d.og)onbA.sex=onbA.sex===d.og?undefined:d.og;else{onbA.unit=d.ou;if(!prefQ&&state.unit!==d.ou){state.unit=d.ou;persist()}}if(onbA.sex==null)delete onbA.sex;rr();return}
- if(d.oa){const q=prefQ||onbList()[onbI];if(q.multi){let v=onbA[q.k]||[];if(d.oa==='none')v=v.includes('none')?[]:['none'];else{v=v.filter(x=>x!=='none');v=v.includes(d.oa)?v.filter(x=>x!==d.oa):v.concat(d.oa);if(q.max&&v.length>q.max)v=v.slice(-q.max)}onbA[q.k]=v}else onbA[q.k]=d.oa;rr();return}
+ if(d.oa){const q=prefQ||onbList()[onbI];if(q.multi){let v=onbA[q.k]||[];if(d.oa==='none')v=v.includes('none')?[]:['none'];else{v=v.filter(x=>x!=='none');v=v.includes(d.oa)?v.filter(x=>x!==d.oa):v.concat(d.oa);if(q.max&&v.length>q.max)v=v.slice(-q.max)}onbA[q.k]=v}else{onbA[q.k]=d.oa;if(q.theme){state.theme=d.oa;applyTheme();persist()}}rr();return}
  if(d.ob){openOnb(Math.max(0,onbI+ +d.ob));return}
  if(d.obdone!==undefined){const r=buildPlan(onbA);onbA.goal=onbA.goals[0];state.ans=onbA;state.plan=r.plan;state.lvl=state.lvl||{};for(const id in r.simple)state.lvl[id]=Math.max(1,(S[id].lv||2)-1);if(Object.keys(r.simple).length)state.showLv=true;state.level=onbA.level==='new'?'new':'regular';state.goal={main:{strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'}[onbA.goal]||'fit',second:({strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'})[onbA.goals[1]]||null,adj:{}};state.goalAt=Date.now();if(onbA.unit){state.unit=onbA.unit;syncUnit()}if(onbA.sex)state.sex=onbA.sex;else delete state.sex;if(onbA.name!=null)state.name=cleanName(onbA.name);delete onbA.name;state.onb=1;onbLock=false;persist();closeOv(true);{const t=onbBack||'menu';onbBack=null;if(location.hash==='#'+t)refresh();else location.hash=t}return}
  if(d.logw){const k=d.logw;if(!active){openPre=k;openK=k;refresh()}const e=document.querySelector(`input[data-w="${k}"]`);if(e){e.scrollIntoView({block:'center'});e.focus()}return}
@@ -2967,6 +2977,7 @@ const endSw=()=>{if(!sw)return;const c=sw.c;c.classList.remove('drag');if(sw.go)
 document.addEventListener('pointerup',endSw);document.addEventListener('pointercancel',endSw);
 document.addEventListener('click',ev=>{const c=ev.target.closest('.swc');if(c&&(Date.now()-(+c.dataset.sw||0)<350||c.classList.contains('open'))){ev.preventDefault();if(c.classList.contains('open')&&Date.now()-(+c.dataset.sw||0)>350){c.classList.remove('open');c.style.transform=''}}},true);
 addEventListener('hashchange',route);
+applyTheme();setInterval(applyTheme,60000);document.addEventListener('visibilitychange',applyTheme);
 let _scrOn=null,_scrRaf=0,_scrT=null;const _top=()=>document.querySelector('.top');
 function onScr(){if(_scrRaf)return;_scrRaf=requestAnimationFrame(()=>{_scrRaf=0;const on=scrollY>44;const tt=(document.getElementById('ttl')||{}).textContent;if(on!==_scrOn||tt!==_scrT){_scrOn=on;_scrT=tt;_top().classList.toggle('scr',on);if(on)fitTtl()}})}
 function fitTtl(){const t=document.getElementById('ttl'),w=t&&t.parentElement;if(!w)return;const vis=e=>e&&!e.hidden&&getComputedStyle(e).display!=='none'?e.getBoundingClientRect().width:0;const wr=w.getBoundingClientRect(),cs=getComputedStyle(w),pl=parseFloat(cs.paddingLeft),pr=parseFloat(cs.paddingRight),L=vis(document.getElementById('nav')),Rw=vis(document.getElementById('useg'))+vis(document.getElementById('live'))+vis(document.getElementById('more'));const l=pl+L+10,r=pr+Rw+10,sym=Math.max(l,r);if(wr.width-2*sym>=Math.min(t.scrollWidth,240)){t.style.left=sym+'px';t.style.right=sym+'px'}else{t.style.left=l+'px';t.style.right=r+'px'}t.style.maxWidth='none';t.style.transform='translateY(-50%)';t.style.textAlign='center'}
