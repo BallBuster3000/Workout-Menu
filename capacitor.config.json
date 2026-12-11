@@ -1,0 +1,17 @@
+{
+  "appId": "io.github.ballbuster3000.workoutmenu",
+  "appName": "Workout Menu",
+  "webDir": "www",
+  "backgroundColor": "#f2f2f7",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#0b786e"
+    }
+  }
+}

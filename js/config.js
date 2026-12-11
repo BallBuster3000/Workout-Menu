@@ -1,0 +1,8 @@
+/* Workout Menu: version and settings. Loaded first. */
+/* Raise APP_VER and VERSION in sw.js together for every release (CLAUDE.md). */
+const APP_VER='1.8.0';
+/* Sign-in and sync (DESIGN.md 4t, STORE.md). Both empty: sign-in is not offered and data stays on the phone.
+   SUPA_URL is the Supabase project URL; SUPA_KEY is its publishable (anon) key, which is meant to be public:
+   row level security in supabase/schema.sql is what keeps each person's data to themselves. */
+const SUPA_URL='';
+const SUPA_KEY='';

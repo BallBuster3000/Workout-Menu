@@ -1,0 +1,39 @@
+/* Workout Menu: Stored state: reading, defaults, migration and saving. */
+/* ---------- state ---------- */
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let state=Object.assign({unit:guessUnit(),hist:[],last:{},lastm:{},wm:{},rxo:{},cw:{},cex:{},rd:{},seeded:0,gone:[],lastsets:{},rest:15,warm:10,level:'regular',simple:{},onb:0,ans:null,plan:[],sov:{},lvl:{},showLv:null,body:{}},LS.get('wm-state',{}));
+if(!state.body||typeof state.body!=='object')state.body={};
+/* one value, never a range (DESIGN.md §4q): reps take the low end, time and distance the middle */
+const oneRx=r=>typeof r!=='string'?r:r.replace(/(\d+)\s*[-–]\s*(\d+)(\s*)(min|sec|s\b|m\b)?/g,(_,a,b,sp,u)=>{a=+a;b=+b;if(!u)return String(Math.min(a,b))+sp;const m0=(a+b)/2,st=u==='m'?25:m0<10?1:5,mid=Math.round(m0/st)*st;return mid+sp+u});
+function oneAll(){const fixIt=it=>{if(Array.isArray(it)){if(typeof it[2]==='string')it[2]=oneRx(it[2])}else if(it&&it.items)it.items.forEach(fixIt)};
+ for(const k in META)if(META[k][3])META[k][3]=oneRx(META[k][3]);
+ for(const id in S)if(S[id].items)S[id].items.forEach(fixIt);
+ for(const k in state.cex||{})if(state.cex[k][3])state.cex[k][3]=oneRx(state.cex[k][3]);
+ for(const k in state.rxo||{})state.rxo[k]=oneRx(state.rxo[k]);
+ for(const id in state.cw||{})(state.cw[id].items||[]).forEach(x=>{x[1]=oneRx(x[1])});
+ for(const id in state.sov||{})(state.sov[id]||[]).forEach(fixIt)}
+oneAll();regCW();let curSid=null;
+const DATA_V=3;
+function guessUnit(){try{const l=(navigator.languages&&navigator.languages[0])||navigator.language||'';const loc=new Intl.Locale(l).maximize();return['US','LR','MM'].includes(loc.region)?'lb':'kg'}catch(e){return/-(US|LR|MM)\b/i.test(navigator.language||'')?'lb':'kg'}}
+function wipeData(src){const old=(src.hist||[]).map(e=>e.ts);return{onb:0,ans:null,plan:[],sov:{},lvl:{},showLv:null,level:'regular',simple:{},unit:guessUnit(),rest:15,warm:10,hist:[],last:{},lastm:{},lastsets:{},wm:{},rxo:{},cw:{},cex:{},rd:{},seeded:0,gone:(src.gone||[]).concat(old).slice(-3000),dv:DATA_V}}
+if((state.dv||0)<DATA_V){state=Object.assign({},state,wipeData(state));LS.set('wm-state',state);LS.set('wm-active',null);regCW()}
+var updGo=()=>{};let active=LS.get('wm-active',null);
+if(active&&!S[active.sid])active=null;
+const ymd=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const _pdC=new Map();
+const pday=s=>{let t=_pdC.get(s);if(t===undefined){t=(()=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)})().getTime();if(_pdC.size>5000)_pdC.clear();_pdC.set(s,t)}return new Date(t)};
+const dayDiff=(a,b)=>Math.round((pday(b)-pday(a))/864e5);
+const MEMO=new Map(),memo=(k,f)=>{let v=MEMO.get(k);if(v===undefined){if(MEMO.size>20000)MEMO.clear();v=f();MEMO.set(k,v)}return v};
+const fmtDay=s=>{const t=ymd();return memo('f'+s+t,()=>{const dd=dayDiff(s,t);if(dd===0)return'Today';if(dd===1)return'Yesterday';return pday(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',...(s.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})})})};
+const KG=2.20462;
+const num=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[^0-9.\-]/g,''));return isNaN(v)||v<0?NaN:v};
+const show=kg=>{if(kg==null||isNaN(kg))return'';const v=state.unit==='kg'?kg:kg*KG;return String(Math.round(v*10)/10)};
+const toKg=v=>state.unit==='kg'?v:v/KG;
+
+var PGC=null,PGM=null,PGB=null;
+function applyFs(){const v=[0,1,2].includes(state.fs)?state.fs:0;if(v)document.documentElement.dataset.fs=v;else delete document.documentElement.dataset.fs;if(typeof tmH==='function')tmH()}
+applyFs();
+function persist(){PGC=null;PGM=null;PGB=null;LS.set('wm-state',state);if(typeof syncSoon==='function')syncSoon()}
+function saveActive(){LS.set('wm-active',active);if(!active)setTimeout(updGo,0)}
+

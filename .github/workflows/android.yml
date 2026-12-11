@@ -1,0 +1,36 @@
+# Builds the Android store app (Capacitor) as a test APK that can be installed on a phone.
+# Run it from the Actions tab ("Android test build", Run workflow). It does not publish anything.
+# The APK is attached to the run as "workout-menu-debug-apk". Release builds for Google Play are
+# signed on your own computer or with a signing key stored as a secret; see STORE.md.
+name: Android test build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Capacitor
+        run: npm ci
+      - name: Copy the web app and sync the Android project
+        run: npm run android
+      - name: Build the test APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-menu-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk

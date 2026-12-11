@@ -8,7 +8,7 @@ usage (server on 8765): python3 sim_progression.py out.json [sessions] [workout-
 import sys, json, datetime
 from playwright.sync_api import sync_playwright
 
-U = 'http://localhost:8765/tests/out/sim.html'
+U = 'http://localhost:8765/_sim.html'
 OUT = sys.argv[1]
 N = int(sys.argv[2]) if len(sys.argv) > 2 else 8
 ONLY = sys.argv[3:]
@@ -68,11 +68,10 @@ JS = r"""
 
 NAMES = 'S state REL PGC PGM PGB curSid active exInfo curLv itemsOf rxOf nextFor pgParse setsOf wStep toKg wmOf conv ymd persist ldOf pgFor ctxHold pgDeloadNow progRx canLv dswToday progOn'.split()
 def make_copy():
+    # a scratch copy next to index.html, so its relative paths work, with the app's names put on window
     html = open('../index.html').read()
-    i = html.rindex('</script>')
-    j = html.rindex('}', 0, i)
     hook = ''.join("try{Object.defineProperty(window,'%s',{get:()=>%s,set:v=>{%s=v},configurable:true})}catch(e){}\n" % (n, n, n) for n in NAMES)
-    open('out/sim.html', 'w').write(html[:j] + hook + html[j:])
+    open('../_sim.html', 'w').write(html.replace('</body>', '<script>' + hook + '</script>\n</body>'))
 
 def run():
     make_copy()

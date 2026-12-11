@@ -1,6 +1,6 @@
 # Workout Menu: privacy and safety
 
-Version 1.7.1. This statement matches the "Privacy and safety" page in the app.
+Version 1.8.0. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 
@@ -12,11 +12,19 @@ Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular hea
 
 Your workouts, body records and settings are saved only on this device, in the browser storage that belongs to the app. Nothing is sent to a server. There is no account, no analytics, no tracking and no advertising. Your first name and profile icon, if you choose them, stay on this phone and are part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
 
-When the app is used inside Claude, the same data is also saved in your Claude account, private to you. Your first name, if you give it, is saved with them. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way.
+When sign-in is offered (the app's settings name a server), this section reads instead:
+
+Your workouts, body records and settings are saved on this device, in the storage that belongs to the app. If you sign in to sync, a copy is also kept in your account on the app's server, private to you, so it appears on your other phones. Signed out, nothing is sent to a server. There is no analytics, no tracking and no advertising. Your first name and profile icon, if you choose them, are saved with them and are part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
+
+## Sign-in and sync
+
+Shown only when sign-in is offered.
+
+Sign-in uses your email address and a code sent to it. There is no password. Your email address and your data are stored by Supabase, the service the app uses for accounts. The app uses them for nothing else. Only you can read your data. Delete my account, under Data and privacy, removes your account and the copy kept with it.
 
 ## Backups and deleting
 
-Back up my data saves everything to one file that you keep. Restore from a backup brings it back on this or another phone. A backup file contains your full history and body records, so store it as you would other personal files. Delete all my data removes everything from this device (and, when the app is used inside Claude, from your Claude account). A backup file you saved earlier is not deleted. Removing the app from your home screen, or clearing the browser's website data, also removes everything from this device.
+Back up my data saves everything to one file that you keep. Restore from a backup brings it back on this or another phone. A backup file contains your full history and body records, so store it as you would other personal files. Delete all my data removes everything from this device, and from your account when you are signed in. A backup file you saved earlier is not deleted. Removing the app from your home screen, or clearing the browser's website data, also removes everything from this device.
 
 ## Health data
 

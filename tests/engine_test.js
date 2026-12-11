@@ -1,7 +1,7 @@
-// Unit tests for the progression engine (the block between ENGINE-START and ENGINE-END in index.html).
+// Unit tests for the progression engine (the block between ENGINE-START and ENGINE-END in js/engine.js).
 // Run: node tests/engine_test.js   Prints PASS/FAIL lines and 'cases N fails M'.
 const fs = require('fs'), vm = require('vm'), path = require('path');
-const src = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'engine.js'), 'utf8');
 const a = src.indexOf('/*ENGINE-START*/'), b = src.indexOf('/*ENGINE-END*/');
 if (a < 0 || b < 0) { console.log('FAIL engine markers missing'); process.exit(1); }
 const sb = {}; vm.createContext(sb); vm.runInContext(src.slice(a, b) + ';this.pgPrescribe=pgPrescribe;this.PG_KG=PG_KG;this.pgBlock=pgBlock;this.pgEarly=pgEarly;this.pgVolState=pgVolState;this.pgVolBand=pgVolBand;this.pgMon=pgMon;', sb);

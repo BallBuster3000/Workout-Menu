@@ -394,7 +394,7 @@ with sync_playwright() as p:
 # ---- 1.0.3: first launch, optional first name, silent updates ----
 import functools, http.server, threading
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APPV = re.search(r"const APP_VER='([^']+)'", open(os.path.join(ROOT, 'index.html')).read()).group(1)
+APPV = re.search(r"const APP_VER='([^']+)'", open(os.path.join(ROOT, 'js', 'config.js')).read()).group(1)
 SWV = re.search(r"const VERSION = '([^']+)'", open(os.path.join(ROOT, 'sw.js')).read()).group(1)
 class UpdH(http.server.SimpleHTTPRequestHandler):
     swver = None
@@ -562,14 +562,13 @@ with sync_playwright() as p:
 upd_srv.shutdown()
 
 # ---- Beginner sessions (1.1.0) ------------------------------------------------------------
-# The app script is a closure, so a scratch copy of index.html exposes the internals for these checks only.
+# The app's names are not on window, so a scratch copy of index.html (next to it, so its paths work) exposes them for these checks only.
 def harness_copy():
-    L = open('../index.html').read().split('\n')
-    i = max(k for k, l in enumerate(L) if l == '}')
-    L.insert(i, "window.__t={S,EX,META,POSE,WG,MENU,itemsOf0,buildPlan,recommend,ranked,discover,getState:()=>state,persist};")
-    os.makedirs('out', exist_ok=True); open('out/_harness.html', 'w').write('\n'.join(L))
+    s = open('../index.html').read()
+    hook = "<script>window.__t={S,EX,META,POSE,WG,MENU,itemsOf0,buildPlan,recommend,ranked,discover,getState:()=>state,persist};</script>\n"
+    open('../_harness.html', 'w').write(s.replace('</body>', hook + '</body>'))
 harness_copy()
-UH = 'http://localhost:8765/tests/out/_harness.html'
+UH = 'http://localhost:8765/_harness.html'
 
 def mkh(p, w=390):
     b = p.chromium.launch(args=['--no-sandbox'])

@@ -18,28 +18,40 @@ def read(p):
         return f.read()
 
 # Static checks
-html, sw = read('index.html'), read('sw.js')
-app_ver = re.search(r"const APP_VER='([^']+)'", html)
+html, sw, cfg = read('index.html'), read('sw.js'), read('js/config.js')
+js_files = re.findall(r'<script src="(js/[a-z0-9-]+\.js)"></script>', html)
+code = '\n'.join(read(f) for f in js_files)
+css = read('css/app.css')
+app_ver = re.search(r"const APP_VER='([^']+)'", cfg)
 sw_ver = re.search(r"const VERSION = 'wm-([^']+)'", sw)
 check('APP_VER and sw.js VERSION match', bool(app_ver and sw_ver and app_ver.group(1) == sw_ver.group(1)),
-      f'index.html {app_ver and app_ver.group(1)} vs sw.js {sw_ver and sw_ver.group(1)}')
+      f'js/config.js {app_ver and app_ver.group(1)} vs sw.js {sw_ver and sw_ver.group(1)}')
 listed = set(json.loads(re.search(r'const IMAGES = (\[.*?\]);', sw, re.S).group(1)))
 on_disk = {'./img/' + f for f in os.listdir(os.path.join(ROOT, 'img'))}
 check('sw.js IMAGES matches img/', listed == on_disk,
       f'missing from sw.js: {sorted(on_disk - listed)[:5]}, not on disk: {sorted(listed - on_disk)[:5]}')
-used = set(re.findall(r"img/[a-z0-9-]+\.svg", html))
+app_files = {'./css/app.css'} | {'./' + f for f in js_files}
+on_disk_app = {'./css/' + f for f in os.listdir(os.path.join(ROOT, 'css'))} | {'./js/' + f for f in os.listdir(os.path.join(ROOT, 'js'))}
+listed_app = set(json.loads(re.search(r'const APP = (\[.*?\]);', sw, re.S).group(1)))
+check('every app file is loaded by index.html and saved for offline use by sw.js', app_files == on_disk_app == listed_app,
+      f'index.html: {sorted(app_files)}, on disk: {sorted(on_disk_app)}, sw.js: {sorted(listed_app)}')
+used = set(re.findall(r"img/[a-z0-9-]+\.svg", html + code))
 check('every illustration the app uses exists', all(os.path.exists(os.path.join(ROOT, u)) for u in used),
       str([u for u in used if not os.path.exists(os.path.join(ROOT, u))][:5]))
 for f in re.findall(r'"src": "([^"]+)"', read('manifest.webmanifest')) + ['icons/apple-touch-icon.png']:
     check(f'icon present: {f}', os.path.exists(os.path.join(ROOT, f)))
-script = re.search(r'<script>([\s\S]*?)</script>', html).group(1)
-with open('/tmp/wm-script.js', 'w', encoding='utf-8') as f:
-    f.write(script)
-r = subprocess.run(['node', '--check', '/tmp/wm-script.js'], capture_output=True, text=True)
-check('app script parses', r.returncode == 0, r.stderr[-300:])
+for f in js_files:
+    r = subprocess.run(['node', '--check', os.path.join(ROOT, f)], capture_output=True, text=True)
+    check(f'{f} parses', r.returncode == 0, r.stderr[-300:])
 r = subprocess.run(['node', '--check', os.path.join(ROOT, 'sw.js')], capture_output=True, text=True)
 check('sw.js parses', r.returncode == 0, r.stderr[-300:])
-check('no absolute paths that would break on GitHub Pages', not re.search(r'(?:src|href)="/(?!/)', html))
+deploy = re.search(r'cp -r ([^\n]*) _site/', read('.github/workflows/test-and-deploy.yml'))
+shipped = set(deploy.group(1).split()) if deploy else set()
+needed = {'index.html', 'sw.js', 'manifest.webmanifest', 'icons', 'img'} | {f.split('/')[0] for f in js_files} | {'css'}
+check('the Pages deploy copies every file and folder the app loads', needed <= shipped, f'missing: {sorted(needed - shipped)}')
+check('no storage mode for running inside Claude is left', not re.search(r'claude\.use|onClaude|Signed in with Claude', code))
+check('sign-in is off in the checked-in settings unless both server values are set', bool(re.search(r"const SUPA_URL='[^']*';", cfg) and re.search(r"const SUPA_KEY='[^']*';", cfg)))
+check('no absolute paths that would break on GitHub Pages', not re.search(r'(?:src|href)="/(?!/)', html + code) and not re.search(r'url\(/(?!/)', css))
 r = subprocess.run(['node', os.path.join(TESTS, 'engine_test.js')], capture_output=True, text=True)
 check('progression engine unit tests (tests/engine_test.js)', r.returncode == 0, ' '.join(l for l in r.stdout.splitlines() if l.startswith('FAIL'))[:300] or r.stderr[-300:])
 
@@ -79,6 +91,11 @@ try:
 
     out = run('personas.py', 600)
     check('persona walk-through: five people, every main page, a workout done', 'RESULT ALL PASSED' in out,
+          '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
+
+    out = run('sync_native_a11y.py', 600)
+    s = summary(out)
+    check(f'sign-in and sync, the store app and text sizes ({s[0] if s else "?"})', bool(s) and s[1] == 0 and s[0] >= 60,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
     out = run('backup_compat.py', 300)
