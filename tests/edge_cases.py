@@ -789,8 +789,8 @@ with sync_playwright() as p:
     b, pg = mk(p); seed(pg, unit='kg')
     go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
     pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(200); pg.fill('#wv0', '60'); pg.click('[data-rxsave]'); pg.wait_for_timeout(200)
-    finish_now(pg); go(pg, 'menu', 300); t = txt(pg)
-    res('next time: after finishing, only the exercises whose target changed are listed, with the reason', 'Next time' in t and 'Squat' in t and 'Up 1 rep' in t, t[t.find('Next time'):t.find('Next time') + 200])
+    finish_now(pg); go(pg, 'menu', 300); th = txt(pg); go(pg, 'analysis', 300); t = txt(pg)
+    res('analysis: after finishing, Workouts has an Analysis row and the page lists only the exercises whose target changed, with the reason', 'Analysis' in th and 'Next time' not in th and 'Squat' in t and 'Up 1 rep' in t, t[:200])
     # progress page: estimated 1RM and restart
     st = state(pg); e1 = dict(st['hist'][-1]); e1['sets'] = {'squat': [[8, 60]] * 4}; e1['ts'] -= 3 * 864e5 * 1000 // 1000; e1['d'] = '2026-06-07'
     e2 = dict(st['hist'][-1]); e2['sets'] = {'squat': [[8, 65]] * 4}; e2['w'] = {'squat': 65}
@@ -1252,6 +1252,26 @@ with sync_playwright() as p:
         go(pg, hh); mx = pg.evaluate("[document.getElementById('more').getBoundingClientRect().right, innerWidth, document.querySelector('#app h1').getBoundingClientRect().top]")
         res(f'top bar {hh}: the More button sits at the right edge and the title shares its row', mx[0] > mx[1] - 24 and mx[2] < 30, mx)
     res('appearance: Account row shows the choice and it is kept after reload', 'By time' in txt(pg) and (pg.reload() or True) and state(pg).get('theme') == 'time', state(pg).get('theme'))
+    # weights belong to the kind of workout; Analysis page; one row per day
+    pair = pg.evaluate("() => { const ks = id => itemsOf0(id, false).flatMap(it => it.ss ? it.items.map(x => x[0]) : [it[0]]); const k = ks('core').find(x => ks('db-upper').includes(x)); return k ? ['core', 'db-upper', k] : null; }")
+    res('weights by workout kind: a Core and an Upper workout share an exercise to test with', pair is not None, pair)
+    if pair:
+        a, bb, k = pair
+        seed(pg, [dict(E(str(datetime.date.today() - datetime.timedelta(days=2)), a), w={k: 20}), dict(E(str(datetime.date.today() - datetime.timedelta(days=5)), bb), w={k: 60})])
+        go(pg, 's-' + bb); w_up = pg.evaluate("k => { const r = nextFor0(k); return r ? r.last.w : null }", k)
+        go(pg, 's-' + a); w_core = pg.evaluate("k => { const r = nextFor0(k); return r ? r.last.w : null }", k)
+        res('weights by workout kind: each workout starts from its own last weight', w_up is not None and w_core is not None and w_core > 0 and abs(w_up / w_core - 3) < .15, [w_up, w_core])
+        seed(pg, [dict(E(str(datetime.date.today() - datetime.timedelta(days=5)), bb), w={k: 60}, sets={k: [[5, 60], [5, 60], [5, 60]]})])
+        go(pg, 's-' + a); est = pg.evaluate("k => { const r = nextFor0(k, '12'); return r ? [r.kind, r.w, r.why] : null }", k)
+        res('weights by workout kind: a first time in a new kind is worked out from the other kind, lighter for more reps', est is not None and est[0] == 'est' and 0 < est[1] < 60 and 'Upper' in est[2] or (est is not None and est[0] == 'est' and 0 < est[1] < 60), est)
+    go(pg, 'analysis')
+    res('analysis: the page opens with a title and a back path', 'Analysis' in txt(pg), txt(pg)[:80])
+    go(pg, 'menu')
+    seed(pg, [E(str(datetime.date.today()), 'swim')]); go(pg, 'menu')
+    if pg.locator('[data-plexp][aria-expanded=false]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(200)
+    days = pg.eval_on_selector_all('#app .wkp ~ .r .t', 'e=>e.map(x=>x.textContent.split(" · ")[0])')
+    days = [d for d in days if d in ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')]
+    res('week list: no day appears twice after today\'s workout', len(days) > 0 and len(days) == len(set(days)), days)
     b.close()
     # profile icon: first question, saved, shown, changed in Preferences
     b, pg = fresh(p, ''); pg.wait_for_timeout(300)

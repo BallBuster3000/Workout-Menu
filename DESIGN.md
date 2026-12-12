@@ -561,3 +561,16 @@ The release gate (`tests/run_ci.py`) is the only proof that a change is safe, so
 - **Four choices:** Device (follows the phone, the default), Light, Dark, and By time (light from 7:00 to 19:00, dark otherwise). It is stored as `state.theme` and applied as `data-theme` on the page, so every `light-dark()` token follows it. The setting is applied before the first paint and rechecked every minute and when the app returns to the front.
 - **First question.** "How should it look?" is the first onboarding question, drawn as a 2 × 2 grid of icon cards (half circle, sun, moon, clock) with a one-line description. Tapping a card changes the look at once, so the choice can be judged before moving on.
 - **Editable in Account.** Account, Preferences has an Appearance row showing the current choice. It opens the same cards in a sheet; the change applies on tap and Save closes the sheet.
+
+## 4u. Weights belong to the kind of workout (1.7.4)
+
+- **Context.** A weight, its sets and the up, hold or down decision for an exercise are taken only from earlier workouts of the same kind (the workout's group: upper, lower, full body, core, and so on). Bench in a Core workout never sets the weight for Bench in an Upper workout. This applies on a workout page and in the Analysis page. Progress charts for one exercise still show every workout.
+- **First time in a kind of workout.** The weight is worked out, not copied: (1) the best set of this exercise in the last 12 weeks, in other kinds of workout, gives an estimated one-rep max (weight x (1 + reps / 30)); (2) that becomes a weight for the reps this workout asks; (3) it is scaled by how this kind of workout loads the person, learned from other exercises done in both kinds (the median of lifted weight against predicted weight, kept between 0.4 and 1.15). With fewer than two such exercises, circuit kinds (core, functional, conditioning) are set at 80% of strength kinds. The note says where the number came from and asks the person to start there and adjust. If the exercise has no history anywhere, the older estimate from related exercises applies.
+- No stored data changes: the kind is read from each logged workout, so older history works as before.
+
+## 4v. Analysis page (1.7.4)
+
+- After a workout, the Workouts page no longer lists "Next time" inline. A single row, "Analysis", says how many exercises change next time and opens the page of the same name.
+- The Analysis page lists, for each workout done today, the exercises whose sets, reps or weight change next time and why.
+- The week list after a workout starts the open sessions tomorrow, so today is never listed twice.
+- On Progress, the note under the range control has 10 px above it and 12 px below.
