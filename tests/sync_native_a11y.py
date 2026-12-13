@@ -75,11 +75,13 @@ class SBH(http.server.BaseHTTPRequestHandler):
 
 srv = http.server.ThreadingHTTPServer(('', 8767), SBH); threading.Thread(target=srv.serve_forever, daemon=True).start()
 CFG_ON = "const APP_VER=%r;const SUPA_URL='http://localhost:8767';const SUPA_KEY='test-anon-key';"
+CFG_OFF = "const APP_VER=%r;const SUPA_URL='';const SUPA_KEY='';"
 APPV = re.search(r"const APP_VER='([^']+)'", open('../js/config.js').read()).group(1)
 
 def page(b, sync=True, native=None, w=390, fs=None, fresh=True):
     ctx = b.new_context(viewport={'width': w, 'height': 844})
-    if sync: ctx.route('**/js/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=CFG_ON % APPV))
+    # every page here talks to the stand-in server, or to none: never to the real project named in js/config.js
+    ctx.route('**/js/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=(CFG_ON if sync else CFG_OFF) % APPV))
     if native: ctx.add_init_script(native)
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
