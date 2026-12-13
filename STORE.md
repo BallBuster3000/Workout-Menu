@@ -4,24 +4,53 @@ This is the one-time setup for the parts of Workout Menu that need accounts outs
 
 ## 1. Sync server (Supabase)
 
-The free plan is enough for family and friends; check its current limits on supabase.com/pricing.
+About 20 minutes. Works on a phone; a computer is easier for step 3 (pasting the SQL). The free plan is enough for family and friends; check its current limits on supabase.com/pricing. On a phone the dashboard's side menu is behind the menu button at the top left.
 
-1. Create an account at supabase.com and a new project. Choose the region closest to the people using the app (for example Frankfurt or London for Europe). Keep the database password somewhere safe; the app never uses it.
-2. **Create the table.** In the project: SQL Editor, New query, paste all of `supabase/schema.sql`, Run. It creates one table, `app_state`, with row level security so each person can read and change only their own row, and the `delete_my_account` function used by "Delete my account".
-3. **Send a code instead of a link.** Authentication, Emails (Templates), "Magic Link": replace the body with a line that shows the code, for example:
-   `<p>Your Workout Menu code is <strong>{{ .Token }}</strong>. It expires in one hour.</p>`
-   Change the subject to "Your Workout Menu code". Do the same for "Confirm signup" so a first sign-in also gets a code.
-4. **Email sending.** At the time of writing, Supabase's built-in email is limited to a few emails an hour and is meant for testing. Before you share the app, add your own SMTP server: Authentication, Emails, SMTP Settings (for example Resend, Postmark, Brevo or your email provider's SMTP).
-5. **Sign-in settings.** Authentication, Sign In / Providers: Email on, "Confirm email" on. Authentication, URL Configuration: Site URL `https://ballbuster3000.github.io/Workout-Menu/`.
-6. **Connect the app.** Project Settings, API (or Connect): copy the Project URL and the publishable (anon) key into `js/config.js`:
-   ```js
-   const SUPA_URL='https://abcdefgh.supabase.co';
-   const SUPA_KEY='sb_publishable_...';
-   ```
-   The publishable key is meant to be public; row level security is what protects the data. Never put the `service_role` or secret key in the app.
-7. Release as usual (CLAUDE.md). Sign-in then appears under Account and on the first question.
+**Step 1. Organization.** Your organizations, New organization. Name: anything (for example "Workout Menu"). Type: Personal. Plan: Free. Create organization.
 
-**Check it once:** sign in on two phones with the same email, log a workout on one, open the app on the other.
+**Step 2. Project.** New project.
+- Name: `workout-menu`.
+- Database password: Generate a password, and save it in your password manager. The app never uses it, but you need it to recover the database.
+- Region: the one closest to the people using the app (for example West EU (London) or Central EU (Frankfurt)).
+- If the form shows security options, keep the Data API on and use the public schema.
+- Create new project, then wait until the project page says it is ready (a few minutes).
+
+**Step 3. Create the table.** Side menu, SQL Editor, New query (or +). Paste all of `supabase/schema.sql`, then Run. If it warns about a destructive operation (the `drop policy` lines, which only matter when the file is run a second time), confirm. Expected result: "Success. No rows returned". Check: Table Editor lists `app_state`, with "RLS enabled".
+
+**Step 4. Sign-in settings.** Side menu, Authentication.
+- Sign In / Providers: Email is on; "Allow new users to sign up" is on; "Confirm email" is on. Note the "Email OTP Expiration" (3600 seconds is one hour). The "Email OTP Length" can stay as it is; the app takes 6 to 10 digits.
+- URL Configuration: Site URL `https://ballbuster3000.github.io/Workout-Menu/`. Save.
+
+**Step 5. Make the emails send a code.** Authentication, Emails, Templates. The app asks for the code from the email, so the email must show it.
+- "Magic link": Subject `Your Workout Menu code`. Body:
+  `<h2>Your Workout Menu code</h2><p>Enter this code in the app: <strong>{{ .Token }}</strong></p><p>It expires in one hour. If you did not ask for it, ignore this email.</p>`
+  Save.
+- "Confirm signup" (sent the first time someone signs in): the same subject and body. Save.
+
+**Step 6. Your own email sender.** Supabase's built-in sender only delivers to members of your Supabase organization and only a few emails an hour, so it is enough to test with your own address but not for family and friends. A Gmail account works without owning a domain:
+1. In the Google account to send from: Security, turn on 2-Step Verification, then search the account settings for "App passwords" and create one named "Supabase". Copy the 16-letter password.
+2. In Supabase: Authentication, Emails, SMTP Settings, turn on custom SMTP. Sender email: the Gmail address. Sender name: `Workout Menu`. Host: `smtp.gmail.com`. Port: `587`. Username: the Gmail address. Password: the app password. Save.
+3. Authentication, Rate Limits: emails per hour can stay at the default.
+Other providers (Brevo, Resend, Postmark) work the same way with their own host and password; Resend needs a domain of your own.
+
+**Step 7. Copy the two values the app needs.** Side menu, Project Settings.
+- API Keys: copy the **publishable** key (starts `sb_publishable_`). If the page only shows legacy keys, copy the `anon` `public` key (starts `eyJ`).
+- Data API (or the Connect button at the top): copy the Project URL (`https://<letters>.supabase.co`).
+Never copy the **secret** key, the `service_role` key or the database password into the app or a chat: they bypass row level security.
+
+**Step 8. Connect the app.** Put the two values in `js/config.js`:
+```js
+const SUPA_URL='https://abcdefgh.supabase.co';
+const SUPA_KEY='sb_publishable_...';
+```
+The publishable key is meant to be public; row level security is what protects the data. Then release as usual (CLAUDE.md). Sign-in appears under Account and on the first question.
+
+**Step 9. Check it.** On your phone: Account, Sign in to sync, your email, Send code, enter the code. Data and privacy should say "Synced today at …". In Supabase, Table Editor, `app_state` now has one row, and Authentication, Users lists your email. Then sign in on a second phone with the same email and check that your workouts appear.
+
+**If something goes wrong.**
+- No email arrives: check spam; Authentication, Logs (or Logs, Auth) shows the send error; before step 6 only your own address works.
+- "That code did not work": the email shows a link instead of a code (step 5), or the code expired.
+- Signed in but "Not synced yet": run step 3 again (it is safe to repeat) and check Table Editor shows `app_state`.
 
 **Where the data is:** Table Editor, `app_state`, one row per person (`data` holds what the backup file holds). Authentication, Users lists the email addresses. Deleting a user there also deletes their row.
 

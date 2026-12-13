@@ -22,6 +22,11 @@ create policy "add own data"    on public.app_state for insert to authenticated 
 create policy "change own data" on public.app_state for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "delete own data" on public.app_state for delete to authenticated using (auth.uid() = user_id);
 
+-- Signed-in people may use the table (row level security above still limits them to their own row).
+-- Said explicitly so it works even when the project does not expose new tables automatically.
+revoke all on public.app_state from anon;
+grant select, insert, update, delete on public.app_state to authenticated;
+
 -- Keeps a person's data at a sensible size (5 MB); a normal history is well under 1 MB.
 alter table public.app_state drop constraint if exists app_state_size;
 alter table public.app_state add constraint app_state_size check (pg_column_size(data) < 5000000);
