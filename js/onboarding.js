@@ -1,6 +1,7 @@
 /* Workout Menu: The first questions and the starting plan. */
 /* ---------- onboarding questions and starting plan ---------- */
 const ONBQ=[
+ {k:'theme',q:'How should it look?',s:'Tap one to see it. You can change it later in Account.',theme:1},
  {k:'av',q:'Choose your icon',s:'It shows on your profile. You can change it later in Preferences.',av:1},
  {k:'goals',q:'What do you want from exercise?',s:'Choose up to two. The first one leads.',multi:1,max:2,o:[['strength','Build strength and muscle'],['lean','Get lean and defined'],['lose','Lose weight'],['fit','Get fitter, more energy'],['move','Move better, feel less stiff'],['health','Stay healthy and active']]},
  {k:'level',q:'How active are you now?',o:[['new','Just starting, or coming back after a break'],['some','Some exercise most weeks'],['fit','I train regularly']]},
@@ -41,17 +42,18 @@ function buildOne(a,goal){const gt=gentle(a),hrt=(a.cond||[]).includes('heart'),
 const GMAP={strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'};
 let prefQ=null,onbLock=false;
 function qBody(q){const v=onbA[q.k];
+ if(q.theme)return`<div class="thg" role="group" aria-label="Appearance">${THEMES.map(([k,l,d,i])=>`<button class="thb" type="button" data-oa="${k}" aria-pressed="${(state.theme||'auto')===k}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i}</svg><b>${l}</b><span>${d}</span></button>`).join('')}</div>`;
  if(q.av)return`<div class="avg" role="group" aria-label="Icons">${Object.keys(AV).map(k=>`<button class="avb" type="button" data-oa="${k}" aria-pressed="${v===k}" aria-label="${AV[k][0]}">${avSvg(k)}</button>`).join('')}</div>`;
  if(q.prefs)return`<div class="grp ovl obo"><label class="r"><span class="m"><span class="t">Name</span></span><span class="wt"><input id="oname" type="text" maxlength="24" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" value="${esc(onbA.name!=null?onbA.name:state.name||'')}" placeholder="Name" aria-label="First name"></span></label><label class="r"><span class="m"><span class="t">Age</span><span class="s agen" id="oagen" role="status" hidden>Use 13 to 99, or leave empty</span></span><span class="wt"><input id="oage" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" value="${onbA.age>0?onbA.age:''}" placeholder="Years" aria-label="Age in years"></span></label><div class="r wrp"><span class="m"><span class="t">Gender</span></span><span class="choice">${[['f','Woman'],['m','Man'],['x','Other']].map(([k,l])=>`<button type="button" data-og="${k}" aria-pressed="${onbA.sex===k}">${l}</button>`).join('')}</span></div><div class="r wrp"><span class="m"><span class="t">Weights</span></span><span class="choice">${[['kg','kg'],['lb','lb']].map(([k,l])=>`<button type="button" data-ou="${k}" aria-pressed="${onbA.unit===k}">${l}</button>`).join('')}</span></div></div>`;
  return`<div class="grp ovl obo">${q.o.map(([k,l])=>`<button class="r pk" type="button" data-oa="${k}" aria-pressed="${q.multi?(v||[]).includes(k):v===k}"><span class="ck"></span><span class="m">${esc(l)}</span></button>`).join('')}</div>`}
-const qOk=q=>q.prefs||q.av||(q.multi?(onbA[q.k]&&onbA[q.k].length):onbA[q.k]);
+const qOk=q=>q.prefs||q.av||q.theme||(q.multi?(onbA[q.k]&&onbA[q.k].length):onbA[q.k]);
 /* the first questions: full screen, shown once, cannot be dismissed. Later changes are made in Account, Preferences. */
 function openOnb(i){onbLock=true;prefQ=null;onbI=i;const QL=onbList();if(i===QL.length)return openOnbBody();const last=i>QL.length;let h=`<div class="ph"><div><p class="prx">${last?'Your starting plan':'Question '+(i+1)+' of '+QL.length}</p><h2 id="ovt">${last?'Here is where to start':esc(QL[i].q)}</h2>${!last&&QL[i].s?`<p class="prx">${esc(QL[i].s)}</p>`:''}</div></div><div class="obar"><i style="width:${Math.round(100*Math.min(i,QL.length)/QL.length)}%"></i></div>`;
  if(!last){const q=QL[i];h+=`<div class="obs">${qBody(q)}</div><div class="sheetb onbn">${i?'<button class="btn lt2" type="button" data-ob="-1">Back</button>':''}<button class="btn" type="button" data-ob="1"${qOk(q)?'':' disabled'}>${i===QL.length-1?'See my plan':'Next'}</button></div>${!i&&syncOn()&&!signedIn()?'<p class="note" style="text-align:center"><button class="lnk" type="button" data-signin style="min-height:44px">Already use the app? Sign in</button></p>':''}`}
  else{const r=buildPlan(onbA);h+=`<div class="obs"><p class="prx">Do these in any order. The app suggests the next one each day.</p>${gentle(onbA)?'<p class="prx" style="margin-top:8px">Check with your doctor before you start. Stop and rest if you feel chest pain, dizziness or unusual breathlessness.</p>':''}<div class="grp ovl obo" style="margin-top:12px">${r.plan.map(id=>`<div class="r"><span class="m"><span class="t">${esc(sName(id))}${r.simple[id]?' <span class="simpl">Easier level</span>':''}</span>${tagsH(S[id],2)}</span></div>`).join('')}</div></div><div class="sheetb onbn"><button class="btn lt2" type="button" data-ob="-1">Back</button><button class="btn" type="button" data-obdone>Start my plan</button></div>`}
  panel.innerHTML=h;showOv('fs')}
 /* Account, Preferences: change one answer at a time */
-const PREFL={av:'Icon',goals:'Goals',level:'Activity level',equips:'Equipment',limits:'Careful with',cond:'Health conditions',time:'Time per workout',days:'Days a week',prefs:'About you',meno:'Menopause'};
+const PREFL={theme:'Appearance',av:'Icon',goals:'Goals',level:'Activity level',equips:'Equipment',limits:'Careful with',cond:'Health conditions',time:'Time per workout',days:'Days a week',prefs:'About you',meno:'Menopause'};
 function prefInit(){onbA=state.ans?JSON.parse(JSON.stringify(state.ans)):{};if(!onbA.goals&&onbA.goal)onbA.goals=[onbA.goal];if(!onbA.equips&&onbA.equip)onbA.equips=[onbA.equip];onbA.unit=state.unit||guessUnit();if(state.sex)onbA.sex=state.sex;onbA.name=state.name||''}
 function openPref(k){if(k){prefInit();prefQ=ONBQ.find(q=>q.k===k)}const q=prefQ;
  panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${esc(q.q)}</h2>${q.s?`<p class="prx">${esc(q.s)}</p>`:''}</div>${X}</div>${qBody(q)}<div class="sheetb"><button class="btn" type="button" data-prefsave${qOk(q)?'':' disabled'}>Save</button></div>`;showOv()}
@@ -60,6 +62,7 @@ function prefSave(){const q=prefQ,k=q.k,a=state.ans=state.ans||{};
  else if(k==='level'){a.level=onbA.level;state.level=a.level==='new'?'new':'regular'}
  else if(k==='equips'){a.equips=onbA.equips;a.equip=a.equips.includes('gym')?'gym':a.equips.includes('db')?'db':'none'}
  else if(k==='prefs'){if(onbA.age>0)a.age=onbA.age;else delete a.age;if(onbA.sex){a.sex=onbA.sex;state.sex=onbA.sex}else{delete a.sex;delete state.sex}state.name=cleanName(onbA.name);a.unit=onbA.unit;if(onbA.unit&&onbA.unit!==state.unit){state.unit=onbA.unit;syncUnit()}}
+ else if(k==='theme'){}
  else a[k]=onbA[k];
  prefQ=null;persist();closeOv();refresh()}
 function vPrefs(){const a=state.ans||{},lab=(k,v)=>{const q=ONBQ.find(x=>x.k===k),o=q.o.find(x=>x[0]===v);return o?o[1]:''},list=(k,vs)=>(vs||[]).map(v=>lab(k,v)).filter(Boolean).join(', ')||'Not answered';

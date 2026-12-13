@@ -30,6 +30,11 @@ const KG=2.20462;
 const num=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[^0-9.\-]/g,''));return isNaN(v)||v<0?NaN:v};
 const show=kg=>{if(kg==null||isNaN(kg))return'';const v=state.unit==='kg'?kg:kg*KG;return String(Math.round(v*10)/10)};
 const toKg=v=>state.unit==='kg'?v:v/KG;
+/* appearance: Device follows the phone, Light and Dark are fixed, By time is light from 7:00 to 19:00 and dark otherwise (DESIGN.md 4t) */
+function themeNow(){const t=state.theme||'auto',h=new Date().getHours();return t==='time'?(h>=7&&h<19?'light':'dark'):t==='light'||t==='dark'?t:''}
+function applyTheme(){const m=themeNow(),r=document.documentElement;if(m)r.dataset.theme=m;else delete r.dataset.theme;const c=document.querySelector('meta[name=theme-color]');if(c)c.content=(m||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark'?'#000000':'#ffffff'}
+const THEMES=[['auto','Device','Follows your phone','<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'],['light','Light','Always light','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'],['dark','Dark','Always dark','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],['time','By time','Light from 7:00 to 19:00, dark after','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>']];
+function themeLbl(){return(THEMES.find(x=>x[0]===(state.theme||'auto'))||THEMES[0])[1]}
 
 var PGC=null,PGM=null,PGB=null;
 function applyFs(){const v=[0,1,2].includes(state.fs)?state.fs:0;if(v)document.documentElement.dataset.fs=v;else delete document.documentElement.dataset.fs;if(typeof tmH==='function')tmH()}

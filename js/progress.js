@@ -58,6 +58,21 @@ function wSrc(){return active&&active.sid===curSid?active:pendObj(curSid)}
 function wStep(k){const l=ldOf(k),big=l==='bar'||l==='stack';return state.unit==='kg'?(big?2.5:1):(big?5:2.5)}
 /* next-session suggestion: double progression from the last two sessions */
 const REL={bench:1,dbbench:1,incline:.85,decline:1,floorpress:.9,ohpseat:.65,ohpstand:.6,landmine:.5,latraise:.25,kbpushpress:.6,row:.9,kbrow:.9,sarow:.8,csrow:.9,pulldown:.9,cgpulldown:.9,facepull:.35,revfly:.2,curl:.4,hammer:.45,inclcurl:.35,skull:.35,kickback:.2,ohtri:.35,squat:1.3,fsquat:1.1,goblet:.6,bulgarian:.5,dblunge:.6,stepup:.5,lunge:.6,latlunge:.5,lungepress:.45,deadlift:1.6,rdl:1.2,dbrdl:1,slrdl:.5,hipthrust:1.4,swingkb:.6,kbclean:.5,kbhpull:.5,kbamswing:.5,thruster:.5,kbthruster:.45,kbcomplex:.5,calf:1,suitcase:.7,carry:.8,halo:.3,twist:.3};
+/* An exercise done for the first time in a kind of workout: the weight is worked out from what you can lift, not copied.
+   1. Your best recent set of this exercise in other kinds of workout gives an estimated one-rep max (Epley: weight x (1 + reps / 30)).
+   2. That is turned into a weight for the reps this workout asks.
+   3. It is scaled by how this kind of workout loads you, learned from other exercises you have done in both kinds (median ratio of what you lifted to what the one-rep max predicted); without enough data, circuit kinds (core, functional, conditioning) use 80% against strength kinds. */
+const CTXP={core:.8,func:.8,cond:.75};
+function ctxEst(k,rx0){const G=ctxG();if(!G)return null;const rx=rx0||exInfo(k)[3],p=pgParse(rx);if(!p||p.kind!=='reps'||!(p.n>0))return null;
+ const ix=pgIndex(),from=addD(ymd(),-84),e1=(x,k2)=>{let b=0;for(const t of x.sets||[]){const r=t[0],w=conv(t[1]||0,x.mode,'total');if(w>0&&r>0&&r<=12)b=Math.max(b,w*(1+r/30))}return b};
+ let best=null;for(const x of ix[k]||[]){if(x.g===G||x.nc||x.d<from)continue;const v=e1(x);if(v>0&&(!best||v>best.v))best={v,x}}
+ if(!best)return null;
+ const ratios=[];for(const j in ix){if(j===k)continue;const here=ix[j].filter(x=>x.g===G&&!x.nc),away=ix[j].filter(x=>x.g!==G&&!x.nc&&x.d>=from);if(!here.length||!away.length)continue;
+  const o=Math.max(...away.map(x=>e1(x)));if(!(o>0))continue;const rs=[];for(const x of here)for(const t of x.sets||[]){const r=t[0],w=conv(t[1]||0,x.mode,'total');if(w>0&&r>0&&r<=20)rs.push(w/(o/(1+r/30)))}
+  if(rs.length){rs.sort((a,b)=>a-b);ratios.push(rs[Math.floor(rs.length/2)])}}
+ let f,src;if(ratios.length>=2){ratios.sort((a,b)=>a-b);f=ratios[Math.floor(ratios.length/2)];src='how you lift in '+(GN[G]||G)+' workouts'}else{f=(CTXP[G]||1)/(CTXP[best.x.g]||1);src=f===1?'':'the usual drop in '+(GN[G]||G)+' workouts'}
+ f=Math.max(.4,Math.min(1.15,f));const st=toKg(wStep(k)),tot=best.v/(1+p.n/30)*f,v=Math.max(st,Math.round(conv(tot,'total',wmOf(k))/st)*st),bs=(best.x.sets||[]).reduce((a,t)=>(t[1]||0)>(a[1]||0)?t:a,[0,0]);
+ return{last:null,w:v,ws:null,rx,kind:'est',why:'New in '+(GN[G]||G)+' workouts. Worked out from your best '+(GN[best.x.g]||best.x.g)+' set ('+show(conv(bs[1],best.x.mode,wmOf(k)))+' '+state.unit+' x '+bs[0]+'), for '+p.n+' reps'+(src?' and '+src:'')+'. Start here and adjust.'}}
 function estFor(k,rx0){if(!REL[k]||!META[k])return null;const lt=META[k][2],st=toKg(wStep(k));let best=null;
  for(const e of sorted()){if(!e.w)continue;for(const src in e.w){if(src===k||!(e.w[src]>0)||!REL[src]||!META[src])continue;const same=META[src][2]===lt,pat=PAT[src]===PAT[k],sc=(same?2:0)+(pat?1:0);if(!same&&!(lt==='bar'||lt==='stack'||lt==='one'||lt==='pair'))continue;if(!best||sc>best.sc)best={src,e,sc}}if(best&&best.sc===3)break}
  if(!best||best.sc<2)return null;const tot=conv(best.e.w[best.src],entMode(best.e,best.src),'total')*REL[k]/REL[best.src],v=Math.max(st,Math.round(conv(tot,'total',wmOf(k))/st)*st);
@@ -74,10 +89,10 @@ function ctxAdj(k,n){if(!n||!progOn())return n;const pr=grpPeers(k);if(!pr.lengt
  return n}
 const nextFor=(k,rx0,ssh)=>ctxAdj(k,nextFor1(k,rx0,ssh));
 function nextFor1(k,rx0,ssh){if(!progOn())return nextFor0(k,rx0);const it=location.hash.startsWith('#s-')?curItem(k)||{}:{},rx=it.rx||rx0||exInfo(k)[3],r=pgFor(k,rx,it.rx?it.ssh:ssh);
- if(!['main','comp','iso','power','cx'].includes(r.cls)||r.decision==='none')return null;if(r.first&&r.load==null)return estFor(k,rx0);if(r.load==null)return null;
+ if(!['main','comp','iso','power','cx'].includes(r.cls)||r.decision==='none')return null;if(r.first&&r.load==null)return ctxEst(k,rx)||estFor(k,rx0);if(r.load==null)return null;
  const kind={up:'up',reset:'back',stimulus:'back',gap:'back'}[r.decision]||'repeat',b=r.base||{};
  return{last:{d:r.lastD,rx:b.n&&b.sets?(/^\d+\s*x/i.test(rx)?b.sets+'x':'')+b.n:rx,w:b.load,ws:null},w:r.load,ws:null,rx:r.rx,kind,why:r.reason||'Same as last time.'}}
-function nextFor0(k,rx0){const es=sorted().filter(e=>e.w&&e.w[k]>0);if(!es.length)return estFor(k,rx0);const L=es[0],P=es[1],cv=(e,v)=>conv(v,entMode(e,k),wmOf(k));
+function nextFor0(k,rx0){const es=sorted().filter(e=>e.w&&e.w[k]>0&&inCtx(e));if(!es.length)return ctxEst(k,rx0)||estFor(k,rx0);const L=es[0],P=es[1],cv=(e,v)=>conv(v,entMode(e,k),wmOf(k));
  const lw=cv(L,L.w[k]),lws=L.ws&&L.ws[k]?L.ws[k].map(v=>v>0?cv(L,v):null):null,lrx=(L.rx&&L.rx[k])||rx0||exInfo(k)[3],sp=splitRx(lrx);
  const last={d:L.d,rx:lrx,w:lw,ws:lws},st=toKg(wStep(k)),same=P&&Math.abs(cv(P,P.w[k])-lw)<.05&&((P.rx&&P.rx[k])||rx0||exInfo(k)[3])===lrx;
  const repsOk=/^\d+(-\d+)?$/.test(sp.a);
@@ -116,7 +131,7 @@ function pgIndex(){if(PGC)return PGC;const m={};
    const wl=e.ws&&e.ws[k],w1=e.w&&e.w[k]>0?e.w[k]:0;
    if(sets)sets=sets.map((s,i)=>[s[0],wl?(wl[i]>0?wl[i]:wl[wl.length-1]||0):w1||s[1]]);
    if(state.pgReset&&state.pgReset[k]&&e.d<state.pgReset[k])continue;
-   (m[k]=m[k]||[]).push({d:e.d,ts:e.ts,sets,ap:!sets,loads:wl||(w1?[w1]:[]),mode:entMode(e,k),nc:!!(e.lvl!=null||e.simple||sw.includes(k)||e.dl||rec&&exLoadRec(k,rec)>=.6)})}}
+   (m[k]=m[k]||[]).push({d:e.d,ts:e.ts,g:S[e.s].g||'',sets,ap:!sets,loads:wl||(w1?[w1]:[]),mode:entMode(e,k),nc:!!(e.lvl!=null||e.simple||sw.includes(k)||e.dl||rec&&exLoadRec(k,rec)>=.6)})}}
  for(const k in m)m[k].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.ts-b.ts);
  return PGC=m}
 let _pdk=null;
@@ -137,9 +152,9 @@ function pgHoldWhy(k,cls){if(exLoad(k)>=.6)return'your '+soreTxt()+' is sore tod
 let PGCTX=false;
 function pgFor(k,rx0,ssh,today,free){let r=pgFor0(k,rx0,ssh,today,free,'');
  if(!free&&!PGCTX&&r.decision==='up'&&ctxHold(k))r=pgFor0(k,rx0,ssh,today,free,'most of the exercises in this set are not ready for more weight. A set moves up together.');return r}
-function pgFor0(k,rx0,ssh,today,free,gh){today=today||ymd();const mode=wmOf(k),ex=pgEx(k,rx0,setsOf(rx0,ssh)),h=free?'':pgHoldWhy(k,ex.cls)||gh,dl=!free&&pgDeloadNow(),key=[k,rx0,ssh,today,mode,state.unit,h,dl,free,JSON.stringify(state.steps||0),state.goal&&state.goal.main,!!state.small].join('|');
+function pgFor0(k,rx0,ssh,today,free,gh){today=today||ymd();const mode=wmOf(k),ex=pgEx(k,rx0,setsOf(rx0,ssh)),h=free?'':pgHoldWhy(k,ex.cls)||gh,dl=!free&&pgDeloadNow(),G=ctxG(),key=[G,k,rx0,ssh,today,mode,state.unit,h,dl,free,JSON.stringify(state.steps||0),state.goal&&state.goal.main,!!state.small].join('|');
  PGM=PGM||new Map();if(PGM.has(key))return PGM.get(key);
- const r=pgPrescribe(ex,{today,unit:state.unit,mode,goal:state.goal&&state.goal.main,steps:pgSteps(),small:!!state.small,holdWhy:h,deload:dl,hist:pgIndex()[k]||[]});r.cls=ex.cls;PGM.set(key,r);return r}
+ const r=pgPrescribe(ex,{today,unit:state.unit,mode,goal:state.goal&&state.goal.main,steps:pgSteps(),small:!!state.small,holdWhy:h,deload:dl,hist:(pgIndex()[k]||[]).filter(x=>!G||x.g===G)});r.cls=ex.cls;PGM.set(key,r);return r}
 function progRx(sid,k,rx,ssh){if(!progOn()||!S[sid]||S[sid].cw)return null;if(canLv(sid)&&curLv(sid)!==S[sid].lv)return null;if(Object.values(dswToday()[sid]||{}).includes(k))return null;const r=pgFor(k,rx,ssh);return r.decision==='none'?null:r.rx}
 function curItem(k){if(!curSid||!S[curSid])return null;for(const it of itemsOf(curSid,curLv(curSid))){if(it.ss){const x=it.items.find(y=>y[0]===k);if(x)return{rx:x[2],ssh:it.ss}}else if(it[0]===k)return{rx:it[2],ssh:null}}return null}
 /* the small mark on an exercise row: up when the target is higher than last time, down when lower */
@@ -160,11 +175,17 @@ function earlyH(){if(!progOn()||pgDeloadNow()||state.dlNo&&state.dlNo>addD(ymd()
  if(b.early===undefined){const t=b.t,ix=pgIndex();let n=0;for(const k in ix){const l=ix[k][ix[k].length-1];if(!l||dayDiff(l.d,t)>21)continue;const li=pgLastItem(k),r=pgFor(k,li.rx,li.ssh,t,true);if(r.stallD&&dayDiff(r.stallD,t)<=14)n++}
   b.early=pgEarly(n,[0,1,2,3,4,5,6].filter(i=>Object.keys(soreDay(addD(t,-i))).some(z=>SORE[z])).length)}
  return b.early?`<div class="grp sorebar"><div class="r"><span class="m"><span class="t">Take an easy week?</span><span class="s">${esc(b.early)} A lighter week lets you recover, then targets carry on.</span></span></div><button class="r act" type="button" data-dlgo><span class="m">Start an easy week</span></button><button class="r act" type="button" data-dlno><span class="m">Not now</span></button></div>`:''}
-function nextTimeH(){if(!progOn())return'';const t=ymd(),es=state.hist.filter(e=>e.d===t&&e.sets&&S[e.s]&&e.lvl==null&&!e.simple).sort((a,b)=>b.ts-a.ts);if(!es.length)return'';const rows=[],seen=new Set();
- for(const e of es)for(const k in e.sets){if(seen.has(k))continue;seen.add(k);const it=pgItem(e,k);if(!it)continue;const r=pgFor(k,it.rx,it.ssh,t,true);if(r.decision==='none'||r.cls==='mob'||r.decision==='hold'||r.first)continue;
+function nextTimeRows(){if(!progOn())return[];const t=ymd(),es=state.hist.filter(e=>e.d===t&&e.sets&&S[e.s]&&e.lvl==null&&!e.simple).sort((a,b)=>b.ts-a.ts),out=[];
+ for(const e of es){const seen=new Set();PGG=S[e.s].g||null;try{for(const k in e.sets){if(seen.has(k)||out.some(o=>o.k===k&&o.g===PGG))continue;seen.add(k);const it=pgItem(e,k);if(!it)continue;const r=pgFor(k,it.rx,it.ssh,t,true);if(r.decision==='none'||r.cls==='mob'||r.decision==='hold'||r.first)continue;
   const lg=e.sets[k],top=Math.max(0,...lg.map(x=>x[1]||0));if(!(r.n!==lg[0][0]||r.sets!==lg.length||r.load!=null&&top>0&&Math.abs(r.load-top)>.01))continue;
-  rows.push(`<div class="r"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(fx(r.rx))}${r.load!=null?' at '+show(r.load)+' '+state.unit+(wmOf(k)==='each'?' per hand':''):''} · ${esc(r.reason)}</span></span></div>`)}
- return rows.length?`<div class="sh">Next time</div><div class="grp">${rows.slice(0,8).join('')}</div>${rows.length>8?`<p class="note">${rows.length-8} more</p>`:''}`:''}
+  out.push({k,g:PGG,s:e.s,h:`<div class="r"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(fx(r.rx))}${r.load!=null?' at '+show(r.load)+' '+state.unit+(wmOf(k)==='each'?' per hand':''):''} · ${esc(r.reason)}</span></span></div>`})}}finally{PGG=null}}
+ return out}
+function analysisRowH(){const n=nextTimeRows().length;return n?`<div class="sh"></div><div class="grp"><a class="r go" href="#analysis"><span class="m"><span class="t">Analysis</span><span class="s">${n} exercise${n===1?'':'s'} to change next time</span></span></a></div>`:''}
+function vAnalysis(){const R=nextTimeRows();let h='<h1 class="lt">Analysis</h1><p class="sub">What changes next time, from the workouts you did today. Each exercise is judged within the kind of workout it was done in.</p>';
+ if(!R.length)return{h:h+'<div class="sh"></div><div class="grp"><div class="r"><span class="s">Nothing to change yet. Finish a workout and it shows here.</span></div></div>'};
+ const by=new Map();for(const r of R){if(!by.has(r.s))by.set(r.s,[]);by.get(r.s).push(r)}
+ for(const[sid,rs]of by)h+=`<div class="sh">${esc(sName(sid))}</div><div class="grp">${rs.map(r=>r.h).join('')}</div>`;
+ return{h}}
 function e1Series(k,from){const o=[];for(const x of pgIndex()[k]||[]){if(!x.sets||from&&x.d<from)continue;let best=0;for(const s of x.sets){const w=s[1]||0;if(w>0&&s[0]>0&&s[0]<=12)best=Math.max(best,conv(w,x.mode,wmOf(k))*(1+s[0]/30))}if(best>0)o.push({e:{ts:x.ts,d:x.d},v:best})}return o}
 function wTxt(k,rx0,short){const s=active&&active.sid===curSid?active:(state.pend&&state.pend[curSid]),v=s&&s.v[k],u=state.unit,lv=lastIn(k);
  if(Array.isArray(v)&&v.some(x=>x>0)){const full=v.map(x=>x>0?show(x):'–').join('/')+' '+u;if(short&&new Set(v.map(x=>x>0?show(x):'–')).size===1)return[show(v[0])+' '+u,'',full];if(short)return['Top '+show(Math.max(...v.filter(x=>x>0)))+' '+u,'',full];return[full,'',full]}if(v>0)return[show(v)+' '+u,''];{const n=nextFor(k,rx0);if(n)return[(n.kind==='est'?'Try ~':'Try ')+(n.kind==='reps'?fx(n.rx)+(/^\d/.test(n.rx)&&!/x/.test(n.rx)?' reps':'')+' · ':'')+nxW(n)+(n.kind==='up'?' ↑':n.kind==='back'?' ↓':''),' sug']}if(lv!=null)return['Last '+show(lv)+' '+u,' ph'];return['+ weight',' ph']}
@@ -230,7 +251,7 @@ ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn
 
 /* ---------- per-set weights ---------- */
 const setsOf=(rx,ssh)=>{let m=String(rx).match(/^(\d+)\s*x/i);if(m)return Math.max(1,Math.min(8,+m[1]));m=ssh&&String(ssh).match(/(\d+)\s*x/);return m?Math.max(1,Math.min(8,+m[1])):3};
-const lastSetsIn=k=>{const a=state.lastsets[k];if(!a||!a.length)return null;const fm=state.lastm[k]||(ldOf(k)==='pair'?'each':'total');return a.map(v=>v>0?conv(v,fm,wmOf(k)):null)};
+const lastSetsIn=k=>{if(ctxG()){const e=lastE(k),a=e&&e.ws&&e.ws[k];return a&&a.length?a.map(v=>v>0?conv(v,entMode(e,k),wmOf(k)):null):null}const a=state.lastsets[k];if(!a||!a.length)return null;const fm=state.lastm[k]||(ldOf(k)==='pair'?'each':'total');return a.map(v=>v>0?conv(v,fm,wmOf(k)):null)};
 const PEN='<svg class="pen" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let openK=null;
 
@@ -281,7 +302,7 @@ const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf
  const byDay=days<=28,wkNow=wo.filter(e=>e.d>=wkStart(ymd())).length;
  /* tiles say what they count: the period, this week against the plan, and days with a workout (DESIGN.md 4q) */
  const tgt=goalOn()?target():0;
- h+=`<p class="note" style="margin:0 16px 8px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
+ h+=`<p class="note" style="margin:10px 16px 12px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
  h+=`<div class="sh">${byDay?'Workouts per day':'Workouts per week'}</div><div class="grp chart">${weekBars(wo,from,byDay)}<p class="tip" aria-live="polite">Tap a bar for details.</p></div>`;
  const cats=['Strength','Core and functional','Cardio','Mobility and stretching'],cc=cats.map(c=>wo.filter(e=>catOf(e)===c).length),mc=Math.max(1,...cc);
  h+=`<div class="sh">Workouts by type</div><div class="grp">${cats.map((c,i)=>`<div class="r mix"><span class="m">${c}</span><span class="mb"><i style="width:${Math.round(100*cc[i]/mc)}%"></i></span><span class="v">${cc[i]}</span></div>`).join('')}</div>`;

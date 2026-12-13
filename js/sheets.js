@@ -58,7 +58,12 @@ const rxOf=(sid,k,rx,ssh)=>(state.rxo||{})[sid+'|'+k]||progRx(sid,k,rx,ssh)||rx;
 const wmOf=k=>state.wm[k]||(ldOf(k)==='pair'?'each':'total');
 const canToggle=k=>{const l=ldOf(k);return l==='bar'||l==='pair'};
 const conv=(v,from,to)=>from===to?v:to==='each'?v/2:v*2;
-const lastIn=k=>{const v=state.last[k];if(v==null)return null;return conv(v,state.lastm[k]||(ldOf(k)==='pair'?'each':'total'),wmOf(k))};
+/* weights belong to the kind of workout they were done in: bench in a Core workout is not bench in an Upper workout (DESIGN.md 4u). The kind is the session's group; it applies on a workout page and in the Analysis page. */
+let PGG=null;
+const ctxG=()=>PGG||(location.hash.startsWith('#s-')&&curSid&&S[curSid]&&S[curSid].g)||'';
+const inCtx=e=>{const g=ctxG();return!g||!!(S[e.s]&&S[e.s].g===g)};
+const lastE=k=>sorted().find(e=>e.w&&e.w[k]>0&&inCtx(e))||null;
+const lastIn=k=>{if(ctxG()){const e=lastE(k);return e?conv(e.w[k],entMode(e,k),wmOf(k)):null}const v=state.last[k];if(v==null)return null;return conv(v,state.lastm[k]||(ldOf(k)==='pair'?'each':'total'),wmOf(k))};
 function hint(k,v){if(v==null||isNaN(v)||v<=0)return'';const u=state.unit;if(wmOf(k)==='each')return'= '+fmt(v*2)+' '+u+' total';
  if(ldOf(k)==='bar'){const b=u==='kg'?20:45;if(v>b)return'Bar '+b+' + '+fmt((v-b)/2)+' '+u+' per side'}return''}
 function timedOf(rx,name,ssh){const r=String(rx),nm=String(name),mul=u=>/min/i.test(u)?60:1,each=/each/i.test(r+' '+nm);
@@ -109,8 +114,10 @@ let calM=null;
 const longDay=ds=>memo('l'+ds,()=>pday(ds).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
 function dayMap(){const m={};for(const e of state.hist)(m[e.d]=m[e.d]||[]).push(e);return m}
 const isStr=e=>{const s=S[e.s];return!s||s.g!=='mobility'};
+/* rest days: never two in a row, and at most 3 in any 7 days; otherwise the day only takes a workout (DESIGN.md 4i) */
+function restBlock(ds){const rd=state.rd||{};if(rd[ds])return'';if(rd[addD(ds,-1)]||rd[addD(ds,1)])return'A rest day cannot follow or come before another rest day.';for(let i=-6;i<=0;i++){let n=0;for(let j=0;j<7;j++)if(rd[addD(ds,i+j)])n++;if(n>=3)return'Three rest days in a week is the most. Any other day is for training.'}return''}
 function dayKind(ds,map){const es=map[ds]||[];if(es.some(isStr))return'w';if(es.length)return's';if(state.rd[ds])return'z';return''}
-function weekStrip(){const map=dayMap(),today=ymd();let o='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=ymd(d),k=dayKind(ds,map);o+=`<button type="button" class="wd ${k}${ds===today?' today':''}" data-wday="${ds}" aria-label="${esc(longDay(ds))}, open in calendar"><em>${'SMTWTFS'[d.getDay()]}</em><i>${k==='w'||k==='s'?'✓':''}</i></button>`}return`<div class="wk" aria-label="Last 7 days">${o}</div>`}
+function weekStrip(){const map=dayMap(),today=ymd();let o='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=ymd(d),k=dayKind(ds,map);o+=`<button type="button" class="wd ${k}${ds===today?' today':''}" data-wday="${ds}" aria-label="${esc(longDay(ds))}${k==='z'?', rest day':''}, open in calendar"><em>${'SMTWTFS'[d.getDay()]}</em><i>${k==='w'||k==='s'||k==='z'?'✓':''}</i></button>`}return`<div class="wk" aria-label="Last 7 days">${o}</div>`}
 function vCal(){const now=new Date();if(!calM)calM=[now.getFullYear(),now.getMonth()];const[y,m]=calM,map=dayMap(),today=ymd();
  const off=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();let cells='';for(let i=0;i<off;i++)cells+='<span></span>';let nw=0,ns=0,nr=0,nn=0,nso=0;
  for(let d=1;d<=dim;d++){const ds=ymd(new Date(y,m,d)),k=dayKind(ds,map),fut=ds>today;if(!fut){if(k==='w')nw++;else if(k==='s')ns++;else if(k==='z')nr++;else nn++}
@@ -126,7 +133,7 @@ function openDay(ds){const es=(dayMap()[ds]||[]).sort((a,b)=>a.ts-b.ts),rd=!!(st
  let h=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${esc(longDay(ds))}</h2><p class="prx">${es.length?es.length+' session'+(es.length>1?'s':''):rd?'Rest day':fut?'Upcoming':'Nothing logged'}</p></div>${X}</div>`;
  if(!fut){h+=`<p class="lbl" style="margin:16px 0 8px">Workouts</p><div class="grp ovl" style="background:var(--grp2)">${es.map(e=>`<a class="r go" style="background:transparent" href="#h-${e.ts}"><span class="m"><span class="t">${esc(sName(e.s))}</span>${e.dur||cdTxt(e)?`<span class="s">${[e.dur?durTxt(e.dur):'',cdTxt(e)].filter(Boolean).map(esc).join(' · ')}</span>`:''}</span></a>`).join('')}<button class="r act" style="background:transparent" type="button" data-addw="${ds}"><span class="m">Add a workout to this day</span></button></div>`;
   h+=`<p class="lbl" style="margin:16px 0 8px">Soreness</p><div class="grp ovl" style="background:var(--grp2)"><button class="r" style="background:transparent" type="button" data-sore="${ds}"><span class="m"><span class="t"${A.length?' style="color:var(--alt)"':''}>${A.length?esc(A.map(k=>SORE[k][0]+' ('+SEV[r[k]||0].toLowerCase()+')').join(', ')):'Not sore'}</span></span></button></div>`;if(A.length){const bs=beforeSore({start:ds}).filter(e=>e.d<ds);if(bs.length)h+=`<p class="lbl" style="margin:16px 0 8px">In the 2 days before</p><div class="grp ovl" style="background:var(--grp2)">${bs.map(e=>`<a class="r go" style="background:transparent" href="#h-${e.ts}"><span class="m"><span class="t">${esc(sName(e.s))}</span><span class="s">${esc(fmtDay(e.d))}</span></span></a>`).join('')}</div>`}}
- if(!es.length)h+=`<div class="sheetb" style="margin-top:16px"><button class="btn${rd?' lt2':''}" type="button" data-rdt="${ds}">${rd?'Remove rest day':'Mark as rest day'}</button></div>`;
+ if(!es.length){const rb=rd?'':restBlock(ds);h+=rb?`<p class="note" style="margin:16px 0 0">${esc(rb)}</p>`:`<div class="sheetb" style="margin-top:16px"><button class="btn${rd?' lt2':''}" type="button" data-rdt="${ds}">${rd?'Remove rest day':'Mark as rest day'}</button></div>`}
  panel.innerHTML=h;showOv()}
 function openAddW(ds){const ids=Object.keys(S).filter(id=>!S[id].cw&&!id.startsWith('cd-')&&S[id].items&&S[id].items.length).sort((a,b)=>sName(a).localeCompare(sName(b)));const P=(state.plan||[]).filter(id=>S[id]);
  panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">Add a workout</h2><p class="prx">${esc(longDay(ds))}. You can set weights and reps next.</p></div>${X}</div><div class="grp ovl pkl" style="background:var(--grp2);max-height:60vh;overflow:auto">${[...P,...ids.filter(x=>!P.includes(x))].map(id=>`<button class="r" style="background:transparent" type="button" data-addws="${id}" data-d="${ds}"><span class="m"><span class="t">${esc(sName(id))}</span>${P.includes(id)?'<span class="s">In your plan</span>':''}</span></button>`).join('')}</div>`;showOv()}
