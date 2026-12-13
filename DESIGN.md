@@ -578,6 +578,7 @@ The release gate (`tests/run_ci.py`) is the only proof that a change is safe, so
 - After a workout, the Workouts page no longer lists "Next time" inline. A single row, "Analysis", says how many exercises change next time and opens the page of the same name.
 - The Analysis page lists, for each workout done today, the exercises whose sets, reps or weight change next time and why.
 - The week list after a workout starts the open sessions tomorrow, so today is never listed twice.
+- On Sunday, once today has a workout or a rest day, the sessions still open are not listed: no day is left this week, and the new week starts on Monday.
 - On Progress, the note under the range control has 10 px above it and 12 px below.
 
 ## 4w. Sign-in and sync (1.8.0)

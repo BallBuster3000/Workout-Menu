@@ -310,7 +310,8 @@ function wkRows(SL){const ws=wkStart(ymd()),di=Math.max(0,Math.min(6,dayDiff(ws,
  for(let i=0;i<=di;i++){const ds=addD(ws,i);if(rl[ds]&&!rows.some(z=>z.d===i))rows.push({d:i,rest:1,done:1})}
  let restToday=!trainedToday&&!rl[ymd()]&&(()=>{try{const k=dayInfo(false).kind;return k==='rest'||k==='restsug'}catch(e){return false}})();
  if(restToday)rows.push({d:di,rest:1,done:0});
- const st=Math.min(6,di+(restToday||trainedToday||rl[ymd()]?1:0)),open=SL.filter((z,j)=>!used.has(j)),left=7-st,gap=open.length?Math.max(1,Math.floor(left/open.length)):1;
+ /* on Sunday, once today is taken, no day is left this week: sessions still open are not listed and the new week starts tomorrow */
+ const st0=di+(restToday||trainedToday||rl[ymd()]?1:0),st=Math.min(6,st0),open=st0>6?[]:SL.filter((z,j)=>!used.has(j)),left=7-st,gap=open.length?Math.max(1,Math.floor(left/open.length)):1;
  open.forEach((z,i)=>rows.push({d:Math.min(6,st+Math.min(left-1,i*gap)),t:z.t,done:0}));
  return rows.sort((a,b)=>a.d-b.d||b.done-a.done)}
 function slotToday(){const S2=wkSlots();if(!S2)return null;const di=dayDiff(wkStart(ymd()),ymd()),x=wkRows(S2).find(z=>!z.done&&!z.rest&&z.d===di);return x?x.t:null}

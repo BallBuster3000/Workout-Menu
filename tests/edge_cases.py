@@ -1271,6 +1271,13 @@ with sync_playwright() as p:
     days = pg.eval_on_selector_all('#app .wkp ~ .r .t', 'e=>e.map(x=>x.textContent.split(" · ")[0])')
     days = [d for d in days if d in ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')]
     res('week list: no day appears twice after today\'s workout', len(days) > 0 and len(days) == len(set(days)), days)
+    # whatever day the gate runs on: a Sunday (the last day of the week) and a Wednesday, each after a workout that day
+    for dd in (datetime.date(2026, 12, 20), datetime.date(2026, 12, 16)):
+        pg.clock.set_system_time(utc(datetime.datetime(dd.year, dd.month, dd.day, 18, 0)))
+        seed(pg, [E(str(dd), 'swim')]); pg.reload(); pg.wait_for_timeout(300); go(pg, 'menu')
+        if pg.locator('[data-plexp][aria-expanded=false]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(200)
+        days = [d for d in pg.eval_on_selector_all('#app .wkp ~ .r .t', 'e=>e.map(x=>x.textContent.split(" · ")[0])') if d in ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')]
+        res(f'week list on a {dd:%A}: no day appears twice after a workout that day', len(days) > 0 and len(days) == len(set(days)), days)
     b.close()
     # profile icon: first question, saved, shown, changed in Preferences
     b, pg = fresh(p, ''); pg.wait_for_timeout(300)
