@@ -1,4 +1,4 @@
-/* Workout Menu: the store app (Capacitor) on iPhone and Android (DESIGN.md 4u).
+/* Workout Menu: the store app (Capacitor) on iPhone and Android (DESIGN.md 4x).
    On the web nothing here runs: isNative() is false and the rows that need it are not shown. */
 const isNative=()=>!!(window.Capacitor&&typeof window.Capacitor.isNativePlatform==='function'&&window.Capacitor.isNativePlatform());
 /* a plugin by name: Capacitor's runtime (js/capacitor.js, added to the store app by scripts/copy-web.mjs) registers it on first use */

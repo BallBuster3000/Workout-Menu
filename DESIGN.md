@@ -28,7 +28,8 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 | `--mute` | #6C6C70 | #98989F | Secondary text, labels, units (4.5:1 on white and on `--bg`) |
 | `--faint` | #C2C2C6 | #5A5A5E | Placeholders, chevrons, empty states |
 | `--sep` | #E2E2E6 | #38383A | Hairlines between rows |
-| `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag, rest days |
+| `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag |
+| `--rest` | #5F918A | #4F7F79 | Rest days: week-row circle, calendar day, Rest day hero. A muted teal, so rest sits inside the palette without reading as a workout. The check on it uses `--on-acc` |
 | `--track` | #E4E4E9 | #2C2C2E | Segmented-control tracks, search fields, empty progress dots |
 | `--thumb` | #FFFFFF | #636366 | The raised selected segment |
 | `--grp2` | #F2F2F7 | #2C2C2E | A grouped list inside a sheet |
@@ -45,7 +46,7 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 
 Rules:
 - **Two hues, each with one meaning.** Teal = tap it, or it went well. Coral = be careful, or it removes something. No blue, green, amber, purple or other one-off colours.
-- **Rest is neutral, not a colour.** Rest days, the rest-day check and the Moderate tag use grey, because rest is not good or bad.
+- **Rest is muted, not bright.** Rest days and the rest-day check use `--rest`, a muted teal, so they match the theme and stay quieter than a workout day. The Moderate tag stays grey.
 - **Tints before solids.** Large areas use the lightest tint (`-1`); solid teal or coral is for small marks only (dots, ticks, badges, one bar series).
 - **Difficulty** reads as a scale across the pair: Easy = teal tint, Moderate = neutral, Hard = coral tint, always with the 1–3 bar icon and a word, so colour is never the only signal.
 - **Primary buttons stay black (white in dark mode).** Colour is not needed to make the main action stand out.
@@ -252,6 +253,8 @@ Only one **dock** is on screen at a time: the tab bar on top-level pages, or the
 - The plan's "Next" never names a workout that today's soreness rules out.
 - Past days can get a workout added after the fact ("Add a workout to this day"). It opens straight into edit mode to set reps and weights.
 - Future days only allow marking a rest day.
+- **Rest-day limits.** A rest day cannot sit next to another rest day, and no 7-day stretch holds more than three. A day that breaks either rule is a non-workout day: its sheet shows the reason in place of "Mark as rest day" and only "Add a workout" remains. Home does not offer "Mark today as rest" on such a day.
+- A marked rest day shows a check in the 7-day row, on `--rest`, the same as a workout day shows its check.
 - Deleting from a log (for example a soreness period) asks first (4o) and only removes that one fact, never neighbouring days.
 
 ## 4e. Suggested numbers and extra sessions
@@ -478,11 +481,11 @@ One set of sizes for every page, so screens feel like one app. New CSS uses thes
 
 ## 4r. Installed app, backups and privacy
 
-The app runs in two places: as a web app added to the home screen from GitHub Pages, and as the store app (4u), which wraps the same files. Behaviour that differs is gated by isNative(). There is no storage mode for running inside Claude.
+The app runs in two places: as a web app added to the home screen from GitHub Pages, and as the store app (4x), which wraps the same files. Behaviour that differs is gated by isNative(). There is no storage mode for running inside Claude.
 
 - **Installed app.** A manifest, icons and a service worker make the app installable and usable offline. Pages load network first, so a new version arrives on the next launch or when the app is shown again (Silent updates); icons, the manifest and exercise illustrations come from the saved copy. Bump VERSION in sw.js with every release.
 - **Silent updates.** The service worker calls skipWaiting() on install and clients.claim() on activate, so a new version takes over at once. The app asks for an update on launch and each time it becomes visible again, because a home-screen app on iPhone resumes without reloading. When a new worker takes control the app reloads once, silently, but never while a workout is active, a sheet or dialog is open, or a text field has focus. It then waits for the next time the app is hidden and shown again, or for the workout to be saved or discarded. At most one reload per app version (the `wm-upd` key). The very first install never reloads. A workout in progress and all saved data live in localStorage and survive the reload. The Version row shows the version that is running.
-- **No sync row without a server.** Sign-in and the Sync group appear only when js/config.js names a server (4t). A row that can never change is not shown.
+- **No sync row without a server.** Sign-in and the Sync group appear only when js/config.js names a server (4w). A row that can never change is not shown.
 - **Backups are files the person keeps.** "Back up my data" saves one JSON file (app, format, version, exported, state) and offers "Copy as text" as a fallback. The sheet shows only those two buttons and what the file holds in one sentence; the backup's contents are never shown on screen. "Restore from a backup" accepts the file or pasted text, states what will be replaced (or, for an older backup format, that its workouts are added and nothing is removed), and asks for confirmation (4o). A file that is not a backup gets one plain sentence explaining why.
 - **Backup reminder.** Only when not signed in (a signed-in person's data is already kept in their account), after five workouts, when the last backup is 30 or more days old, as the one card on Workouts (gradCard, then bodyCard, then backupCard). "Not now" hides it for seven days.
 - **Privacy and safety page.** Reached from Account and from the welcome screen. It says the app is not medical advice, where data is kept, how to back up and delete, and that health data never leaves the device. Wording follows section 5: plain, no reassurance beyond what is true.
@@ -490,7 +493,7 @@ The app runs in two places: as a web app added to the home screen from GitHub Pa
 - **Version.** Shown as a value row on the About page, matching APP_VER and the service worker VERSION.
 - **A reload opens Workouts.** When the page is reloaded (a silent update, pull to refresh, or the phone restoring the app) it opens on Workouts, unless a workout is in progress, which always opens its own page. A link opened directly still opens its page.
 - **The first frame is a skeleton.** Until the first page is drawn, the page shows grey shapes (a title bar and two cards) and the header shows nothing. No control, unit or value is shown before the app knows it, so the kg/lb switch never flashes on a page that does not use it.
-- **Send feedback.** A ⋯ button sits at the top right of the five tab pages (32 round icon button, 44 tap area). It opens a short "More" sheet: Send feedback, Tips for using the app, About. Send feedback is also in Account, Help and on About. Its sheet has a kind (Idea, Problem, Other) as a full-width segmented control, a message field and "Open email app", which is disabled until something is typed. It opens the person's own email app with a message to `FEEDBACK_TO` (set in js/views.js; the address is never shown on any page or sheet), the subject "Workout Menu feedback: Idea", and the app version and phone type added at the end. The app sends nothing itself; Privacy and safety and PRIVACY.md say so.
+- **Send feedback.** A ⋯ button sits at the top right of the five tab pages (32 round icon button, 44 tap area). It opens a short "More" sheet: Send feedback and About only. Tips stay in Account, Help. Send feedback is also in Account, Help and on About. Its sheet has a kind (Idea, Problem, Other) as a full-width segmented control, a message field and "Open email app", which is disabled until something is typed. It opens the person's own email app with a message to `FEEDBACK_TO` (set in index.html; the address is never shown on any page or sheet), the subject "Workout Menu feedback: Idea", and the app version and phone type added at the end. The app sends nothing itself; Privacy and safety and PRIVACY.md say so.
 
 ## 4s. Progression: targets that follow what you logged
 
@@ -509,29 +512,6 @@ The app turns the menu into a program. Each finished workout changes what the ne
 11. **An easy week is offered, never forced.** A stall is judged against the target that workout gave the exercise, never the exercise's library default, so a first workout, or a session written lighter than the library, never reads as a stall. When 2 or more lifts have stalled together, or soreness was logged on 3 of the last 7 days, a card under the title asks "Take an easy week?" with the reason and two buttons, "Start an easy week" and "Not now". Not now hides it for 7 days. Accepting starts an easy week now and restarts the block after it.
 12. **Weekly volume.** Hard sets per area are counted over 7 days. Below the minimum for two weeks running, sessions that cover the area are suggested a little earlier. Above the maximum, accessory targets for that area are held, with the reason in the exercise sheet. The bands are 10 to 20 sets for muscle and lean, 6 to 12 for fitness, weight loss and movement, and 4 to 10 for health. The numbers stay inside the app and are never shown.
 13. **Progress per exercise.** The exercise page adds an estimated 1RM chart (Epley, from the best set of 12 reps or fewer), a "Stalled recently" row when a reset happened, and "Restart progression for this exercise", which asks first and says the history stays.
-
-## 4t. Sign-in and sync
-
-People who use the app on more than one phone, or who change phones, sign in so their data follows them. Signing in is optional; without it the app works exactly as before.
-
-1. **Off unless configured.** `SUPA_URL` and `SUPA_KEY` in `js/config.js` name a Supabase project (STORE.md). Both empty: no sign-in row, no Sync group, and the privacy page says nothing is sent to a server.
-2. **Email and a code, no password.** "Sign in to sync" opens a sheet: Email, then "Send code"; then "Code from the email" and "Sign in", with "Use another email". Send code and Sign in stay disabled until the field holds an email or a 6 to 10 digit code. A failure is one plain sentence in the sheet (wrong code, too many codes, no connection). The code field uses `autocomplete="one-time-code"` so phones offer the code from the email.
-3. **Where it is offered.** As the second row of Account's profile card ("Sign in to sync", "Keep your data on all your phones"); when signed in that row shows the email and the sync line and opens Data and privacy. As "Already use the app? Sign in" under the first question, so a new phone can fetch the data instead of answering again. Opened from the first questions, the sheet has no close button but a "Back to the questions" button; after signing in, the questions close if the account already holds answers, and start again if it does not.
-4. **Data and privacy, signed in.** A Sync group first: the email with the sync line ("Synced today at 14:05", or "Not synced yet. Saved on this phone."), Sync now, Sign out. A note says the data is on this phone and in the account. "Delete my account" sits alone in the last group with a note that the data on the phone stays. Sign out and Delete my account both ask first (4o).
-5. **The phone is the source of truth.** Every save writes to the phone first; the server copy follows 4 seconds after the last change (so a workout in progress does not send every tap), at once when the app is hidden or shown again, and when the connection returns. Nothing waits on the network: the page draws from the phone's data at once and is redrawn if the server brought something new, but never under a sheet, a dialog or a field being typed in.
-6. **Nothing is lost when two phones change things.** The server holds one row per person with a revision number. A write names the revision it is based on; if another phone wrote first, the app fetches, merges, and writes again. The merge is the one the app always used: workouts, body records, soreness, custom workouts and exercises are joined record by record and the newest edit wins; a deletion travels as a tombstone; a single setting changed on two phones before either synced keeps the value already on the server, from the phone that synced first. Delete all my data, signed in, clears every phone.
-7. **Signing out never deletes.** A refused or expired sign-in signs out and keeps the data on the phone. Sign out keeps it on the phone and in the account. Delete my account removes the account and its copy only.
-8. **Not synced:** the workout in progress (`wm-active`), the reminder settings (4u) and the sign-in itself. Synced and backed up: everything in `state`, including the text size.
-
-## 4u. Store app (iPhone and Android)
-
-The store app is the web app wrapped with Capacitor (STORE.md): the same files, copied into `www/` by `scripts/copy-web.mjs`, with Capacitor's runtime added to the copy. `js/native.js` holds everything that only applies there; on the web `isNative()` is false and none of it shows.
-
-1. **Reminders.** Settings, Reminders (store app only): a "Workout reminders" switch, then Days (seven segments, Monday first, each with its full day name for screen readers) and Time (a stepper in 30-minute steps; no typing). Default Monday, Wednesday and Friday at 6 pm. The summary line reads "Mon, Wed and Fri at 6:00 PM". Reminders are local notifications scheduled on the phone, one per chosen weekday, so they work without a connection and without a server. Title "Workout Menu", text "Time for your workout. Open the app to see what is suggested for today." If the phone blocks notifications, the switch turns back off and a toast says where to allow them. They are kept per phone and are neither synced nor backed up.
-2. **The web app has no reminder row,** because a web page cannot schedule a notification while it is closed.
-3. **Android back button.** Closes an open sheet first (never the first questions), then goes back a page, and on Workouts leaves the app.
-4. **Backups** are written to a file and offered to the phone's share sheet (Files, Drive, email), because a web view cannot download files.
-5. **No service worker** in the store app; it is updated through the store. The version shown on About is the same `APP_VER`.
 
 ## 5. Content and voice
 
@@ -571,3 +551,54 @@ The release gate (`tests/run_ci.py`) is the only proof that a change is safe, so
 - **Every summary counts.** A test script may print a running summary more than once; the gate reads the last one, and a script that stops part way fails the gate even if an earlier summary passed. New checks go before the final summary line.
 - **Seeded state is really loaded.** A test that seeds stored data and then opens a page by its hash reloads the page, because a hash-only change does not restart the app.
 - **A fix comes with a check that would have caught it**, run once against the previous build to see it fail.
+
+
+## Added in 1.7.2
+
+- **History months fold.** On the History page each month heading is a button with a chevron. The newest month starts open and older months start closed. Tapping a heading opens or closes that month and keeps the scroll position.
+- **The large title shares the top row.** On the main pages the large title sits in the same row as the More (…) button instead of below it. The bar is clear at the top and fills in once the page scrolls. Pages whose title row has its own action (the Calendar's Today link) keep the title below the bar.
+- **Marking a set done scrolls to the set.** The next set's header line ("Set 2") is placed just under the top bar, not the first exercise in it.
+- **One row per day in the week list.** Workouts planned or done on the same day share one row ("Sunday · Cardio + Strength"). A day never appears twice.
+- **"Why this?" says each fact once.** The type count and the favourite note are not repeated by later lines.
+
+## 4t. Appearance (1.7.3)
+
+- **Four choices:** Device (follows the phone, the default), Light, Dark, and By time (light from 7:00 to 19:00, dark otherwise). It is stored as `state.theme` and applied as `data-theme` on the page, so every `light-dark()` token follows it. The setting is applied before the first paint and rechecked every minute and when the app returns to the front.
+- **First question.** "How should it look?" is the first onboarding question, drawn as a 2 × 2 grid of icon cards (half circle, sun, moon, clock) with a one-line description. Tapping a card changes the look at once, so the choice can be judged before moving on.
+- **Editable in Account.** Account, Preferences has an Appearance row showing the current choice. It opens the same cards in a sheet; the change applies on tap and Save closes the sheet.
+
+## 4u. Weights belong to the kind of workout (1.7.4)
+
+- **Context.** A weight, its sets and the up, hold or down decision for an exercise are taken only from earlier workouts of the same kind (the workout's group: upper, lower, full body, core, and so on). Bench in a Core workout never sets the weight for Bench in an Upper workout. This applies on a workout page and in the Analysis page. Progress charts for one exercise still show every workout.
+- **First time in a kind of workout.** The weight is worked out, not copied: (1) the best set of this exercise in the last 12 weeks, in other kinds of workout, gives an estimated one-rep max (weight x (1 + reps / 30)); (2) that becomes a weight for the reps this workout asks; (3) it is scaled by how this kind of workout loads the person, learned from other exercises done in both kinds (the median of lifted weight against predicted weight, kept between 0.4 and 1.15). With fewer than two such exercises, circuit kinds (core, functional, conditioning) are set at 80% of strength kinds. The note says where the number came from and asks the person to start there and adjust. If the exercise has no history anywhere, the older estimate from related exercises applies.
+- No stored data changes: the kind is read from each logged workout, so older history works as before.
+
+## 4v. Analysis page (1.7.4)
+
+- After a workout, the Workouts page no longer lists "Next time" inline. A single row, "Analysis", says how many exercises change next time and opens the page of the same name.
+- The Analysis page lists, for each workout done today, the exercises whose sets, reps or weight change next time and why.
+- The week list after a workout starts the open sessions tomorrow, so today is never listed twice.
+- On Progress, the note under the range control has 10 px above it and 12 px below.
+
+## 4w. Sign-in and sync (1.8.0)
+
+People who use the app on more than one phone, or who change phones, sign in so their data follows them. Signing in is optional; without it the app works exactly as before.
+
+1. **Off unless configured.** `SUPA_URL` and `SUPA_KEY` in `js/config.js` name a Supabase project (STORE.md). Both empty: no sign-in row, no Sync group, and the privacy page says nothing is sent to a server.
+2. **Email and a code, no password.** "Sign in to sync" opens a sheet: Email, then "Send code"; then "Code from the email" and "Sign in", with "Use another email". Send code and Sign in stay disabled until the field holds an email or a 6 to 10 digit code. A failure is one plain sentence in the sheet (wrong code, too many codes, no connection). The code field uses `autocomplete="one-time-code"` so phones offer the code from the email.
+3. **Where it is offered.** As the second row of Account's profile card ("Sign in to sync", "Keep your data on all your phones"); when signed in that row shows the email and the sync line and opens Data and privacy. As "Already use the app? Sign in" under the first question, so a new phone can fetch the data instead of answering again. Opened from the first questions, the sheet has no close button but a "Back to the questions" button; after signing in, the questions close if the account already holds answers, and start again if it does not.
+4. **Data and privacy, signed in.** A Sync group first: the email with the sync line ("Synced today at 14:05", or "Not synced yet. Saved on this phone."), Sync now, Sign out. A note says the data is on this phone and in the account. "Delete my account" sits alone in the last group with a note that the data on the phone stays. Sign out and Delete my account both ask first (4o).
+5. **The phone is the source of truth.** Every save writes to the phone first; the server copy follows 4 seconds after the last change (so a workout in progress does not send every tap), at once when the app is hidden or shown again, and when the connection returns. Nothing waits on the network: the page draws from the phone's data at once and is redrawn if the server brought something new, but never under a sheet, a dialog or a field being typed in.
+6. **Nothing is lost when two phones change things.** The server holds one row per person with a revision number. A write names the revision it is based on; if another phone wrote first, the app fetches, merges, and writes again. The merge is the one the app always used: workouts, body records, soreness, custom workouts and exercises are joined record by record and the newest edit wins; a deletion travels as a tombstone; every other field (settings, answers, gender, appearance, text size) takes the server's value, so a new phone gets all of them, and a setting changed on two phones before either synced keeps the value from the phone that synced first. Delete all my data, signed in, clears every phone.
+7. **Signing out never deletes.** A refused or expired sign-in signs out and keeps the data on the phone. Sign out keeps it on the phone and in the account. Delete my account removes the account and its copy only.
+8. **Not synced:** the workout in progress (`wm-active`), the reminder settings (4x) and the sign-in itself. Synced and backed up: everything in `state`, including the text size and the appearance (4t).
+
+## 4x. Store app, iPhone and Android (1.8.0)
+
+The store app is the web app wrapped with Capacitor (STORE.md): the same files, copied into `www/` by `scripts/copy-web.mjs`, with Capacitor's runtime added to the copy. `js/native.js` holds everything that only applies there; on the web `isNative()` is false and none of it shows.
+
+1. **Reminders.** Settings, Reminders (store app only): a "Workout reminders" switch, then Days (seven segments, Monday first, each with its full day name for screen readers) and Time (a stepper in 30-minute steps; no typing). Default Monday, Wednesday and Friday at 6 pm. The summary line reads "Mon, Wed and Fri at 6:00 PM". Reminders are local notifications scheduled on the phone, one per chosen weekday, so they work without a connection and without a server. Title "Workout Menu", text "Time for your workout. Open the app to see what is suggested for today." If the phone blocks notifications, the switch turns back off and a toast says where to allow them. They are kept per phone and are neither synced nor backed up.
+2. **The web app has no reminder row,** because a web page cannot schedule a notification while it is closed.
+3. **Android back button.** Closes an open sheet first (never the first questions), then goes back a page, and on Workouts leaves the app.
+4. **Backups** are written to a file and offered to the phone's share sheet (Files, Drive, email), because a web view cannot download files.
+5. **No service worker** in the store app; it is updated through the store. The version shown on About is the same `APP_VER`.

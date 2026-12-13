@@ -152,6 +152,9 @@ with sync_playwright() as p:
     sync(B); sync(A); sync(B)
     want = sorted([1781000000000, 1781100000000, 1781200000000, 1781300000000])
     res('two phones edit at once: both workouts end up on both phones and the server', hist(A) == want and hist(B) == want and sorted(e['ts'] for e in DB.rows['u1']['data']['hist'] if not e.get('sample')) == want, (hist(A), hist(B)))
+    A.evaluate("state.theme='dark';state.sex='f';state.small=true;state.fs=1;persist()"); sync(A); sync(B)
+    res('settings not merged one by one still travel: appearance, gender, small plates and text size reach the other phone', B.evaluate("[state.theme,state.sex,state.small,state.fs]") == ['dark', 'f', True, 1], B.evaluate("[state.theme,state.sex,state.small,state.fs]"))
+    res('the other phone takes on the synced appearance and text size at once', B.evaluate("[document.documentElement.dataset.theme,document.documentElement.dataset.fs]") == ['dark', '1'], B.evaluate("[document.documentElement.dataset.theme,document.documentElement.dataset.fs]"))
     w0 = DB.writes; sync(A)
     res('nothing changed: a sync does not write', DB.writes == w0, (w0, DB.writes))
 
@@ -187,6 +190,7 @@ with sync_playwright() as p:
     res('delete all, signed in: the dialog says every phone', 'every phone you are signed in on' in A.inner_text('#panel'), A.inner_text('#panel')[:200])
     A.click('[data-resetok]'); A.wait_for_timeout(300); A.evaluate("closeOv&&closeOv(true)"); sync(A); sync(B)
     res('delete all, signed in: the other phone has no workouts either', hist(A) == [] and hist(B) == [], (hist(A), hist(B)))
+    res('delete all, signed in: settings such as gender are cleared on the other phone too', B.evaluate("state.sex") in (None, '') and B.evaluate("state.theme") in (None, 'auto'), B.evaluate("[state.sex,state.theme]"))
 
     # ---- delete my account ----
     add_workout(A, 1781600000000); sync(A); go(A, 'data'); A.click('[data-delacct]'); A.wait_for_timeout(200)

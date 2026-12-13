@@ -58,7 +58,7 @@ The publishable key is meant to be public; row level security is what protects t
 
 ## 2. Store apps (Capacitor)
 
-The store app is the same web app inside a native shell, with on-device workout reminders, the Android back button and backups through the share sheet (DESIGN.md 4u). The native projects are in `android/` and `ios/`.
+The store app is the same web app inside a native shell, with on-device workout reminders, the Android back button and backups through the share sheet (DESIGN.md 4x). The native projects are in `android/` and `ios/`.
 
 Needs Node 24 or later. After any change to the web app:
 

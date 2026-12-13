@@ -7,7 +7,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.pf){if(d.pf==='warm')state.warm=Math.min(60,Math.max(1,state.warm+ +d.d));else state.rest=Math.min(180,Math.max(5,state.rest+ +d.d));persist();refresh();return}
  if(d.more!==undefined){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">More</h2></div>${X}</div><div class="grp ovl ic"><button class="r act" type="button" data-fb>${ico('mail')}<span class="m"><span class="t">Send feedback</span><span class="s">An idea, a problem or a question</span></span></button><a class="r go" href="#about">${ico('about')}<span class="m"><span class="t">About</span><span class="s">Version ${APP_VER} and credits</span></span></a></div>`;showOv();return}
  if(d.fb!==undefined){fbKind=fbKind||'idea';fbSheet();return}
- /* sign-in and sync (DESIGN.md 4t) */
+ /* sign-in and sync (DESIGN.md 4w) */
  if(d.signin!==undefined){siStep=0;siOnb=onbLock;signInSheet();return}
  if(d.sionb!==undefined){siOnb=false;openOnb(0);return}
  if(d.sisend!==undefined){siSend();return}
