@@ -1294,6 +1294,28 @@ with sync_playwright() as p:
     pg.click('.phd [data-pref="av"]'); pg.wait_for_timeout(200); pg.click('#ov [data-oa="sun"]'); pg.click('[data-prefsave]'); pg.wait_for_timeout(300)
     res('preferences: the icon can be changed', (state(pg).get('ans') or {}).get('av') == 'sun', '')
     b.close()
+# tap targets never overlap (DESIGN.md 4q): every main page, smallest phone, normal and largest text.
+# 1.8.0 put the calendar's Today link under the ⋯ More button, so taps hit the wrong one.
+TAPS = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'taps.js')).read()
+with sync_playwright() as p:
+    for fs in ('0', '2'):
+        b, pg = mk(p, w=320, h=760)
+        for r in ('menu', 'prog', 'lib', 'cal', 'account', 'help', 'prefs', 'data'):
+            go(pg, r); pg.evaluate(f"document.documentElement.dataset.fs='{fs}'"); pg.wait_for_timeout(150)
+            if r == 'cal': pg.click('[data-cm="-1"]'); pg.wait_for_timeout(150)
+            o = pg.evaluate(TAPS)
+            res(f'tap targets: nothing overlaps on {r} at 320 px, text size {fs}', not o, o[:4])
+        b.close()
+    # week list ticks use the schedule's colours: workout, stretching (mobility only), rest (DESIGN.md 4h)
+    b, pg = mk(p)
+    mob = pg.evaluate("Object.keys(S).find(k=>S[k].g==='mobility')")
+    seed(pg, [E('2026-06-08', mob), E('2026-06-10', 'swim')], rd={'2026-06-09': 1}, goal={'main': 'health', 'second': None, 'adj': {}}, goalAt=9, onb=1); go(pg, 'menu')
+    if pg.locator('[data-plexp][aria-expanded=false]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(200)
+    ticks = pg.evaluate("""()=>{const v=n=>{const d=document.createElement('i');d.style.background='var('+n+')';document.body.append(d);const c=getComputedStyle(d).backgroundColor;d.remove();return c};const want={w:v('--ok'),s:v('--acc-3'),z:v('--rest')};
+      return [...document.querySelectorAll('#app .pck.on')].map(e=>{const k=['w','s','z'].find(c=>e.classList.contains(c));return [k||'none',k?getComputedStyle(e).backgroundColor===want[k]:false]})}""")
+    res('week list: every tick is coloured by its kind of day, like the schedule', len(ticks) > 0 and all(ok for _, ok in ticks), ticks)
+    res('week list: a mobility-only day has the stretching colour', any(k == 's' for k, _ in ticks), ticks)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
