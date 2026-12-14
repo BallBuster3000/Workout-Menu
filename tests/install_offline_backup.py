@@ -6,7 +6,8 @@ U='http://localhost:8765/'
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--no-sandbox']);ctx=b.new_context(**p.devices['iPhone 13'],accept_downloads=True);pg=ctx.new_page();pg.on('pageerror',lambda e:print('ERR',e))
     pg.goto(U);pg.wait_for_timeout(800)
-    print('sw',pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>!!r&&!!r.active)"))
+    # wait for the worker to activate (up to 15 s): under load, as when the gate runs scripts in parallel, it takes longer than 0.8 s
+    print('sw',pg.evaluate("Promise.race([navigator.serviceWorker.ready.then(r=>!!r.active),new Promise(r=>setTimeout(()=>r(false),15000))])"))
     m=pg.evaluate("fetch('manifest.webmanifest').then(r=>r.json())");print('manifest ok',m['short_name'],len(m['icons']))
     finish_onb(pg);pg.wait_for_timeout(300)
     # seed 6 workouts 40 days ago

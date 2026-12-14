@@ -260,7 +260,7 @@ const SQ={plq:v=>{plQ=v;const e=document.getElementById('pll');if(e)e.innerHTML=
 const sqLast={};
 ['keyup','compositionend','change','search'].forEach(t=>document.addEventListener(t,ev=>{const el=ev.target,f=el&&SQ[el.id];if(!f||sqLast[el.id]===el.value)return;sqLast[el.id]=el.value;f(el.value)}));
 document.addEventListener('input',ev=>{const el=ev.target;if(el&&SQ[el.id])sqLast[el.id]=el.value},true);
-document.addEventListener('input',ev=>{if(ev.target.id==='oname')onbA.name=ev.target.value;if(onbLock&&!prefQ&&ev.target.closest&&ev.target.closest('.bodyf'))onbA.body=bodyRead();if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
+document.addEventListener('input',ev=>{if(ev.target.id==='oname')onbA.name=ev.target.value;if(onbLock&&!prefQ&&ev.target.closest&&ev.target.closest('.bodyf'))onbA.body=bodyRead();if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;{const nb=panel.querySelector('.onbn [data-ob="1"]');if(nb&&onbLock&&!prefQ)nb.textContent=onbI===onbList().length-1?'Start my plan':'Next'}const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
 function syncUnit(){document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===state.unit))}
 let sw=null;const W=88;
 const closeAll=ex=>document.querySelectorAll('.swc.open').forEach(c=>{if(c!==ex){c.classList.remove('open');c.style.transform=''}});

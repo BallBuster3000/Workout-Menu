@@ -852,7 +852,7 @@ def run_q(pg, picks, age=None, gender=None):
     """answer each question; picks maps a title fragment to option keys; first option otherwise. returns titles seen"""
     seen = []
     for i in range(12):
-        if not pg.locator('#ov .panel [data-ob="1"]').count(): break
+        if not pg.locator('#ov:not([hidden]) .panel [data-ob="1"]').count(): break
         t = pg.inner_text('#ov .panel h2'); seen.append(t)
         if 'About you' in t:
             if age: pg.fill('#oage', str(age))
@@ -973,7 +973,7 @@ with sync_playwright() as p:
         if pg.locator('.panel [data-ou]').count(): break
         if pg.locator('.panel [data-oa]').count(): pg.click('.panel [data-oa]')
         pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(100)
-    pg.click('[data-ou="kg"]'); pg.click('.panel [data-ob="1"]'); pg.wait_for_timeout(250)
+    pg.click('[data-ou="kg"]'); pg.wait_for_timeout(250)   # the measurements are on the About you page itself (1.8.1)
     res('kg chosen in About you: measurements ask kg and cm', pg.inner_text('.bodyf .wt .u') == 'kg' and pg.locator('#bh').count() == 1, '')
     pg.click('[data-hu="ft"]'); pg.wait_for_timeout(150)
     res('height can be switched to ft and in with kg', pg.locator('#bhf').count() == 1 and pg.locator('#bhi').count() == 1 and pg.inner_text('.bodyf .wt .u') == 'kg', '')
@@ -1364,6 +1364,17 @@ with sync_playwright() as p:
     pg.fill('#ov .panel .wv', '135'); pg.click('#ov [data-rxsave]'); pg.wait_for_timeout(250)
     v = pg.evaluate('active.v'); k = next(iter(v), None)
     res('workout weight: a real weight after the note saves and closes the sheet', pg.locator('#ov:not([hidden])').count() == 0 and k and abs(v[k] * 2.20462 - 135) < .1, v)
+    b.close()
+# the last button says Start my plan only on the real last question: typing an age over 40 as a woman adds the menopause question
+with sync_playwright() as p:
+    b, pg = fresh(p, '')
+    for i in range(9):
+        if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
+        pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
+    l0 = pg.inner_text('#ov .panel [data-ob="1"]'); pg.click('#ov .panel [data-og="f"]'); pg.wait_for_timeout(120); pg.fill('#oage', '52'); pg.wait_for_timeout(80)
+    l1 = pg.inner_text('#ov .panel [data-ob="1"]'); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(150)
+    l2 = pg.inner_text('#ov .panel [data-ob="1"]') if 'menopause' in pg.inner_text('#ov .panel h2') else ''
+    res('onboarding: About you says Start my plan, then Next once the menopause question applies, which says Start my plan', [l0, l1, l2] == ['Start my plan', 'Next', 'Start my plan'], [l0, l1, l2])
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
