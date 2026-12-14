@@ -19,15 +19,13 @@ with sync_playwright() as p:
             pg.goto(U + '#account'); pg.evaluate('localStorage.clear()'); pg.goto(U + '#account'); pg.wait_for_timeout(700)
             t = pg.inner_text('#ov .panel') if pg.locator('#ov:not([hidden]) .panel').count() else ''
             res(f'{name} {w}x{h}: question 1 opens full screen on a deep link, with no Skip or close', 'Question 1 of 10' in t and pg.locator('#ov .panel [data-onbskip], #ov .panel [data-close]').count() == 0, t[:60])
-            for i in range(10):
+            for i in range(9):
                 bad = pg.evaluate(BTN)
                 if bad: res(f'{name} {w}x{h}: question {i+1} buttons reachable', False, bad)
                 if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
                 pg.wait_for_timeout(80); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(200)
             res(f'{name} {w}x{h}: About you step buttons reachable', not pg.evaluate(BTN), '')
-            pg.fill('#oname', 'Sam'); pg.click('[data-obbody]'); pg.wait_for_timeout(250)
-            res(f'{name} {w}x{h}: plan step buttons reachable', not pg.evaluate(BTN), '')
-            pg.click('[data-obdone]'); pg.wait_for_timeout(500)
+            pg.fill('#oname', 'Sam'); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(500)
             for h2 in ['account', 'menu', 'cal', 'prog', 'lib', 'history', 'body', 'howrec', 'privacy', 's-full']:
                 pg.evaluate(f"location.hash='{h2}'"); pg.wait_for_timeout(200)
                 tx = pg.inner_text('#app')

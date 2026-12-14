@@ -18,9 +18,13 @@ async function sbToken(){if(!signedIn())return null;if(auth.at&&auth.exp-60000>D
  const r=await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:auth.rt})});
  if(r.status===400||r.status===401||r.status===403){setAuth(null);syncMsg='Signed out. Sign in again to sync.';throw new Error('signed out')}
  if(!r.ok)throw new Error('token '+r.status);setAuth(authFrom(await r.json()));return auth.at}
-async function sendCode(email){const r=await sbFetch('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true})});if(r.status===429)return'wait';return r.ok?'ok':'fail'}
-async function verifyCode(email,code){const r=await sbFetch('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token:code})});if(!r.ok)return false;const j=await r.json();if(!j.access_token||!j.refresh_token)return false;
- setAuth(authFrom(j,email));syncRev=0;LS.set('wm-rev',0);syncAt=0;LS.set('wm-syncat',0);syncMsg='';return true}
+/* Supabase answers a refused request with an error_code; each gets a message that says what to do (DESIGN.md 4w) */
+const SI_ERR={email_address_not_authorized:'Sign-in emails cannot be sent to this address yet. The app’s email sender still needs to be set up (STORE.md, step 5).',over_email_send_rate_limit:'Too many codes were asked for. Wait a minute and try again.',over_request_rate_limit:'Too many codes were asked for. Wait a minute and try again.',signup_disabled:'New accounts are turned off for this app.',email_provider_disabled:'Sign-in by email is turned off for this app.',otp_disabled:'Sign-in by email is turned off for this app.',email_address_invalid:'That email address cannot be used. Check it and try again.',validation_failed:'That email address cannot be used. Check it and try again.',otp_expired:'That code has expired or is not right. Go back and ask for a new one.'};
+async function siErr(r,dflt){let j={};try{j=await r.json()}catch(e){}const c=j.error_code||j.code||'';return SI_ERR[c]||(r.status===429?SI_ERR.over_email_send_rate_limit:/not authori[sz]ed/i.test(j.msg||j.message||'')?SI_ERR.email_address_not_authorized:dflt)}
+async function sendCode(email){const r=await sbFetch('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true})});return r.ok?'ok':await siErr(r,'The code could not be sent. Check the email address and your connection.')}
+async function verifyCode(email,code){const r=await sbFetch('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token:code})});if(!r.ok)return await siErr(r,'That code did not work. Check it, or go back and ask for a new one.');const j=await r.json();if(!j.access_token||!j.refresh_token)return'That code did not work. Check it, or go back and ask for a new one.';
+ siSet(j,email);return true}
+function siSet(j,email){setAuth(authFrom(j,email));syncRev=0;LS.set('wm-rev',0);syncAt=0;LS.set('wm-syncat',0);syncMsg=''}
 async function signOut(){const tok=auth&&auth.at;setAuth(null);syncRev=0;LS.set('wm-rev',0);syncMsg='';try{if(tok)await sbFetch('/auth/v1/logout',{method:'POST'},tok)}catch(e){}}
 async function deleteAccount(){const tok=await sbToken();const r=await sbFetch('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'},tok);if(!r.ok)return false;setAuth(null);syncRev=0;LS.set('wm-rev',0);syncMsg='';return true}
 
@@ -45,7 +49,7 @@ async function syncNow(){if(!signedIn())return false;if(syncBusy){syncAgain=true
  try{for(let i=0;i<4;i++){const tok=await sbToken(),uid=auth.uid;
   const g=await sbFetch('/rest/v1/app_state?select=data,rev&user_id=eq.'+encodeURIComponent(uid),{method:'GET'},tok);if(!g.ok)throw new Error('read '+g.status);
   const row=(await g.json())[0];
-  if(row&&row.rev!==syncRev){const before=JSON.stringify(state);state=mergeRemote(row.data);regCW();if(JSON.stringify(state)!==before){changed=true;PGC=null;PGM=null;PGB=null;LS.set('wm-state',state)}}
+  if(row&&row.rev!==syncRev){const before=JSON.stringify(state);state=tidyState(mergeRemote(row.data));regCW();if(JSON.stringify(state)!==before){changed=true;PGC=null;PGM=null;PGB=null;LS.set('wm-state',state)}}
   const body=JSON.parse(JSON.stringify(state));
   if(row&&JSON.stringify(row.data)===JSON.stringify(body)){syncRev=row.rev;break}
   let w;if(!row)w=await sbFetch('/rest/v1/app_state',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({user_id:uid,data:body,rev:1})},tok);
@@ -61,7 +65,7 @@ function syncRefresh(){const a=document.activeElement;if(!ov.hidden||(a&&/^(INPU
 if(syncOn()){addEventListener('online',()=>syncSoon(0));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(0);else if(syncT)syncNow()})}
 
 /* the sign-in sheet: email, then the code from the email (DESIGN.md 4w) */
-let siEmail='',siStep=0,siOnb=false;
+let siEmail='',siStep=0,siOnb=false,siOnbI=0;
 function signInSheet(msg){const e=siStep===1;panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${e?'Enter the code':'Sign in to sync'}</h2><p class="prx">${e?'We sent a code to '+esc(siEmail)+'. It may take a minute to arrive. Check your spam folder if it does not.':'Your workouts and settings are kept on every phone you sign in on. We email you a code. There is no password.'}</p></div>${siOnb?'':X}</div>`+
  (e?`<p class="lbl">Code from the email</p><input class="fld2" id="sicode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-label="Code from the email">`:`<p class="lbl">Email</p><input class="fld2" id="siemail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-label="Email" value="${esc(siEmail)}">`)+
  `<p class="note" id="simsg" role="status"${msg?'':' hidden'}>${esc(msg||'')}</p><div class="sheetb"><button class="btn" type="button" ${e?'data-siverify':'data-sisend'} disabled>${e?'Sign in':'Send code'}</button>${e?'<button class="btn lt2" type="button" data-siback>Use another email</button>':siOnb?'<button class="btn lt2" type="button" data-sionb>Back to the questions</button>':''}</div>`;
@@ -69,9 +73,18 @@ function signInSheet(msg){const e=siStep===1;panel.innerHTML=`<div class="grab">
 function siNote(t){const n=document.getElementById('simsg');if(n){n.textContent=t;n.hidden=!t}}
 async function siSend(){const f=document.getElementById('siemail'),b=panel.querySelector('[data-sisend]');if(!f||!b)return;siEmail=f.value.trim().toLowerCase();b.disabled=true;siNote('Sending');
  let r='fail';try{r=await sendCode(siEmail)}catch(e){}
- if(r==='ok'){siStep=1;signInSheet();const c=document.getElementById('sicode');if(c)c.focus()}else{b.disabled=false;siNote(r==='wait'?'Too many codes were asked for. Wait a minute and try again.':'The code could not be sent. Check the email address and your connection.')}}
+ if(r==='ok'){siStep=1;signInSheet();const c=document.getElementById('sicode');if(c)c.focus()}else{b.disabled=false;siNote(r==='fail'?'The code could not be sent. Check the email address and your connection.':r)}}
 async function siVerify(){const f=document.getElementById('sicode'),b=panel.querySelector('[data-siverify]');if(!f||!b)return;b.disabled=true;siNote('Signing in');
- let ok=false;try{ok=await verifyCode(siEmail,f.value.replace(/\s/g,''))}catch(e){}
- if(!ok){b.disabled=false;siNote('That code did not work. Check it, or go back and ask for a new one.');return}
+ let ok='That code did not work. Check it, or go back and ask for a new one.';try{ok=await verifyCode(siEmail,f.value.replace(/\s/g,''))}catch(e){ok='The code could not be checked. Check your connection and try again.'}
+ if(ok!==true){b.disabled=false;siNote(ok);return}
  siStep=0;const fromOnb=siOnb;siOnb=false;onbLock=false;closeOv(true);undoToast('Signed in. Syncing your data',null);await syncNow();
- if(fromOnb&&firstRun()){onbA={unit:state.unit||guessUnit()};openOnb(0)}else{if(fromOnb)location.hash='#menu';refresh()}footSync()}
+ siAfter(fromOnb)}
+/* after signing in: an account with data skips the questions; a new one goes back to the question it left, answers kept */
+function siAfter(fromOnb){if(fromOnb&&firstRun()){onbA=onbA||{};if(!onbA.unit)onbA.unit=state.unit||guessUnit();openOnb(siOnbI)}else{if(fromOnb||onbLock){onbLock=false;closeOv(true);location.hash='#menu'}refresh()}footSync()}
+/* a sign-in link (Supabase's default email) lands here as #access_token=… ; read it before the first page is drawn */
+function siFromLink(){const h=location.hash.slice(1);if(!syncOn()||!/(^|&)(access_token|error_description)=/.test(h))return false;const q=new URLSearchParams(h);
+ try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}
+ if(!q.get('access_token')||!q.get('refresh_token')){setTimeout(()=>undoToast('That sign-in link did not work. Ask for a code in Account instead.',null),400);return true}
+ (async()=>{try{const at=q.get('access_token'),r=await sbFetch('/auth/v1/user',{method:'GET'},at);if(!r.ok)throw new Error('user '+r.status);const u=await r.json();
+  siSet({access_token:at,refresh_token:q.get('refresh_token'),expires_in:+q.get('expires_in')||3600,user:u},u.email);undoToast('Signed in. Syncing your data',null);await syncNow();siAfter(onbLock)}
+  catch(e){undoToast('That sign-in link did not work. Ask for a code in Account instead.',null)}})();return true}

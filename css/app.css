@@ -598,11 +598,13 @@ body{padding-left:var(--rail)}
 .hmo{width:calc(100% - 32px);background:none;border:0;font-family:inherit;text-align:left;cursor:pointer;padding:0;align-items:center;min-height:44px;color:var(--mute);margin-bottom:0}.hmo .chev{margin:0 2px 0 6px}.hmo .chev.up{margin-top:4px}.shb .lnk{font-size:calc(15px*var(--fs))}
 .pgd{display:flex;gap:5px;flex:none}.pgd i{width:10px;height:10px;border-radius:50%;background:var(--track)}.pgd i.on{background:var(--acc)}
 .pck{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;font-size:calc(13px*var(--fs));font-weight:600;color:var(--on-acc);margin-right:0;box-sizing:border-box}.pck.on{background:var(--acc);border-color:var(--acc)}
+/* week list ticks use the schedule's day colours (DESIGN.md 4h): workout, stretching, rest */
+.pck.on.w{background:var(--ok);border-color:var(--ok)}.pck.on.s{background:var(--acc-3);border-color:var(--acc-3);color:var(--ink)}.pck.on.z{background:var(--rest);border-color:var(--rest)}
 .nxt{display:inline-block;font-size:calc(13px*var(--fs));font-weight:600;color:var(--acc);background:var(--acc-1);border-radius:6px;padding:1px 6px;vertical-align:2px;margin-left:4px}
 .rkw>.rk{padding-right:52px}.rkw>.rk::after{display:none}.rkw>.sgm{position:absolute;right:14px;top:50%;transform:translateY(-50%);margin:0;font-size:calc(17px*var(--fs));font-weight:600;line-height:1}
 .hero{position:relative}.hsgm{position:absolute;right:14px;top:14px;margin:0;font-size:calc(17px*var(--fs));font-weight:600;line-height:1}
 .whyl{margin:0;padding:12px 16px 12px 34px;display:flex;flex-direction:column;gap:6px;font-size:calc(15px*var(--fs));line-height:1.35}
-.bodyf .r{gap:12px}.bodyf .r>.m{flex:1 1 auto;min-width:88px}.bodyf .wt{flex:none;display:flex;align-items:center;gap:6px;margin:0}.bodyf .wt input{width:88px}
+.bodyf .r{gap:12px;flex-wrap:wrap;row-gap:8px}.bodyf .wt{margin-left:auto}.bodyf .r>.m{flex:1 1 auto;min-width:88px}.bodyf .wt{flex:none;display:flex;align-items:center;gap:6px;margin:0}.bodyf .wt input{width:88px}
 .swb{min-height:32px}.shb .lnk{padding:8px 0;margin:-8px 0}
 body[data-st="0"] .rkn,body[data-st="1"] .rkn,body[data-st="2"] .rkn{display:none}
 body[data-st="0"] .sgm,body[data-st="1"] .sgm{display:none}
@@ -664,7 +666,7 @@ h1.lt+.grp.calg,.lth+.grp.calg{margin-top:16px}
 .calg{padding:16px 8px 12px}
 .calh{display:flex;align-items:center;justify-content:space-between;margin:0 8px 12px}
 .calh b{font-size:calc(17px*var(--fs));font-weight:600}
-.calnav{display:flex;gap:10px}
+.calnav{display:flex;align-items:center;gap:10px;flex:none}.calm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1 1 auto;margin-right:12px}.calm .calt{padding:6px 0 0;text-align:left}
 /* calendar days: every state stays inside the same 40px circle */
 .cells .dy,.cells .dy.today{box-shadow:none;outline:0}
 .cells .dy.z{box-shadow:none}

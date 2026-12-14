@@ -216,12 +216,19 @@ ${c.wonly?'':`${p.s!=null?`<div class="stp"><span>Sets</span><div class="stepper
 <div class="stp"><span>${/sec|min/.test(p.a)?'Time':/\dm\b|\dm$/.test(p.a)?'Distance':'Reps'}</span><div class="stepper"><button type="button" data-st="a" data-d="-1" aria-label="${/sec|min/.test(p.a)?'Less time':/\dm\b|\dm$/.test(p.a)?'Less distance':'Fewer reps'}"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="stA" class="amt" aria-live="polite" data-raw="${esc(p.a)}">${esc(fx(p.a))}</b><button type="button" data-st="a" data-d="1" aria-label="${/sec|min/.test(p.a)?'More time':/\dm\b|\dm$/.test(p.a)?'More distance':'More reps'}"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`}
 ${c.ld?wBlockH():''}
 <div class="sheetb"><button class="btn" type="button" data-rxsave>Save</button>${!c.wonly&&c.def&&cur!==c.def?`<button class="btn lt2" type="button" data-rxreset>Reset to ${c.rx0&&c.rx0!==c.def?'suggested ':''}${esc(dp)}</button>`:''}</div>`;showOv();wHint()}
+/* a typed weight outside 0.25 to 500 kg (0.5 to 1100 lb) is a typo: say so and keep the sheet open, never save it (DESIGN.md 4s) */
+const W_MIN=.25,W_MAX=500,wInRange=kg=>isFinite(kg)&&kg>=W_MIN&&kg<=W_MAX;
+function wCheck(){const c=rxCtx;if(!c||!c.ld)return true;const ins=[...document.querySelectorAll('#ov .panel .wv')];let bad=null;
+ for(const e of ins){const v=String(e.value||'').trim();if(!v||v==='–')continue;const n=num(v);if(isNaN(n)||n===0)continue;if(!wInRange(toKg(n))){bad=e;break}}
+ let note=document.getElementById('wbad');if(!bad){if(note)note.hidden=true;return true}
+ if(!note){note=document.createElement('p');note.id='wbad';note.className='note';note.setAttribute('role','alert');const last=ins[ins.length-1].closest('.stp');last.after(note)}
+ note.textContent='Check the weight: use '+(state.unit==='kg'?'0.25 to 500 kg':'0.5 to 1100 lb')+'.';note.hidden=false;bad.focus();bad.select&&bad.select();return false}
 function saveW(){const c=rxCtx;if(!c||!c.ld)return;rxReadW();
- if(c.he){const e=curEntry();if(!e)return;const k=c.k,kg=c.w.vals.map(v=>{const n=num(v);return isNaN(n)||n<=0?0:Math.round(toKg(n)*100)/100});e.w=e.w||{};
+ if(c.he){const e=curEntry();if(!e)return;const k=c.k,kg=c.w.vals.map(v=>{const n=num(v);return isNaN(n)||n<=0||!wInRange(toKg(n))?0:Math.round(toKg(n)*100)/100});e.w=e.w||{};
   if(c.w.ps){const se=document.getElementById('stS'),ns=se?+se.textContent:kg.length,a=kg.slice(0,ns);if(a.some(x=>x>0)){e.w[k]=Math.max(...a);(e.ws=e.ws||{})[k]=a}else{delete e.w[k];if(e.ws)delete e.ws[k]}}
   else{if(kg[0]>0)e.w[k]=kg[0];else delete e.w[k];if(e.ws)delete e.ws[k]}
   if(wmOf(k)==='each')(e.wm=e.wm||{})[k]='each';else if(e.wm)delete e.wm[k];entryTouch(e,k);return}const s=active&&active.sid===curSid?active:pendObj(curSid),k=c.k;s.ps=s.ps||{};
- const kg=c.w.vals.map(v=>{const n=num(v);return isNaN(n)||n<=0?null:toKg(n)});
+ const kg=c.w.vals.map(v=>{const n=num(v);return isNaN(n)||n<=0||!wInRange(toKg(n))?null:toKg(n)});
  if(c.w.ps){const ns=(()=>{const e=document.getElementById('stS');return e?+e.textContent:kg.length})();const a=kg.slice(0,ns);if(a.some(x=>x))s.v[k]=a;else delete s.v[k];s.ps[k]=true}
  else{if(kg[0])s.v[k]=kg[0];else delete s.v[k];s.ps[k]=false}
  if(active&&s===active)saveActive();else persist()}

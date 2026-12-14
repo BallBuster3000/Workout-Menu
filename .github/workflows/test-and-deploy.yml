@@ -14,27 +14,48 @@ permissions:
   pages: write
   id-token: write
 
+# Tests: a newer push to the same branch or pull request cancels the older run.
+# Deploys never cancel each other (set on the deploy job), so the live app is never half-published.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PLAYWRIGHT_VERSION: '1.60.0'   # pinned, so the browser cache below stays valid
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # pinned with PLAYWRIGHT_VERSION: a new ubuntu-latest can come out before Playwright supports it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/test-and-deploy.yml
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Install Playwright and Chromium
-        run: |
-          pip install playwright
-          python -m playwright install --with-deps chromium
-      - name: Run release gate
+      - name: Static checks first (seconds; stops here on a broken build)
+        run: python tests/run_ci.py --quick
+      # Chromium is about 150 MB; keep it between runs instead of downloading it every time
+      - name: Cache Chromium
+        id: pwcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}-chromium
+      - name: Install Playwright
+        run: pip install "playwright==${PLAYWRIGHT_VERSION}"
+      - name: Install Chromium
+        if: steps.pwcache.outputs.cache-hit != 'true'
+        run: python -m playwright install --with-deps chromium
+      - name: Install Chromium's system libraries (cached browser)
+        if: steps.pwcache.outputs.cache-hit == 'true'
+        run: python -m playwright install-deps chromium
+      - name: Run release gate (browser scripts run in parallel)
         run: python tests/run_ci.py
       - name: Keep screenshots if something failed
         if: failure()
@@ -48,9 +69,12 @@ jobs:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Collect the app files only
@@ -61,9 +85,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      # GitHub can take a moment to list a just-uploaded artifact; without this pause
-      # deploy-pages sometimes reports that none was found.
-      - name: Wait for the upload to register
-        run: sleep 30
+      # GitHub can take a moment to list a just-uploaded artifact. Try at once, and only
+      # if it was not found yet wait and try again (was: always wait 30 s).
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait for the upload to register (only if the first try missed it)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4

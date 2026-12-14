@@ -1,6 +1,6 @@
 """Release gate for Workout Menu. Run from the repository root:  python3 tests/run_ci.py
 Exits 0 only when every check passes. GitHub Actions runs this before each deploy.
-Use --quick to run only the static checks (seconds, no browser)."""
+Use --quick to run only the static checks (seconds, no browser). The browser scripts run in parallel; --serial runs them one at a time."""
 import json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -81,31 +81,57 @@ try:
         m = re.findall(r'cases (\d+) fails (\d+)', out)
         return (int(m[-1][0]), int(m[-1][1])) if m and '\nEXIT ' not in out else None
 
-    out = run('regression.py', 900)
+    # The six browser scripts share only the read-only app server, and each has its own ports (8766 edge cases,
+    # 8767 the Supabase stand-in) and output files, so they run at the same time: the gate takes as long as the
+    # slowest script, not the sum of all of them. --serial runs them one by one (slower, for debugging).
+    import concurrent.futures
+    JOBS = [('regression.py', 900), ('edge_cases.py', 1200), ('personas.py', 600), ('sync_native_a11y.py', 600),
+            ('backup_compat.py', 300), ('install_offline_backup.py', 300)]
+    # A browser that crashes (SIGSEGV under memory pressure on a small CI runner) is not a test failure:
+    # that one script is run again, once. A failed check is never retried.
+    CRASH = re.compile(r'signal=SIGSEGV|signal=SIGBUS|Target crashed|Target page, context or browser has been closed')
+    def timed(job):
+        t0 = time.time(); o = run(*job)
+        if CRASH.search(o):
+            print(f'{job[0]}: the browser crashed, running it again once', flush=True); o = run(*job)
+        return o, round(time.time() - t0)
+    # at most 3 at a time, and no more than the machine has cores: six browsers at once crashed one on a 4-core runner
+    WORKERS = max(1, min(3, os.cpu_count() or 2))
+    # longest first, so the two long scripts start together and the short ones fill in behind
+    JOBS.sort(key=lambda j: -j[1])
+    if '--serial' in sys.argv:
+        done = {j[0]: timed(j) for j in JOBS}
+    else:
+        with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
+            done = dict(zip([j[0] for j in JOBS], ex.map(timed, JOBS)))
+    print('script times (s): ' + ', '.join(f'{k} {v[1]}' for k, v in sorted(done.items(), key=lambda kv: -kv[1][1])), flush=True)
+    outs = {k: v[0] for k, v in done.items()}
+
+    out = outs['regression.py']
     m = re.search(r'ISSUES (\[[\s\S]*)', out)
     check('regression: every page, sheet and workout', bool(m) and m.group(1).strip() == '[]' and '\nEXIT ' not in out,
           (m.group(1)[:600] if m else out[-600:]))
 
-    out = run('edge_cases.py', 1200)
+    out = outs['edge_cases.py']
     s = summary(out)
     check(f'edge cases ({s[0] if s else "?"})', bool(s) and s[1] == 0 and s[0] >= 250,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
-    out = run('personas.py', 600)
+    out = outs['personas.py']
     check('persona walk-through: five people, every main page, a workout done', 'RESULT ALL PASSED' in out,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
-    out = run('sync_native_a11y.py', 600)
+    out = outs['sync_native_a11y.py']
     s = summary(out)
     check(f'sign-in and sync, the store app and text sizes ({s[0] if s else "?"})', bool(s) and s[1] == 0 and s[0] >= 60,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
-    out = run('backup_compat.py', 300)
+    out = outs['backup_compat.py']
     s = summary(out)
     check('backup and stored-data compatibility', bool(s) and s[1] == 0,
           '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
 
-    out = run('install_offline_backup.py', 300)
+    out = outs['install_offline_backup.py']
     check('service worker active', 'sw True' in out, out[-400:])
     check('manifest loads', 'manifest ok Workouts 3' in out, out[-400:])
     check('works offline', 'offline title' in out and 'ERR' not in out, out[-400:])

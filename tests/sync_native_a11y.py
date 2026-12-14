@@ -15,10 +15,10 @@ def res(name, ok, detail=''):
 
 # ---------- a stand-in for Supabase auth and the app_state table ----------
 class DB:
-    users = {}; rows = {}; at = {}; rt = {}; n = itertools.count(1); down = False; refuse_refresh = False; codes = []; writes = 0
+    users = {}; rows = {}; at = {}; rt = {}; n = itertools.count(1); down = False; refuse_refresh = False; codes = []; writes = 0; refuse_email = False
     @classmethod
     def reset(c):
-        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes = {}, {}, {}, {}, False, False, [], 0
+        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes, c.refuse_email = {}, {}, {}, {}, False, False, [], 0, False
     @classmethod
     def session(c, uid):
         k = next(c.n); a, r = f'at-{uid}-{k}', f'rt-{uid}-{k}'; c.at[a] = uid; c.rt[r] = uid
@@ -42,9 +42,11 @@ class SBH(http.server.BaseHTTPRequestHandler):
         if self.headers.get('apikey') != 'test-anon-key': return self.out(401, dict(message='no api key'))
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path; b = self.body() if method in ('POST', 'PATCH') else None
         if p == '/auth/v1/otp' and method == 'POST':
+            # Supabase's built-in sender only mails members of the project's organisation
+            if DB.refuse_email: return self.out(400, dict(code=400, error_code='email_address_not_authorized', msg=f'Email address "{b["email"]}" cannot be used as it is not authorized'))
             DB.codes.append(b['email']); return self.out(200, {})
         if p == '/auth/v1/verify' and method == 'POST':
-            if b.get('token') != '123456' or b.get('type') != 'email': return self.out(403, dict(msg='Token has expired or is invalid'))
+            if b.get('token') != '123456' or b.get('type') != 'email': return self.out(403, dict(code=403, error_code='otp_expired', msg='Token has expired or is invalid'))
             uid = next((k for k, v in DB.users.items() if v == b['email']), None) or f'u{len(DB.users) + 1}'
             DB.users[uid] = b['email']; return self.out(200, DB.session(uid))
         if p == '/auth/v1/token' and q.get('grant_type') == 'refresh_token':
@@ -53,6 +55,8 @@ class SBH(http.server.BaseHTTPRequestHandler):
             return self.out(200, DB.session(uid))
         if p == '/auth/v1/logout': return self.out(204)
         uid = self.uid()
+        if p == '/auth/v1/user' and method == 'GET':
+            return self.out(200, dict(id=uid, email=DB.users[uid])) if uid in DB.users else self.out(401, dict(msg='invalid JWT'))
         if not uid or uid not in DB.users: return self.out(401, dict(message='JWT expired'))
         if p == '/rest/v1/rpc/delete_my_account':
             DB.users.pop(uid, None); DB.rows.pop(uid, None); return self.out(204)
@@ -126,7 +130,7 @@ with sync_playwright() as p:
     A.fill('#siemail', 'Pat@Example.com'); A.click('[data-sisend]'); A.wait_for_timeout(400)
     res('sign-in: the code is asked for, for the lower-case email', DB.codes == ['pat@example.com'] and A.locator('#sicode').count() == 1, DB.codes)
     A.fill('#sicode', '999999'); A.click('[data-siverify]'); A.wait_for_timeout(500)
-    res('sign-in: a wrong code is explained and nothing is signed in', 'did not work' in A.inner_text('#panel') and not A.evaluate('signedIn()'), A.inner_text('#panel')[:200])
+    res('sign-in: a wrong code is explained and nothing is signed in', ('did not work' in A.inner_text('#panel') or 'not right' in A.inner_text('#panel')) and not A.evaluate('signedIn()'), A.inner_text('#panel')[:200])
     A.fill('#sicode', '123456'); A.click('[data-siverify]'); A.wait_for_timeout(1200)
     row = DB.rows.get('u1')
     res('sign-in: phone A uploads its history', A.evaluate('signedIn()') and row and len([e for e in row['data']['hist'] if not e.get('sample')]) == 2, row and row['rev'])
@@ -277,6 +281,47 @@ with sync_playwright() as p:
     res('older data without a text size opens at Standard', pg.evaluate("document.documentElement.dataset.fs") is None, '')
     res('text size: no script errors', not pg.errs, pg.errs); pg.context.close()
     b.close()
+
+# 1.8.1: why sign-in failed for family and friends, and the ways in (DESIGN.md 4w)
+with sync_playwright() as p:
+    b = p.chromium.launch(args=['--no-sandbox'])
+    DB.reset(); DB.refuse_email = True
+    A = page(b); finish_onb(A); go(A, 'account'); A.click('[data-signin]'); A.wait_for_timeout(200)
+    A.fill('#siemail', 'friend@example.com'); A.click('[data-sisend]'); A.wait_for_timeout(500)
+    m = A.inner_text('#simsg')
+    res('sign-in: an address Supabase will not mail says the email sender needs setting up, not "check your connection"', 'email sender' in m and 'connection' not in m, m)
+    DB.refuse_email = False; A.click('[data-sisend]'); A.wait_for_timeout(500); A.fill('#sicode', '000000'); A.click('[data-siverify]'); A.wait_for_timeout(500)
+    m = A.inner_text('#simsg'); res('sign-in: a wrong or old code says so and how to get a new one', 'expired' in m and 'new one' in m, m)
+    A.context.close()
+    # a sign-in link (Supabase's default email) signs the web app in
+    DB.reset(); DB.users['u9'] = 'link@example.com'; s = DB.session('u9')
+    L = page(b); finish_onb(L)
+    L.goto('about:blank'); L.goto(U + f"#access_token={s['access_token']}&refresh_token={s['refresh_token']}&expires_in=3600&token_type=bearer&type=magiclink"); L.wait_for_timeout(1500)
+    res('sign-in link: signs in, syncs, and the token leaves the address bar', L.evaluate('signedIn()') and 'access_token' not in L.url and 'u9' in DB.rows, [L.url, L.evaluate('signedIn()'), list(DB.rows)])
+    L.goto('about:blank'); L.goto(U + '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'); L.wait_for_timeout(800)
+    res('sign-in link: an expired link says so, and the page still opens', 'did not work' in (L.inner_text('#toast') if L.locator('#toast').count() else '') and L.locator('#app h1').count() == 1, L.url)
+    res('sign-in link: no script errors', not L.errs, L.errs); L.context.close()
+    # sync from the very start: About you offers it, and a new account comes back to About you with the answers kept
+    DB.reset(); B = page(b)
+    for i in range(9):
+        if B.locator('#ov .panel [data-oa]').count(): B.click('#ov .panel [data-oa]')
+        B.wait_for_timeout(60); B.click('#ov .panel [data-ob="1"]'); B.wait_for_timeout(120)
+    res('About you: offers Sign in to sync', B.locator('#ov .panel [data-signin]').count() == 1, B.inner_text('#ov h2'))
+    B.fill('#oname', 'Kim'); B.fill('#oage', '34'); B.wait_for_timeout(100)
+    sign_in(B, 'new@example.com')
+    res('About you: after signing in a new account, the questions resume at About you with the answers kept', 'About you' in B.inner_text('#ov h2') and B.input_value('#oname') == 'Kim' and B.input_value('#oage') == '34', B.inner_text('#ov h2'))
+    B.click('#ov .panel [data-ob="1"]'); B.wait_for_timeout(600); sync(B)
+    res('About you: Start my plan after signing in saves the plan and syncs it', B.evaluate('!!state.onb && signedIn()') and (DB.rows.get(next(iter(DB.rows), ''), {}).get('data') or {}).get('onb') == 1, list(DB.rows))
+    res('About you sign-in: no script errors', not B.errs, B.errs); B.context.close()
+    # an existing account signing in from About you skips the rest of the questions
+    DB.reset(); C0 = page(b); finish_onb(C0); go(C0, 'account'); sign_in(C0, 'old@example.com'); add_workout(C0, 1781000000000); sync(C0); C0.context.close()
+    C = page(b)
+    for i in range(9):
+        if C.locator('#ov .panel [data-oa]').count(): C.click('#ov .panel [data-oa]')
+        C.wait_for_timeout(60); C.click('#ov .panel [data-ob="1"]'); C.wait_for_timeout(120)
+    sign_in(C, 'old@example.com')
+    res('About you: signing in to an account with data closes the questions and opens Workouts', C.locator('#ov:not([hidden]) .onbn').count() == 0 and 1781000000000 in hist(C), [C.url, hist(C)])
+    C.context.close(); b.close()
 
 srv.shutdown()
 json.dump(R, open('out/sync_native_a11y.json', 'w'), indent=1)
