@@ -9,8 +9,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.more!==undefined){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">More</h2></div>${X}</div><div class="grp ovl ic"><button class="r act" type="button" data-fb>${ico('mail')}<span class="m"><span class="t">Send feedback</span><span class="s">An idea, a problem or a question</span></span></button><a class="r go" href="#about">${ico('about')}<span class="m"><span class="t">About</span><span class="s">Version ${APP_VER} and credits</span></span></a></div>`;showOv();return}
  if(d.fb!==undefined){fbKind=fbKind||'idea';fbSheet();return}
  /* sign-in and sync (DESIGN.md 4w) */
- if(d.signin!==undefined){siStep=0;siOnb=onbLock;signInSheet();return}
- if(d.sionb!==undefined){siOnb=false;openOnb(0);return}
+ if(d.signin!==undefined){siStep=0;siOnb=onbLock;siOnbI=onbLock?onbI:0;signInSheet();return}
+ if(d.sionb!==undefined){siOnb=false;openOnb(siOnbI);return}
  if(d.sisend!==undefined){siSend();return}
  if(d.siverify!==undefined){siVerify();return}
  if(d.siback!==undefined){siStep=0;signInSheet();return}
@@ -27,7 +27,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.bknag!==undefined){state.backupNag=ymd();persist();refresh();return}
  if(d.restore!==undefined){pendingRestore=null;panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">Restore from a backup</h2><p class="prx">Choose a backup file you saved earlier, or paste its text. You will be asked before anything changes.</p></div>${X}</div><div class="sheetb"><label class="btn" for="rsf">Choose backup file</label><input id="rsf" type="file" accept=".json,application/json,text/plain" hidden></div><textarea class="fld2" id="rst" rows="4" placeholder="Or paste the backup text here" aria-label="Backup text"></textarea><div class="sheetb tight"><button class="btn lt2" type="button" data-rspaste>Use pasted text</button></div><p class="prx" id="rsm" role="status"></p>`;showOv();return}
  if(d.rspaste!==undefined){restoreFrom(document.getElementById('rst').value);return}
- if(d.rsok!==undefined){if(!pendingRestore)return;const next=pendingRestore.apply();next.backupAt=pendingRestore.when?Date.parse(pendingRestore.when)||Date.now():Date.now();pendingRestore=null;state=next;persist();LS.set('wm-active',null);closeOv(true);undoToast('Backup restored',null);setTimeout(()=>location.reload(),600);return}
+ if(d.rsok!==undefined){if(!pendingRestore)return;const next=tidyState(pendingRestore.apply());next.backupAt=pendingRestore.when?Date.parse(pendingRestore.when)||Date.now():Date.now();pendingRestore=null;state=next;persist();LS.set('wm-active',null);closeOv(true);undoToast('Backup restored',null);setTimeout(()=>location.reload(),600);return}
  if(d.reset!==undefined){confirmBox('Delete all your data?',signedIn()?'Every workout, rest day, custom workout, body record, goal, plan and setting will be deleted from this phone, from your account and from every phone you are signed in on. A backup file you saved earlier is not deleted. This cannot be undone.':'Every workout, rest day, custom workout, body record, goal, plan and setting will be deleted from this phone. A backup file you saved earlier is not deleted. This cannot be undone.','Delete everything','data-resetok','Cancel');return}
  if(d.resetok!==undefined){const oc=signedIn(),now=Date.now(),gone=(state.gone||[]).concat(state.hist.map(e=>e.ts),(state.soreLog||[]).map(p=>'sore:'+p.id)),cw={},cex={},body={};if(oc){for(const k in state.cw)cw[k]=Object.assign({},state.cw[k],{del:1});for(const k in state.cex){const c=(state.cex[k]||[]).slice();c[5]=1;cex[k]=c}for(const k in state.body)body[k]={del:1,u:now}}state=Object.assign(wipeData(state),{gone:gone.slice(-3000),cw,cex,body,soreLog:[],sore:{},soreDays:{},sdv:1,soreAt:now,rsAt:now,dv:DATA_V});LS.set('wm-active',null);regCW();persist();closeOv(true);refresh();undoToast('All your data was deleted',null);if(firstRun()){onbBack=null;onbA={unit:state.unit||guessUnit()};openOnb(0)}return}
  if(d.rxe){const cur=rxOf(curSid,d.rxe,d.def,d.ssh);openRx({sid:curSid,k:d.rxe,n:d.n,def:d.def,rx0:d.rx0,cur,ld:d.ld==='1',ssh:d.ssh,wonly:d.wonly==='1'});return}
@@ -36,8 +36,8 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.wm2&&rxCtx){rxReadW();if(document.getElementById('stA'))rxCtx.cur=rxVal();const from=wmOf(rxCtx.k);if(from!==d.wm2){rxCtx.w.vals=rxCtx.w.vals.map(v=>{const n=num(v);return isNaN(n)?v:fmt(conv(n,from,d.wm2))});state.wm[rxCtx.k]=d.wm2;persist()}openRx(rxCtx);return}
  if(d.drx){const i=+d.drx,[k,rx]=draft.items[i];openRx({di:i,n:exName(k),def:exInfo(k)[3],cur:rx});return}
  if(d.st){if(d.st==='s'){const e=document.getElementById('stS');e.textContent=Math.min(20,Math.max(1,+e.textContent+ +d.d))}else{const e=document.getElementById('stA'),r=bump(e.dataset.raw||e.textContent,+d.d);e.dataset.raw=r;e.textContent=fx(r)}return}
- if(d.rxsave!==undefined){setRx(rxVal());return}
- if(d.rxreset!==undefined){setRx(rxCtx.def);return}
+ if(d.rxsave!==undefined){if(!wCheck())return;setRx(rxVal());return}
+ if(d.rxreset!==undefined){if(!wCheck())return;setRx(rxCtx.def);return}
  if(d.tm){const sid0=/^#s-/.test(location.hash)?decodeURIComponent(location.hash.slice(3)):'';if(sid0&&S[sid0]&&!(active&&active.sid===sid0)&&editSid!==sid0){tmAsk={tm:d.tm,rx:d.rx,n:d.n,ssh:d.ssh};confirmBox(active?'Start this workout instead?':'Start this workout?',active?sName(active.sid)+' is in progress and will end without saving. '+sName(sid0)+' starts, then the timer for '+d.n+'.':'The workout starts, then the timer for '+d.n+'. Your sets are logged as you go.','Start workout','data-tmgo','Cancel');panel.querySelector('.btn.red').classList.remove('red');return}const o=timedOf(d.rx,d.n,d.ssh);if(o){o.n=d.n;startTimer(o)}return}
  if(d.tmgo!==undefined&&tmAsk){const a=tmAsk;tmAsk=null;closeOv(true);document.getElementById('start').click();const o=timedOf(a.rx,a.n,a.ssh);if(o){o.n=a.n;startTimer(o)}return}
  if(d.tmexp!==undefined&&tm){tm.mini=false;tmShow();return}

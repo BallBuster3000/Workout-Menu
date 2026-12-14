@@ -4,6 +4,22 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let state=Object.assign({unit:guessUnit(),hist:[],last:{},lastm:{},wm:{},rxo:{},cw:{},cex:{},rd:{},seeded:0,gone:[],lastsets:{},rest:15,warm:10,level:'regular',simple:{},onb:0,ans:null,plan:[],sov:{},lvl:{},showLv:null,body:{}},LS.get('wm-state',{}));
 if(!state.body||typeof state.body!=='object')state.body={};
+/* stored data can be damaged (an old or hand-edited backup, a half-written save, another phone's sync): keep every
+   valid record, drop what cannot be read, and put wrong-typed settings back to their defaults, so no page ever
+   crashes on it (DESIGN.md 4r). Runs on start, after a sync merge and on restore. */
+function tidyState(s){if(!s||typeof s!=='object'||Array.isArray(s))s={};const obj=v=>v&&typeof v==='object'&&!Array.isArray(v),day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(new Date(v+'T12:00:00'));
+ for(const k of['last','lastm','wm','rxo','cw','cex','rd','simple','sov','lvl','body','lastsets','soreDays','tips','dsw','pend','nt'])if(k in s&&!obj(s[k]))s[k]={};
+ for(const k of['plan','gone','never','soreLog'])if(k in s&&!Array.isArray(s[k]))s[k]=[];
+ const okW=v=>typeof v==='number'&&isFinite(v)&&v>=0&&v<=2000;/* kg; no lift or body is heavier */
+ s.hist=(Array.isArray(s.hist)?s.hist:[]).filter(e=>obj(e)&&typeof e.ts==='number'&&isFinite(e.ts)&&day(e.d)&&typeof e.s==='string').map(e=>{if(e.w!=null&&!obj(e.w))e.w={};for(const k in e.w||{})if(!(okW(e.w[k])||(Array.isArray(e.w[k])&&e.w[k].every(okW))))delete e.w[k];if(e.done!=null&&!obj(e.done))e.done={};return e});
+ for(const d in s.body||{}){const b=s.body[d];if(!day(d)||!obj(b)){delete s.body[d];continue}if(b.w!=null&&!(okW(b.w)&&b.w<700))delete b.w;if(b.h!=null&&!(typeof b.h==='number'&&b.h>50&&b.h<260))delete b.h}
+ for(const k in s.cex||{})if(!Array.isArray(s.cex[k]))delete s.cex[k];
+ for(const k in s.cw||{})if(!obj(s.cw[k])||(s.cw[k].items!=null&&!Array.isArray(s.cw[k].items)))delete s.cw[k];
+ for(const k in s.sov||{})if(!Array.isArray(s.sov[k]))delete s.sov[k];
+ if(s.unit!=null&&s.unit!=='kg'&&s.unit!=='lb')s.unit=guessUnit();
+ const n=(k,lo,hi,d)=>{if(k in s&&!(typeof s[k]==='number'&&isFinite(s[k])&&s[k]>=lo&&s[k]<=hi))s[k]=d};n('rest',5,600,15);n('warm',0,60,10);
+ return s}
+state=tidyState(state);
 /* one value, never a range (DESIGN.md §4q): reps take the low end, time and distance the middle */
 const oneRx=r=>typeof r!=='string'?r:r.replace(/(\d+)\s*[-–]\s*(\d+)(\s*)(min|sec|s\b|m\b)?/g,(_,a,b,sp,u)=>{a=+a;b=+b;if(!u)return String(Math.min(a,b))+sp;const m0=(a+b)/2,st=u==='m'?25:m0<10?1:5,mid=Math.round(m0/st)*st;return mid+sp+u});
 function oneAll(){const fixIt=it=>{if(Array.isArray(it)){if(typeof it[2]==='string')it[2]=oneRx(it[2])}else if(it&&it.items)it.items.forEach(fixIt)};
@@ -28,7 +44,7 @@ const MEMO=new Map(),memo=(k,f)=>{let v=MEMO.get(k);if(v===undefined){if(MEMO.si
 const fmtDay=s=>{const t=ymd();return memo('f'+s+t,()=>{const dd=dayDiff(s,t);if(dd===0)return'Today';if(dd===1)return'Yesterday';return pday(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',...(s.slice(0,4)!==t.slice(0,4)?{year:'numeric'}:{})})})};
 const KG=2.20462;
 const num=x=>{const v=parseFloat(String(x).replace(',','.').replace(/[^0-9.\-]/g,''));return isNaN(v)||v<0?NaN:v};
-const show=kg=>{if(kg==null||isNaN(kg))return'';const v=state.unit==='kg'?kg:kg*KG;return String(Math.round(v*10)/10)};
+const show=kg=>{if(kg==null||!isFinite(kg))return'';const v=state.unit==='kg'?kg:kg*KG;return String(Math.round(v*10)/10)};
 const toKg=v=>state.unit==='kg'?v:v/KG;
 /* appearance: Device follows the phone, Light and Dark are fixed, By time is light from 7:00 to 19:00 and dark otherwise (DESIGN.md 4t) */
 function themeNow(){const t=state.theme||'auto',h=new Date().getHours();return t==='time'?(h>=7&&h<19?'light':'dark'):t==='light'||t==='dark'?t:''}

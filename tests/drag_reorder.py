@@ -17,11 +17,11 @@ with sync_playwright() as p:
         for k in range(1,n+1):T('touchMove',x+dx*k/n,y+dy*k/n);pg.wait_for_timeout(25)
         if shot:pg.screenshot(path=shot)
         T('touchEnd');pg.wait_for_timeout(600)
-    pg.goto(U+'#s-full');pg.reload();pg.wait_for_timeout(500)
+    pg.goto('about:blank');pg.goto(U+'#s-full');pg.wait_for_timeout(500)
     print(names()[:5])
     drag(0,230,shot='out/dg_mid.png');print('down 2:',names()[:5])
     drag(2,-230);print('back up:',names()[:5])
-    pg.goto(U+'#s-lower-glute');pg.reload();pg.wait_for_timeout(500)
+    pg.goto('about:blank');pg.goto(U+'#s-lower-glute');pg.wait_for_timeout(500)
     pg.evaluate("scrollTo(0,300)");pg.wait_for_timeout(200)
     print(names())
     # move Calf Raises (idx4) to end, sliding right to join group

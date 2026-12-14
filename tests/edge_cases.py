@@ -1340,6 +1340,31 @@ with sync_playwright() as p:
     res('Preferences, About you: no measurement fields (they live on Body)', pg.locator('#ov .bodyf').count() == 0, '')
     res('onboarding: no script errors', not pg.errs if hasattr(pg, 'errs') else True, getattr(pg, 'errs', ''))
     b.close()
+# damaged stored data never crashes a page; a typo weight is never saved (found by tests/hammer.py, 1.8.1)
+with sync_playwright() as p:
+    BADS = {'workouts not a list': '{"onb":1,"dv":3,"hist":"x"}',
+            'junk workout rows': '{"onb":1,"dv":3,"hist":[null,1,{"ts":"x"},{"ts":1,"d":"2026-13-45","s":"nope"},{"ts":1781000000000,"d":"2026-06-09","s":"full","w":{"squat":80},"done":{}}]}',
+            'an absurd weight': '{"onb":1,"dv":3,"hist":[{"ts":1781000000000,"d":"2026-06-09","s":"full","w":{"squat":1e308,"rdl":60},"done":{}}]}',
+            'wrong-typed settings': '{"onb":1,"dv":3,"rest":"abc","warm":-5,"unit":"stone","plan":"x","rd":[],"body":{"bad":1,"2026-06-01":{"w":-3,"h":5000}},"hist":[]}'}
+    for name, raw in BADS.items():
+        b, pg = fresh(p, '', pre=None); pg.evaluate("s=>localStorage.setItem('wm-state',s)", raw); pg.goto('about:blank'); pg.goto(U); pg.wait_for_timeout(500)
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        for r in ('menu', 'prog', 'cal', 'data', 'account', 'body'): go(pg, r, 200)
+        leak = re.search(r'\bNaN\b|\bundefined\b|\bInfinity\b', txt(pg))
+        res(f'damaged stored data ({name}): every page opens, no script error or Infinity', not errs and not leak and pg.locator('#app h1').count() == 1, errs[:2] or (leak and leak.group(0)))
+        b.close()
+    b, pg = fresh(p, '', pre={'onb': 1, 'dv': 3, 'hist': [None, {'ts': 1781000000000, 'd': '2026-06-09', 's': 'full', 'w': {'squat': 80, 'rdl': 1e308}, 'done': {}}]})
+    st = state(pg)
+    res('damaged stored data: good workouts and weights are kept, broken ones dropped', len(st['hist']) == 1 and st['hist'][0]['w'] == {'squat': 80}, st['hist'])
+    b.close()
+    b, pg = mk(p); seed(pg, None, unit='lb'); pg.goto('about:blank'); pg.goto(U + '#s-full'); pg.wait_for_timeout(400); pg.click('#start'); pg.wait_for_timeout(300)
+    pg.locator('[data-rxe][data-ld]').first.click(); pg.wait_for_timeout(250)
+    pg.fill('#ov .panel .wv', '99999'); pg.click('#ov [data-rxsave]'); pg.wait_for_timeout(200)
+    res('workout weight: 99999 lb is refused with a note, and the sheet stays open', pg.locator('#ov:not([hidden]) #wbad:not([hidden])').count() == 1 and '0.5 to 1100 lb' in pg.inner_text('#wbad'), '')
+    pg.fill('#ov .panel .wv', '135'); pg.click('#ov [data-rxsave]'); pg.wait_for_timeout(250)
+    v = pg.evaluate('active.v'); k = next(iter(v), None)
+    res('workout weight: a real weight after the note saves and closes the sheet', pg.locator('#ov:not([hidden])').count() == 0 and k and abs(v[k] * 2.20462 - 135) < .1, v)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
