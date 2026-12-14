@@ -763,3 +763,35 @@ h1.lt+p.sub+.grp,h1.lt+p.note+.grp{margin-top:16px!important}
 .cells .dy{padding:4px;background-clip:content-box}
 .cells .dy.today,.cells .dy.today.w,.cells .dy.today.s,.cells .dy.today.z{box-shadow:inset 0 0 0 2px var(--acc)}
 .cells .dy .srd{top:2px;left:calc(50% + 7px)}
+/* ---------- Account and the pages under it (DESIGN.md 4y) ---------- */
+/* a round back button on the left and the page title centred in the top bar, like a phone's settings */
+.subp .back.bc{width:44px;height:44px;padding:0;margin:2px 0;justify-content:center;border-radius:50%;background:var(--grp);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.08);position:relative}
+.subp .back.bc span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.subp .back.bc::before{display:none}
+.subp #ttl{opacity:1}
+.subp #app>h1.lt{height:0;overflow:hidden;margin:0;padding:0;border:0}
+.subp #app>h1.lt+*{margin-top:8px}
+/* plain outline icons, no tiles; short rows with the value on the right */
+.acct .ri,.subp .ri{width:26px;height:26px;background:none;border-radius:0;color:var(--ink)}
+.acct .ri svg,.subp .ri svg{width:22px;height:22px;stroke-width:1.6}
+.acct .grp.ic>.r,.subp .grp.ic>.r{min-height:54px;background:var(--grp)}
+.acct .grp .r .v{color:var(--mute);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .grp.acp{margin-top:16px}
+.acct .prof .s{font-size:calc(15px*var(--fs));color:var(--mute)}
+/* an action that adds something: accent + and label, no chevron */
+.r.addr .ri{color:var(--acc)}.r.addr .t{color:var(--acc)}.r.addr::after{display:none}
+.note.foot{text-align:left;margin:24px 16px 8px;color:var(--mute)}
+/* sheets opened from these pages: round close button on the left, centred title, white cards on the grey sheet */
+.subp .panel:not(.fs),.acct .panel:not(.fs){background:var(--bg)}
+.subp .panel:not(.fs) .ph,.acct .panel:not(.fs) .ph{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin-bottom:8px}
+.subp .panel:not(.fs) .ph>.x,.acct .panel:not(.fs) .ph>.x{grid-column:1;grid-row:1;width:40px;height:40px;background:var(--grp);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.08)}
+.subp .panel:not(.fs) .ph>:not(.x),.acct .panel:not(.fs) .ph>:not(.x){grid-column:2;grid-row:1;text-align:center;min-width:0}
+.subp .panel:not(.fs) .ph h2,.acct .panel:not(.fs) .ph h2{font-size:calc(18px*var(--fs))}
+.subp .panel:not(.fs) .grp,.acct .panel:not(.fs) .grp{background:var(--grp)!important}
+.subp .panel:not(.fs) .grp .r,.acct .panel:not(.fs) .grp .r{background:transparent}
+.subp .panel:not(.fs) .bodyf+.grp,.subp .panel:not(.fs) .grp+.bodyf{margin-top:12px}
+/* the close button sits on the title line; a subtitle runs the full width under it */
+.subp .panel:not(.fs) .ph,.acct .panel:not(.fs) .ph{align-items:start}
+.subp .panel:not(.fs) .ph>:not(.x),.acct .panel:not(.fs) .ph>:not(.x){grid-column:1/-1}
+.subp .panel:not(.fs) .ph h2,.acct .panel:not(.fs) .ph h2{padding:0 48px;min-height:40px;display:flex;align-items:center;justify-content:center}
+.subp .panel:not(.fs) .ph>.x,.acct .panel:not(.fs) .ph>.x{position:relative;z-index:1}

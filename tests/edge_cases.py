@@ -1376,6 +1376,52 @@ with sync_playwright() as p:
     l2 = pg.inner_text('#ov .panel [data-ob="1"]') if 'menopause' in pg.inner_text('#ov .panel h2') else ''
     res('onboarding: About you says Start my plan, then Next once the menopause question applies, which says Start my plan', [l0, l1, l2] == ['Start my plan', 'Next', 'Start my plan'], [l0, l1, l2])
     b.close()
+# ---------- Account and its pages look like a phone's settings; sheets expand when pushed up (DESIGN.md 4y, 4l) ----------
+with sync_playwright() as p:
+    b, pg = mk(p)
+    go(pg, 'account')
+    subs = pg.locator('#app .grp.ic .r .s').count()
+    foot = pg.locator('#app .note.foot').inner_text() if pg.locator('#app .note.foot').count() else ''
+    ver = pg.evaluate('APP_VER')
+    res('account: rows in the cards are one line (title, value, chevron), with the version at the foot', subs == 0 and foot == 'Workout Menu ' + ver, [subs, foot])
+    res('account: the Account page keeps its large title and no round back button', pg.locator('.back.bc').count() == 0 and not pg.evaluate("document.body.classList.contains('subp')"), '')
+    for hh, t in (('body', 'Body'), ('settings', 'Settings'), ('data', 'Data and privacy'), ('settings-general', 'General'), ('privacy', 'Privacy and safety')):
+        go(pg, hh, 400)
+        bc = pg.locator('#nav .back.bc'); ttl = pg.locator('#ttl')
+        ok = bc.count() == 1 and bc.get_attribute('aria-label', timeout=1000).startswith('Back to ') and ttl.inner_text().strip() == t and float(ttl.evaluate('e=>getComputedStyle(e).opacity')) > .9
+        bb = bc.bounding_box() if bc.count() else None
+        res(f'account pages: {hh} has a round back button and its title centred in the top bar', ok and bb and abs(bb['width'] - bb['height']) < 1 and bb['width'] >= 44, [bc.count(), ttl.inner_text(), bb])
+    go(pg, 'lib'); res('account pages: other pages keep the normal top bar', not pg.evaluate("document.body.classList.contains('subp')"), '')
+    go(pg, 'body', 400)
+    res('body: the weight unit switch is on the page, not in the top bar', pg.locator('#useg').is_hidden() and pg.locator('#app .choice [data-u]').count() == 2, '')
+    pg.click('#app .choice [data-u="kg"]'); pg.wait_for_timeout(200); u1 = pg.evaluate('state.unit')
+    pg.click('#app .choice [data-u="lb"]'); pg.wait_for_timeout(200); u2 = pg.evaluate('state.unit')
+    res('body: the unit switch on the page changes the weight unit', [u1, u2] == ['kg', 'lb'] and pg.locator('#app .choice [data-u="lb"]').get_attribute('aria-pressed') == 'true', [u1, u2])
+    res('body: Add measurements is an action row with a +', pg.locator('#app .r.addr[data-bopen] svg').count() == 1, '')
+    res('account pages: no script errors', not pg.errs, pg.errs)
+    b.close()
+    # pushing up anywhere in a sheet that has more to show expands it; pulling down returns it, then closes
+    b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': 320, 'height': 568}, has_touch=True, is_mobile=True)
+    pg = ctx.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); finish_onb(pg)
+    go(pg, 'body', 400); pg.click('[data-bopen]'); pg.wait_for_timeout(400)
+    drag = """async([y0,y1,x])=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const p=document.querySelector('.panel'),r=p.getBoundingClientRect(),el=document.elementFromPoint(x,r.top+y0)||p;
+      const T=y=>new Touch({identifier:1,target:el,clientX:x,clientY:r.top+y});
+      el.dispatchEvent(new TouchEvent('touchstart',{touches:[T(y0)],changedTouches:[T(y0)],bubbles:true,cancelable:true}));
+      for(let i=1;i<=8;i++){const y=y0+(y1-y0)*i/8;el.dispatchEvent(new TouchEvent('touchmove',{touches:[T(y)],changedTouches:[T(y)],bubbles:true,cancelable:true}));await w(40)}
+      el.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[T(y1)],bubbles:true,cancelable:true}))}"""
+    taller = pg.evaluate("(()=>{const p=document.querySelector('.panel');return p.scrollHeight>p.clientHeight+4})()")
+    pg.evaluate(drag, [140, 20, 300]); pg.wait_for_timeout(450)
+    full = pg.evaluate("document.querySelector('.panel').classList.contains('full')")
+    res('sheets: pushing up in the middle of a sheet with more to show expands it to full height', taller and full, [taller, full])
+    pg.evaluate(drag, [20, 90, 300]); pg.wait_for_timeout(450)
+    closed_early = pg.locator('#ov').is_hidden()
+    back = not pg.evaluate("document.querySelector('.panel').classList.contains('full')") and pg.locator('#ov').is_visible()
+    res('sheets: pulling down a little from full height returns it to normal height', back and not closed_early, closed_early)
+    pg.evaluate(drag, [20, 300, 300]); pg.wait_for_timeout(600)
+    res('sheets: pulling down further closes it', pg.locator('#ov').is_hidden(), '')
+    res('sheets: no script errors while dragging', not pg.errs, pg.errs)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
