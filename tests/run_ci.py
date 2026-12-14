@@ -87,12 +87,22 @@ try:
     import concurrent.futures
     JOBS = [('regression.py', 900), ('edge_cases.py', 1200), ('personas.py', 600), ('sync_native_a11y.py', 600),
             ('backup_compat.py', 300), ('install_offline_backup.py', 300)]
+    # A browser that crashes (SIGSEGV under memory pressure on a small CI runner) is not a test failure:
+    # that one script is run again, once. A failed check is never retried.
+    CRASH = re.compile(r'signal=SIGSEGV|signal=SIGBUS|Target crashed|Target page, context or browser has been closed')
     def timed(job):
-        t0 = time.time(); o = run(*job); return o, round(time.time() - t0)
+        t0 = time.time(); o = run(*job)
+        if CRASH.search(o):
+            print(f'{job[0]}: the browser crashed, running it again once', flush=True); o = run(*job)
+        return o, round(time.time() - t0)
+    # at most 3 at a time, and no more than the machine has cores: six browsers at once crashed one on a 4-core runner
+    WORKERS = max(1, min(3, os.cpu_count() or 2))
+    # longest first, so the two long scripts start together and the short ones fill in behind
+    JOBS.sort(key=lambda j: -j[1])
     if '--serial' in sys.argv:
         done = {j[0]: timed(j) for j in JOBS}
     else:
-        with concurrent.futures.ThreadPoolExecutor(len(JOBS)) as ex:
+        with concurrent.futures.ThreadPoolExecutor(WORKERS) as ex:
             done = dict(zip([j[0] for j in JOBS], ex.map(timed, JOBS)))
     print('script times (s): ' + ', '.join(f'{k} {v[1]}' for k, v in sorted(done.items(), key=lambda kv: -kv[1][1])), flush=True)
     outs = {k: v[0] for k, v in done.items()}
