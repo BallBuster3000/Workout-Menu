@@ -1,5 +1,6 @@
 /* Workout Menu: Taps, changes and keyboard events. */
 /* ---------- events for new features ---------- */
+function onbFinish(){const bo=onbA.body||{},ba=onbA.bodyAsk;delete onbA.body;delete onbA.bodyAsk;if(Object.keys(bo).length)bodySave(ymd(),Object.assign({},bo));state.bodyAsk=ba!=null?ba:state.bodyAsk!==false;state.bodyAt=Date.now();const r=buildPlan(onbA);onbA.goal=onbA.goals[0];state.ans=onbA;state.plan=r.plan;state.lvl=state.lvl||{};for(const id in r.simple)state.lvl[id]=Math.max(1,(S[id].lv||2)-1);if(Object.keys(r.simple).length)state.showLv=true;state.level=onbA.level==='new'?'new':'regular';state.goal={main:{strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'}[onbA.goal]||'fit',second:({strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'})[onbA.goals[1]]||null,adj:{}};state.goalAt=Date.now();if(onbA.unit){state.unit=onbA.unit;syncUnit()}if(onbA.sex)state.sex=onbA.sex;else delete state.sex;if(onbA.name!=null)state.name=cleanName(onbA.name);delete onbA.name;state.onb=1;onbLock=false;persist();closeOv(true);{const t=onbBack||'menu';onbBack=null;if(location.hash==='#'+t)refresh();else location.hash=t}}
 document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
  if(remTap(d))return;
  if(d.fs!==undefined){state.fs=+d.fs;applyFs();persist();refresh();return}
@@ -120,8 +121,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(b.hasAttribute('data-bdelok')){state.body=state.body||{};state.body[bodyDate]={del:1,u:Date.now()};persist();closeOv();refresh();undoToast('Deleted the measurements',null);return}
  if(b.hasAttribute('data-bnag')){state.bodyNag=ymd();persist();refresh();return}
  if(d.bask){state.bodyAsk=d.bask==='1';state.bodyAt=Date.now();persist();refresh();return}
- if(b.hasAttribute('data-obask')){b.setAttribute('aria-checked',b.getAttribute('aria-checked')==='true'?'false':'true');return}
- if(b.hasAttribute('data-obskip')||b.hasAttribute('data-obbody')){const fn=document.getElementById('fname');if(fn)state.name=cleanName(fn.value);const ask=document.querySelector('[data-obask]');state.bodyAsk=!!ask&&ask.getAttribute('aria-checked')==='true'&&b.hasAttribute('data-obbody');state.bodyAt=Date.now();if(b.hasAttribute('data-obbody')){const o=bodyRead();if(Object.keys(o).length)bodySave(ymd(),o);else state.bodyAsk=ask&&ask.getAttribute('aria-checked')==='true'}persist();openOnb(onbList().length+1);return}
+ if(b.hasAttribute('data-obask')){const on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',on?'true':'false');onbA.bodyAsk=on;return}
  if(d.sg){openSg(d.sg);return}
  if(d.sgsw){openSgSw(d.sgsw);return}
  if(d.sgnt||d.sgto){const id=d.sgnt||d.sgfrom,t=ymd();state.nt={[t]:[...new Set([...hidT(),id])]};persist();closeOv(true);if(d.sgto)location.hash='s-'+d.sgto;else refresh();return}
@@ -175,7 +175,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.og||d.ou){if(d.og)onbA.sex=onbA.sex===d.og?undefined:d.og;else{onbA.unit=d.ou;if(!prefQ&&state.unit!==d.ou){state.unit=d.ou;persist()}}if(onbA.sex==null)delete onbA.sex;rr();return}
  if(d.oa){const q=prefQ||onbList()[onbI];if(q.multi){let v=onbA[q.k]||[];if(d.oa==='none')v=v.includes('none')?[]:['none'];else{v=v.filter(x=>x!=='none');v=v.includes(d.oa)?v.filter(x=>x!==d.oa):v.concat(d.oa);if(q.max&&v.length>q.max)v=v.slice(-q.max)}onbA[q.k]=v}else{onbA[q.k]=d.oa;if(q.theme){state.theme=d.oa;applyTheme();persist()}}rr();return}
  if(d.ob){openOnb(Math.max(0,onbI+ +d.ob));return}
- if(d.obdone!==undefined){const r=buildPlan(onbA);onbA.goal=onbA.goals[0];state.ans=onbA;state.plan=r.plan;state.lvl=state.lvl||{};for(const id in r.simple)state.lvl[id]=Math.max(1,(S[id].lv||2)-1);if(Object.keys(r.simple).length)state.showLv=true;state.level=onbA.level==='new'?'new':'regular';state.goal={main:{strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'}[onbA.goal]||'fit',second:({strength:'muscle',lean:'lean',lose:'lose',fit:'fit',move:'move',health:'health'})[onbA.goals[1]]||null,adj:{}};state.goalAt=Date.now();if(onbA.unit){state.unit=onbA.unit;syncUnit()}if(onbA.sex)state.sex=onbA.sex;else delete state.sex;if(onbA.name!=null)state.name=cleanName(onbA.name);delete onbA.name;state.onb=1;onbLock=false;persist();closeOv(true);{const t=onbBack||'menu';onbBack=null;if(location.hash==='#'+t)refresh();else location.hash=t}return}
+ if(d.obdone!==undefined){onbFinish();return}
  if(d.logw){const k=d.logw;if(!active){openPre=k;openK=k;refresh()}const e=document.querySelector(`input[data-w="${k}"]`);if(e){e.scrollIntoView({block:'center'});e.focus()}return}
  if(d.edit!==undefined){editSid=curSid;refresh();return}
  if(d.edone!==undefined){editSid=null;refresh();return}
@@ -260,7 +260,7 @@ const SQ={plq:v=>{plQ=v;const e=document.getElementById('pll');if(e)e.innerHTML=
 const sqLast={};
 ['keyup','compositionend','change','search'].forEach(t=>document.addEventListener(t,ev=>{const el=ev.target,f=el&&SQ[el.id];if(!f||sqLast[el.id]===el.value)return;sqLast[el.id]=el.value;f(el.value)}));
 document.addEventListener('input',ev=>{const el=ev.target;if(el&&SQ[el.id])sqLast[el.id]=el.value},true);
-document.addEventListener('input',ev=>{if(ev.target.id==='oname')onbA.name=ev.target.value;if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
+document.addEventListener('input',ev=>{if(ev.target.id==='oname')onbA.name=ev.target.value;if(onbLock&&!prefQ&&ev.target.closest&&ev.target.closest('.bodyf'))onbA.body=bodyRead();if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
 function syncUnit(){document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===state.unit))}
 let sw=null;const W=88;
 const closeAll=ex=>document.querySelectorAll('.swc.open').forEach(c=>{if(c!==ex){c.classList.remove('open');c.style.transform=''}});

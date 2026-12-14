@@ -173,10 +173,6 @@ function openBody(ds){ds=ds||ymd();bodyDate=ds;const ex=(state.body||{})[ds],v=e
 <div class="grp ovl"><label class="r"><span class="m"><span class="t">Date</span></span><input class="hdate" type="date" id="bd" value="${esc(ds)}" max="${ymd()}"></label></div>${bodyFields(v,v.h||(hl&&hl.v))}
 <p class="note" id="berr" style="margin:8px 4px 0" hidden>Enter at least one measurement.</p>
 <div class="sheetb"><button class="btn" type="button" data-bsave>Save</button></div>${ex&&!ex.del?'<div class="grp ovl" style="margin-top:12px"><button class="r rd" type="button" data-bdel>Delete this entry</button></div>':''}`;showOv();bodyInit=bodySnap()}
-function openOnbBody(){onbLock=true;const hl=bodyLast('h'),wl=bodyLast('w');
- panel.innerHTML=`<div class="ph"><div><p class="prx">Optional</p><h2 id="ovt">Measurements</h2><p class="prx">Weight and height are optional. You can add them later in Account.</p></div></div><div class="obar"><i style="width:100%"></i></div>
-<div class="obs">${bodyFields(wl?{w:wl.v}:{},hl&&hl.v)}<div class="grp ovl" style="margin-top:12px"><div class="r"><span class="m"><span class="t">Weekly weight check-in</span><span class="s">A reminder on Workouts once a week</span></span><button type="button" class="sw" role="switch" aria-checked="${state.bodyAsk!==false}" data-obask aria-label="Weekly weight check-in"></button></div></div></div>
-<div class="sheetb onbn"><button class="btn lt2" type="button" data-ob="-1">Back</button><button class="btn lt2" type="button" data-obskip>Skip</button><button class="btn" type="button" data-obbody>Next</button></div>`;showOv('fs');bodyInit=bodySnap()}
 function vBody(){const L=bodyL(),u=state.unit;let h='<h1 class="lt">Body</h1>';
  if(!L.length){h+=`<p class="sub">Log your weight, height and other measurements to see how they change over time.</p><div class="grp" style="margin-top:12px"><button class="r act" type="button" data-bopen><span class="m">Add measurements</span></button></div>`}
  else{const lw=bodyLast('w'),old=lw&&L.filter(([d,v])=>v.w>0&&d<=ymd(new Date(pday(lw.d)-28*864e5))).pop(),lh=bodyLast('h');

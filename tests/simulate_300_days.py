@@ -113,7 +113,7 @@ with sync_playwright() as p:
             if pg.locator('#bh').count(): pg.fill('#bh', h)
             pg.fill('#bw', w)
             if pg.locator('[data-obask]').count() and pg.locator('[data-obask]').first.get_attribute('aria-checked') != 'true': pg.locator('[data-obask]').first.click()
-            pg.click('[data-obbody]'); pg.wait_for_timeout(100)
+            if pg.locator('[data-obbody]').count(): pg.click('[data-obbody]'); pg.wait_for_timeout(100)
             pg.locator('[data-obdone]').click()
             if PERSONA == 'antoine':
                 pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.goal={main:'muscle',second:'move',adj:{}};s.goalAt=Date.now();localStorage.setItem('wm-state',JSON.stringify(s))}")
