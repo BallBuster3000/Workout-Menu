@@ -6,6 +6,9 @@
 const syncOn=()=>!!(typeof SUPA_URL==='string'&&SUPA_URL&&typeof SUPA_KEY==='string'&&SUPA_KEY);
 let auth=LS.get('wm-auth',null),syncRev=LS.get('wm-rev',0),syncAt=LS.get('wm-syncat',0),syncMsg='',syncBusy=false,syncAgain=false,syncT=null,syncErr=false;
 const signedIn=()=>syncOn()&&!!(auth&&auth.uid&&auth.rt);
+/* Postgres stores jsonb with its keys re-sorted, so the server's copy never matches this phone's as plain text:
+   compare with every object's keys sorted, or each sync would write and redraw for nothing */
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,k)=>(o[k]=x[k],o),{}):x);
 const sbUrl=p=>SUPA_URL.replace(/\/+$/,'')+p;
 function setAuth(a){auth=a;LS.set('wm-auth',a)}
 async function sbFetch(p,o,tok){/* the key goes in apikey; Authorization carries the person's token, or a legacy anon key (a JWT). A publishable key is not a token and is never sent as one */
@@ -24,7 +27,7 @@ async function siErr(r,dflt){let j={};try{j=await r.json()}catch(e){}const c=j.e
 async function sendCode(email){const r=await sbFetch('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true})});return r.ok?'ok':await siErr(r,'The code could not be sent. Check the email address and your connection.')}
 async function verifyCode(email,code){const r=await sbFetch('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token:code})});if(!r.ok)return await siErr(r,'That code did not work. Check it, or go back and ask for a new one.');const j=await r.json();if(!j.access_token||!j.refresh_token)return'That code did not work. Check it, or go back and ask for a new one.';
  siSet(j,email);return true}
-function siSet(j,email){setAuth(authFrom(j,email));syncRev=0;LS.set('wm-rev',0);syncAt=0;LS.set('wm-syncat',0);syncMsg=''}
+function siSet(j,email){setAuth(authFrom(j,email));if(state.rsAt){state.rsAt=0;LS.set('wm-state',state)}/* a Delete all made before signing in was for this phone only: it must not wipe the account */syncRev=0;LS.set('wm-rev',0);syncAt=0;LS.set('wm-syncat',0);syncMsg=''}
 async function signOut(){const tok=auth&&auth.at;setAuth(null);syncRev=0;LS.set('wm-rev',0);syncMsg='';try{if(tok)await sbFetch('/auth/v1/logout',{method:'POST'},tok)}catch(e){}}
 async function deleteAccount(){const tok=await sbToken();const r=await sbFetch('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'},tok);if(!r.ok)return false;setAuth(null);syncRev=0;LS.set('wm-rev',0);syncMsg='';return true}
 
@@ -33,8 +36,9 @@ async function deleteAccount(){const tok=await sbToken();const r=await sbFetch('
    single settings take the server's value. Older data is upgraded first. */
 function mergeRemote(d){d=d||{};if((d.dv||0)<DATA_V)d=wipeData(d);
  /* every field not merged below takes the server's value (gender, appearance, progression steps and so on), so a new phone gets them all;
-    after Delete all on another phone (a newer rsAt on the server) the server's wiped copy wins outright */
- const base=(d.rsAt||0)>(state.rsAt||0)?Object.assign({},d):Object.assign({},state,d);
+    after Delete all on another phone (a newer rsAt on the server) the server's wiped copy wins outright, and after
+    Delete all on this phone this phone's wiped copy does, so the server's older settings do not come back */
+ const base=(d.rsAt||0)>(state.rsAt||0)?Object.assign({},d):(state.rsAt||0)>(d.rsAt||0)?Object.assign({},state):Object.assign({},state,d);
  if((state.rsAt||0)>(d.rsAt||0))d=Object.assign({},d,{hist:[],onb:0,ans:null,plan:[],never:[],target:null,goalAt:0,soreDays:{},soreLog:[],rd:{},sov:{},lvl:{},simple:{},last:{},lastsets:{},lastm:{},wm:{},rxo:{},nt:{},cw:{},cex:{}});
  const gone=new Set((d.gone||[]).concat(state.gone||[]));const seen=new Set((d.hist||[]).map(e=>e.ts)),loc=new Map(state.hist.map(e=>[e.ts,e]));const merged=(d.hist||[]).map(e=>{const l=loc.get(e.ts);return l&&(l.ed||0)>(e.ed||0)?l:e}).concat(state.hist.filter(e=>!seen.has(e.ts))).filter(e=>!gone.has(e.ts));
  const mg=x=>Object.assign({},state[x]||{},d[x]||{});
@@ -45,13 +49,13 @@ function syncLine(){if(!signedIn())return syncMsg||'Sign in with your email';if(
 function footSync(){const el=document.getElementById('sync');if(el)el.textContent=syncLine()}
 function syncSoon(ms){if(!signedIn())return;clearTimeout(syncT);syncT=setTimeout(syncNow,ms==null?4000:ms)}
 /* pull, merge when another phone wrote since this one last synced, then push against that revision */
-async function syncNow(){if(!signedIn())return false;if(syncBusy){syncAgain=true;return false}syncBusy=true;clearTimeout(syncT);let changed=false;
+async function syncNow(){if(!signedIn())return false;if(syncBusy){syncAgain=true;return false}syncBusy=true;clearTimeout(syncT);syncT=null;let changed=false;
  try{for(let i=0;i<4;i++){const tok=await sbToken(),uid=auth.uid;
   const g=await sbFetch('/rest/v1/app_state?select=data,rev&user_id=eq.'+encodeURIComponent(uid),{method:'GET'},tok);if(!g.ok)throw new Error('read '+g.status);
   const row=(await g.json())[0];
-  if(row&&row.rev!==syncRev){const before=JSON.stringify(state);state=tidyState(mergeRemote(row.data));regCW();if(JSON.stringify(state)!==before){changed=true;PGC=null;PGM=null;PGB=null;LS.set('wm-state',state)}}
+  if(row&&row.rev!==syncRev){const before=canon(state);state=tidyState(mergeRemote(row.data));regCW();if(canon(state)!==before){changed=true;PGC=null;PGM=null;PGB=null;LS.set('wm-state',state)}}
   const body=JSON.parse(JSON.stringify(state));
-  if(row&&JSON.stringify(row.data)===JSON.stringify(body)){syncRev=row.rev;break}
+  if(row&&canon(row.data)===canon(body)){syncRev=row.rev;break}
   let w;if(!row)w=await sbFetch('/rest/v1/app_state',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({user_id:uid,data:body,rev:1})},tok);
   else w=await sbFetch('/rest/v1/app_state?user_id=eq.'+encodeURIComponent(uid)+'&rev=eq.'+row.rev,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:body,rev:row.rev+1,updated_at:new Date().toISOString()})},tok);
   if(w.status===409)continue;if(!w.ok)throw new Error('write '+w.status);
