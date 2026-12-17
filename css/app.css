@@ -810,3 +810,4 @@ h1.lt+p.sub+.grp,h1.lt+p.note+.grp{margin-top:16px!important}
 html[data-fs="1"] .lvr .choice,html[data-fs="2"] .lvr .choice{flex:1 1 100%;display:flex}
 html[data-fs="1"] .lvr .choice button,html[data-fs="2"] .lvr .choice button{flex:1 1 0;min-width:0}
 html[data-fs="2"] .lvr .choice button{padding-left:2px;padding-right:2px}
+html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
