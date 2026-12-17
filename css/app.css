@@ -6,7 +6,7 @@
    PICTURE: black pictogram figures of each exercise, start and finish
    COLOUR and TYPE: iOS grouped greys, black ink, one blue for links; system font so it works offline
    LAYOUT: large titles, inset grouped sections, edge swipe back, fixed action bar */
-:root{--cw:528px;--rail:0px;--slot:168px;--slot-lg:196px;color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--grp:light-dark(#fff,#1c1c1e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6c6c70,#98989f);--faint:light-dark(#c2c2c6,#5a5a5e);--sep:light-dark(#e2e2e6,#38383a);--neu:light-dark(#ececf0,#2c2c2e);--acc:light-dark(#0b786e,#3cc4b4);--acc-rgb:11,120,110;--acc-1:light-dark(#e6f3f1,#0f2b28);--acc-2:light-dark(#c4e5df,#164640);--acc-3:light-dark(#8fcfc5,#22685f);--alt:light-dark(#a8432d,#ff8b72);--alt-rgb:168,67,45;--on-alt:light-dark(#fff,#111);--alt-1:light-dark(#fbebe6,#3a1d16);--grp2:light-dark(#f2f2f7,#2c2c2e);--track:light-dark(#e4e4e9,#2c2c2e);--thumb:light-dark(#fff,#636366);--hover:light-dark(#f2f2f6,#252527);--press:light-dark(#e5e5ea,#2c2c2e);--inv:light-dark(#1c1c1e,#f2f2f2);--on-inv:light-dark(#fff,#111);--acc-inv:light-dark(#3cc4b4,#0b786e);--on-acc:light-dark(#fff,#03211e);--rest:light-dark(#5f918a,#4f7f79);--ok:var(--acc);--red:var(--alt);--orange:var(--alt);--green:var(--acc)}
+:root{--cw:528px;--rail:0px;--slot:168px;--slot-lg:196px;color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--grp:light-dark(#fff,#1c1c1e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#636366,#98989f);--faint:light-dark(#c2c2c6,#5a5a5e);--sep:light-dark(#e2e2e6,#38383a);--neu:light-dark(#ececf0,#2c2c2e);--acc:light-dark(#0b786e,#3cc4b4);--acc-rgb:11,120,110;--acc-1:light-dark(#e6f3f1,#0f2b28);--acc-2:light-dark(#c4e5df,#164640);--acc-3:light-dark(#8fcfc5,#22685f);--alt:light-dark(#a8432d,#ff8b72);--alt-rgb:168,67,45;--on-alt:light-dark(#fff,#111);--alt-1:light-dark(#fbebe6,#3a1d16);--grp2:light-dark(#f2f2f7,#2c2c2e);--track:light-dark(#e4e4e9,#2c2c2e);--thumb:light-dark(#fff,#636366);--hover:light-dark(#e5e5ea,#2c2c2e);--press:light-dark(#e5e5ea,#2c2c2e);--inv:light-dark(#1c1c1e,#f2f2f2);--on-inv:light-dark(#fff,#111);--acc-inv:light-dark(#3cc4b4,#0b786e);--on-acc:light-dark(#fff,#03211e);--rest:light-dark(#4a7a74,#64988f);--ok:var(--acc);--red:var(--alt);--orange:var(--alt);--green:var(--acc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{overscroll-behavior-x:none}
@@ -795,3 +795,18 @@ h1.lt+p.sub+.grp,h1.lt+p.note+.grp{margin-top:16px!important}
 .subp .panel:not(.fs) .ph>:not(.x),.acct .panel:not(.fs) .ph>:not(.x){grid-column:1/-1}
 .subp .panel:not(.fs) .ph h2,.acct .panel:not(.fs) .ph h2{padding:0 48px;min-height:40px;display:flex;align-items:center;justify-content:center}
 .subp .panel:not(.fs) .ph>.x,.acct .panel:not(.fs) .ph>.x{position:relative;z-index:1}
+
+/* Sore or in pain: a call to action on Workouts, in the sore colour (DESIGN.md 4z) */
+.sorecta{display:flex;align-items:center;gap:14px;width:100%;margin-top:24px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--alt) 35%,transparent);border-radius:12px;background:color-mix(in srgb,var(--alt) 10%,var(--grp));color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px}
+.sorecta .sci{width:36px;height:36px;border-radius:50%;background:var(--alt);color:var(--grp);display:grid;place-items:center;flex:none}.sorecta .sci svg{width:20px;height:20px}
+.sorecta .m{display:flex;flex-direction:column;min-width:0;flex:1}.sorecta .t{font-size:calc(17px*var(--fs));font-weight:600}.sorecta .s{font-size:calc(15px*var(--fs));color:var(--ink);opacity:.85}
+.sorecta::after{content:"";width:8px;height:8px;border:solid var(--alt);border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;margin-right:4px}
+.sorecta:active{background:color-mix(in srgb,var(--alt) 18%,var(--grp))}
+@media (hover:hover){.sorecta:hover{background:color-mix(in srgb,var(--alt) 16%,var(--grp))}}
+.tip1.unl{margin:16px 0 4px}
+@media (hover:hover) and (pointer:fine){.acct .grp.ic>a.r:hover,.acct .grp.ic>button.r:hover,.subp .grp.ic>a.r:hover,.subp .grp.ic>button.r:hover,.acct .grp.acp>.r:hover{background:var(--hover)}}
+/* the level picker takes its own line when the text is larger, so Moderate fits (DESIGN.md 4z) */
+.lvr{flex-wrap:wrap;row-gap:10px}
+html[data-fs="1"] .lvr .choice,html[data-fs="2"] .lvr .choice{flex:1 1 100%;display:flex}
+html[data-fs="1"] .lvr .choice button,html[data-fs="2"] .lvr .choice button{flex:1 1 0;min-width:0}
+html[data-fs="2"] .lvr .choice button{padding-left:2px;padding-right:2px}

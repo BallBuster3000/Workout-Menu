@@ -36,7 +36,7 @@ function pkRows(){const ks=libFilter(pick.q,pick.a).sort((x,y)=>exName(x).locale
  const q=pick.q.trim(),nw=`<button class="r act pknew" type="button" data-pknew><span class="m"><span class="t">+ ${q?'Create “'+esc(q)+'”':'Create a new exercise'}</span>${ks.length?'':'<span class="s">Not in the library yet. Add it in a few seconds.</span>'}</span></button>`;
  return ks.length?ks.map(k=>`<button class="r pk" type="button" data-pk="${k}" aria-pressed="${pick.sel.includes(k)}"><span class="ck"></span><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(exSub(k))}</span></span></button>`).join('')+nw:nw}
 const pkBtn=()=>pick.sel.length?`Add ${pick.sel.length} exercise${pick.sel.length===1?'':'s'}`:'Select exercises';
-function openPick(mode,at){pick={q:'',a:'All',sel:[],mode:mode||'draft',at};panel.innerHTML=`<div class="grab"></div><div class="ph"><h2 id="ovt">${pick.mode==='swap'?'Change exercise':'Add exercises'}</h2>${X}</div><div class="psearch"><input id="pq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises" autocomplete="off" aria-label="Search exercises"><div class="chips" id="pc">${chipsH('data-pa',['All'].concat(AREAS),'All')}</div></div><div class="grp pgrp" id="pl">${pkRows()}</div>${pick.mode==='swap'?'':`<div class="sticky"><button class="btn" type="button" data-pkadd id="pkb">${pkBtn()}</button></div>`}`;showOv('tall')}
+function openPick(mode,at){pick={q:'',a:'All',sel:[],mode:mode||'draft',at};panel.innerHTML=`<div class="grab"></div><div class="ph"><h2 id="ovt">${pick.mode==='swap'||pick.mode==='dswap'?'Change exercise':'Add exercises'}</h2>${X}</div><div class="psearch"><input id="pq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises" autocomplete="off" aria-label="Search exercises"><div class="chips" id="pc">${chipsH('data-pa',['All'].concat(AREAS),'All')}</div></div><div class="grp pgrp" id="pl">${pkRows()}</div>${pick.mode==='swap'||pick.mode==='dswap'?'':`<div class="sticky"><button class="btn" type="button" data-pkadd id="pkb">${pkBtn()}</button></div>`}`;showOv('tall')}
 
 /* suggest */
 let sug={areas:[],eq:'gym',n:6},nexRet=null;
@@ -257,7 +257,7 @@ function openNewEx(err,st){const v=id=>{const e=document.getElementById(id);retu
 ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn" type="button" data-nesave>Save exercise</button></div>`;showOv();if(!st&&!err)nexInit=nexSnap()}
 
 /* ---------- per-set weights ---------- */
-const setsOf=(rx,ssh)=>{let m=String(rx).match(/^(\d+)\s*x/i);if(m)return Math.max(1,Math.min(8,+m[1]));m=ssh&&String(ssh).match(/(\d+)\s*x/);return m?Math.max(1,Math.min(8,+m[1])):3};
+const setsOf=(rx,ssh)=>{let m=String(rx).match(/^(\d+)\s*x/i);if(m)return Math.max(1,Math.min(8,+m[1]));return ssh?Math.max(1,Math.min(8,ssN(ssh))):3};
 const lastSetsIn=k=>{if(ctxG()){const e=lastE(k),a=e&&e.ws&&e.ws[k];return a&&a.length?a.map(v=>v>0?conv(v,entMode(e,k),wmOf(k)):null):null}const a=state.lastsets[k];if(!a||!a.length)return null;const fm=state.lastm[k]||(ldOf(k)==='pair'?'each':'total');return a.map(v=>v>0?conv(v,fm,wmOf(k)):null)};
 const PEN='<svg class="pen" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let openK=null;
@@ -302,7 +302,7 @@ function spark(pts){if(pts.length<2)return'';const vs=pts.map(p=>p.v),lo=Math.mi
  return`<svg class="sp" viewBox="0 0 64 24" aria-hidden="true"><polyline pathLength="100" points="${pts.map(p=>(2+60*(p.e.ts-t0)/sp)+','+(21-18*(p.v-lo)/r)).join(' ')}"/></svg>`}
 const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 let progAll=false;
-function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="grp" style="margin-top:16px"><div class="r"><span class="m"><span class="t">Charts appear after your 3rd workout</span><span class="s">${n?3-n+' more to go.':'Start with today\'s workout on the Workouts tab.'}</span></span></div></div>`}}
+function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="tip1 unl" role="note"><p>Charts of your weights, your weeks and your body records appear here after your 3rd workout. ${n?(3-n)+' more to go.':'Start with today\'s workout on the Workouts tab.'}</p></div>`}}
 const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf(e)!=='Mobility and stretching'||!String(e.s).startsWith('cd-'));
  const days=Math.max(1,dayDiff(from,ymd())+1),act=new Set(wo.map(e=>e.d)).size;
  let h='<h1 class="lt">Progress</h1>'+rangeCtl();
