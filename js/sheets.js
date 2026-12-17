@@ -9,7 +9,7 @@ panel.addEventListener('touchstart',ev=>{if(onbLock||dlgMode()||ov.hidden)return
  sd={y:t.clientY,t:Date.now(),head:t.clientY-r.top<72||!!ev.target.closest('.grab,.ph'),dy:0,on:false}},{passive:true});
 panel.addEventListener('touchmove',ev=>{if(!sd)return;const y=ev.touches[0].clientY,dy=y-sd.y;
  if(!sd.on){if(Math.abs(dy)<6)return;const down=dy>0,canGrow=panel.scrollHeight>panel.clientHeight+4&&!panel.classList.contains('full');
-  if((down&&(sd.head||panel.scrollTop<=0))||(!down&&sd.head&&canGrow)){sd.on=true;sd.y=y;sd.t=Date.now();panel.style.transition='none'}else{sd=null;return}}
+  if((down&&(sd.head||panel.scrollTop<=0))||(!down&&canGrow&&(sd.head||panel.scrollTop<=0))){sd.on=true;sd.y=y;sd.t=Date.now();panel.style.transition='none'}else{sd=null;return}}
  ev.preventDefault();const d=y-sd.y;sd.dy=d;const v=d>0?d:-Math.pow(-d,.75);panel.style.transform=`translateY(${v}px)`;if(d>0)ov.style.background=`rgba(0,0,0,${(.4*Math.max(0,1-d/panel.offsetHeight)).toFixed(3)})`},{passive:false});
 const sdEnd=()=>{if(!sd)return;const s=sd;sd=null;if(!s.on)return;const vel=s.dy/Math.max(1,Date.now()-s.t),full=panel.classList.contains('full');
  panel.style.transition='transform .3s cubic-bezier(.32,.72,0,1),max-height .3s cubic-bezier(.32,.72,0,1)';ov.style.transition='background .3s';
