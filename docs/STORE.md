@@ -38,7 +38,7 @@ Other providers (Brevo, Resend, Postmark) work the same way with their own host 
 - Data API (or the Connect button at the top): copy the Project URL (`https://<letters>.supabase.co`).
 Never copy the **secret** key, the `service_role` key or the database password into the app or a chat: they bypass row level security.
 
-**Step 8. Connect the app.** Put the two values in `js/config.js`:
+**Step 8. Connect the app.** Put the two values in `app/js/config.js`:
 ```js
 const SUPA_URL='https://abcdefgh.supabase.co';
 const SUPA_KEY='sb_publishable_...';
@@ -60,15 +60,15 @@ The publishable key is meant to be public; row level security is what protects t
 
 The store app is the same web app inside a native shell, with on-device workout reminders, the Android back button and backups through the share sheet (DESIGN.md 4x). The native projects are in `android/` and `ios/`.
 
-Needs Node 24 or later. After any change to the web app:
+Needs Node 24 or later. After any change to the web app (`app/`):
 
 ```
 npm install            # once
-npm run android        # copies the web app to www/ and into android/
+npm run android        # copies app/ to www/ and into android/
 npm run ios            # the same for ios/ (on a Mac)
 ```
 
-Before each store release set the version with `python3 scripts/set_version.py X.Y.Z`. It writes `APP_VER`, `sw.js`, `package.json`, README, PRIVACY.md and the iOS version and build number; Android reads `APP_VER` itself (`android/app/build.gradle`, build number MAJOR×10000+MINOR×100+PATCH). The release gate fails when any of them differ. The iOS privacy manifest is `ios/App/App/PrivacyInfo.xcprivacy`: keep it in step with PRIVACY.md and the App Privacy answers. On Android, the app declares the notification and exact-alarm permissions; check reminders and the rest-end alert on an Android 14 phone before each store release.
+Before each store release set the version with `python3 scripts/set_version.py X.Y.Z`. It writes `APP_VER`, `app/sw.js`, `package.json`, README, PRIVACY.md and the iOS version and build number; Android reads `APP_VER` itself (`android/app/build.gradle`, build number MAJOR×10000+MINOR×100+PATCH). The release gate fails when any of them differ. The iOS privacy manifest is `ios/App/App/PrivacyInfo.xcprivacy`: keep it in step with PRIVACY.md and the App Privacy answers. On Android, the app declares the notification and exact-alarm permissions; check reminders and the rest-end alert on an Android 14 phone before each store release.
 
 ### Android (Google Play)
 

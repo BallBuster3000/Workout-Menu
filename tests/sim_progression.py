@@ -69,10 +69,10 @@ JS = r"""
 NAMES = 'S state REL PGC PGM PGB curSid active exInfo curLv itemsOf rxOf nextFor pgParse setsOf wStep toKg wmOf conv ymd persist ldOf pgFor ctxHold pgDeloadNow progRx canLv dswToday progOn'.split()
 def make_copy():
     # a scratch copy next to index.html, so its relative paths work, with the app's names put on window
-    html = open('../index.html').read()
+    html = open('../app/index.html').read()
     hook = ''.join("try{Object.defineProperty(window,'%s',{get:()=>%s,set:v=>{%s=v},configurable:true})}catch(e){}\n" % (n, n, n) for n in NAMES)
     html = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', html)  # the scratch copy adds an inline script, which the app's policy would block
-    open('../_sim.html', 'w').write(html.replace('</body>', '<script>' + hook + '</script>\n</body>'))
+    open('../app/_sim.html', 'w').write(html.replace('</body>', '<script>' + hook + '</script>\n</body>'))
 
 def run():
     make_copy()

@@ -5,6 +5,7 @@ import json, os, re, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, 'tests')
+APP = os.path.join(ROOT, 'app')  # the web app: what GitHub Pages serves and the store app wraps
 PORT = 8765
 failures = []
 
@@ -18,10 +19,10 @@ def read(p):
         return f.read()
 
 # Static checks
-html, sw, cfg = read('index.html'), read('sw.js'), read('js/config.js')
+html, sw, cfg = read('app/index.html'), read('app/sw.js'), read('app/js/config.js')
 js_files = re.findall(r'<script src="(js/[a-z0-9-]+\.js)"></script>', html)
-code = '\n'.join(read(f) for f in js_files)
-css = read('css/app.css')
+code = '\n'.join(read('app/' + f) for f in js_files)
+css = read('app/css/app.css')
 app_ver = re.search(r"const APP_VER='([^']+)'", cfg)
 sw_ver = re.search(r"const VERSION = 'wm-([^']+)'", sw)
 check('APP_VER and sw.js VERSION match', bool(app_ver and sw_ver and app_ver.group(1) == sw_ver.group(1)),
@@ -45,34 +46,32 @@ check('Content-Security-Policy: present, with the hash of the inline theme scrip
 check('Content-Security-Policy: connect-src allows the sync server in js/config.js', bool(csp) and (not (supa_url_early := re.search(r"const SUPA_URL='([^']*)';", cfg).group(1)) or supa_url_early.rstrip('/') in csp.group(1)))
 check('pinch zoom is allowed (WCAG 1.4.4)', 'user-scalable=no' not in html and 'maximum-scale=1' not in html)
 listed = set(json.loads(re.search(r'const IMAGES = (\[.*?\]);', sw, re.S).group(1)))
-on_disk = {'./img/' + f for f in os.listdir(os.path.join(ROOT, 'img'))}
+on_disk = {'./img/' + f for f in os.listdir(os.path.join(APP, 'img'))}
 check('sw.js IMAGES matches img/', listed == on_disk,
       f'missing from sw.js: {sorted(on_disk - listed)[:5]}, not on disk: {sorted(listed - on_disk)[:5]}')
 app_files = {'./css/app.css'} | {'./' + f for f in js_files}
-on_disk_app = {'./css/' + f for f in os.listdir(os.path.join(ROOT, 'css'))} | {'./js/' + f for f in os.listdir(os.path.join(ROOT, 'js'))}
+on_disk_app = {'./css/' + f for f in os.listdir(os.path.join(APP, 'css'))} | {'./js/' + f for f in os.listdir(os.path.join(APP, 'js'))}
 listed_app = set(json.loads(re.search(r'const APP = (\[.*?\]);', sw, re.S).group(1)))
 check('every app file is loaded by index.html and saved for offline use by sw.js', app_files == on_disk_app == listed_app,
       f'index.html: {sorted(app_files)}, on disk: {sorted(on_disk_app)}, sw.js: {sorted(listed_app)}')
 used = set(re.findall(r"img/[a-z0-9-]+\.svg", html + code))
-check('every illustration the app uses exists', all(os.path.exists(os.path.join(ROOT, u)) for u in used),
-      str([u for u in used if not os.path.exists(os.path.join(ROOT, u))][:5]))
-for f in re.findall(r'"src": "([^"]+)"', read('manifest.webmanifest')) + ['icons/apple-touch-icon.png']:
-    check(f'icon present: {f}', os.path.exists(os.path.join(ROOT, f)))
+check('every illustration the app uses exists', all(os.path.exists(os.path.join(APP, u)) for u in used),
+      str([u for u in used if not os.path.exists(os.path.join(APP, u))][:5]))
+for f in re.findall(r'"src": "([^"]+)"', read('app/manifest.webmanifest')) + ['icons/apple-touch-icon.png']:
+    check(f'icon present: {f}', os.path.exists(os.path.join(APP, f)))
 for f in js_files:
-    r = subprocess.run(['node', '--check', os.path.join(ROOT, f)], capture_output=True, text=True)
+    r = subprocess.run(['node', '--check', os.path.join(APP, f)], capture_output=True, text=True)
     check(f'{f} parses', r.returncode == 0, r.stderr[-300:])
 # the files share one scope: a name declared twice across files stops the later file from loading
 import tempfile
 with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as tf:
-    tf.write('\n'.join(read(f) for f in js_files))
+    tf.write('\n'.join(read('app/' + f) for f in js_files))
 r = subprocess.run(['node', '--check', tf.name], capture_output=True, text=True); os.unlink(tf.name)
 check('the app files load together: no name declared twice across js/ files', r.returncode == 0, r.stderr[-300:])
-r = subprocess.run(['node', '--check', os.path.join(ROOT, 'sw.js')], capture_output=True, text=True)
+r = subprocess.run(['node', '--check', os.path.join(APP, 'sw.js')], capture_output=True, text=True)
 check('sw.js parses', r.returncode == 0, r.stderr[-300:])
-deploy = re.search(r'cp -r ([^\n]*) _site/', read('.github/workflows/test-and-deploy.yml'))
-shipped = set(deploy.group(1).split()) if deploy else set()
-needed = {'index.html', 'sw.js', 'manifest.webmanifest', 'icons', 'img'} | {f.split('/')[0] for f in js_files} | {'css'}
-check('the Pages deploy copies every file and folder the app loads', needed <= shipped, f'missing: {sorted(needed - shipped)}')
+deploy = re.search(r'upload-pages-artifact@\S+\s+with:\s+path: (\S+)', read('.github/workflows/test-and-deploy.yml'))
+check('the Pages deploy publishes the app/ folder', bool(deploy) and deploy.group(1).rstrip('/') == 'app', f'publishes: {deploy and deploy.group(1)}')
 check('no storage mode for running inside Claude is left', not re.search(r'claude\.use|onClaude|Signed in with Claude', code))
 supa_url, supa_key = re.search(r"const SUPA_URL='([^']*)';", cfg), re.search(r"const SUPA_KEY='([^']*)';", cfg)
 check('sync settings: both set or both empty, an https Supabase URL', bool(supa_url and supa_key) and bool(supa_url.group(1)) == bool(supa_key.group(1)) and (not supa_url.group(1) or re.fullmatch(r'https://[a-z0-9]+\.supabase\.co', supa_url.group(1)) is not None))
@@ -93,7 +92,7 @@ for port in (PORT, 8766, 8767):
         if sk.connect_ex(('127.0.0.1', port)) == 0:
             print(f'\nRESULT FAILED: port {port} is already in use (another server or test run?). Stop it and run the gate again.')
             sys.exit(1)
-server = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=ROOT,
+server = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=APP,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     for _ in range(50):

@@ -29,7 +29,7 @@ jobs:
           python -m playwright install --with-deps chromium webkit
       - name: Serve the app
         run: |
-          python -m http.server 8765 >/dev/null 2>&1 &
+          python -m http.server 8765 -d app >/dev/null 2>&1 &
           sleep 2
       - name: Safari's engine (webkit_smoke.py)
         working-directory: tests
