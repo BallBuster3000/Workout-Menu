@@ -77,14 +77,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Collect the app files only
-        run: |
-          mkdir _site
-          cp -r index.html sw.js manifest.webmanifest css js icons img _site/
       - uses: actions/configure-pages@v5
+      # app/ holds only the web app's files, so it is published as it is
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: app
       # GitHub can take a moment to list a just-uploaded artifact. Try at once, and only
       # if it was not found yet wait and try again (was: always wait 30 s).
       - id: deployment

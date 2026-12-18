@@ -11,10 +11,10 @@ Focus from the user, if any: $ARGUMENTS
 
 ## Ground rules (never break these)
 
-- Read `CLAUDE.md` and `DESIGN.md` before the first round. Every visible change follows DESIGN.md; a new pattern is
+- Read `CLAUDE.md` and `docs/DESIGN.md` before the first round. Every visible change follows DESIGN.md; a new pattern is
   added to DESIGN.md as a policy point in the same change.
 - Never break existing users' data: new `state` fields read old data and fill defaults; backups keep loading.
-- Never push to `main`, never merge, never force-push, never touch `js/config.js` keys, never call the real Supabase
+- Never push to `main`, never merge, never force-push, never touch `app/js/config.js` keys, never call the real Supabase
   project (tests use the stand-in in `tests/sync_native_a11y.py`).
 - Work in a git worktree on a branch named `iterate/<yyyy-mm-dd>-<slug>`. One branch and one draft PR per round.
 - Stop a round and leave a note (below) rather than guess when a change needs a product decision from the owner.
@@ -34,7 +34,7 @@ Focus from the user, if any: $ARGUMENTS
    problem; run it against `main` once to see it fail, then against your branch to see it pass". It returns the
    branch name, the diff summary and the test output.
 
-3. **Attack.** In parallel, spawn two subagents against the branch (serve it with `python3 -m http.server <port>`
+3. **Attack.** In parallel, spawn two subagents against the branch (serve it with `python3 -m http.server <port> -d app`
    from its worktree, a port other than 8765 to 8767):
    - a **breaker**: run `python3 tests/hammer.py <port> 1500 <new seed>` and then try at least ten hostile
      scenarios aimed at the change itself (extreme values, double taps, back button mid-flow, reload mid-flow,

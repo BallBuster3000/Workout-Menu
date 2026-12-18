@@ -86,7 +86,7 @@ class SBH(http.server.BaseHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('', 8767), SBH); threading.Thread(target=srv.serve_forever, daemon=True).start()
 CFG_ON = "const APP_VER=%r;const SUPA_URL='http://localhost:8767';const SUPA_KEY='test-anon-key';"
 CFG_OFF = "const APP_VER=%r;const SUPA_URL='';const SUPA_KEY='';"
-APPV = re.search(r"const APP_VER='([^']+)'", open('../js/config.js').read()).group(1)
+APPV = re.search(r"const APP_VER='([^']+)'", open('../app/js/config.js').read()).group(1)
 
 def page(b, sync=True, native=None, w=390, fs=None, fresh=True):
     # bypass_csp: the page's Content-Security-Policy names the real server, and these pages talk to the stand-in on 8767

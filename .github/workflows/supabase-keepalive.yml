@@ -17,11 +17,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Query the project named in js/config.js
+      - name: Query the project named in app/js/config.js
         run: |
-          URL=$(sed -n "s/^const SUPA_URL='\([^']*\)';.*/\1/p" js/config.js)
-          KEY=$(sed -n "s/^const SUPA_KEY='\([^']*\)';.*/\1/p" js/config.js)
-          if [ -z "$URL" ]; then echo "Sync is off in js/config.js; nothing to keep awake."; exit 0; fi
+          URL=$(sed -n "s/^const SUPA_URL='\([^']*\)';.*/\1/p" app/js/config.js)
+          KEY=$(sed -n "s/^const SUPA_KEY='\([^']*\)';.*/\1/p" app/js/config.js)
+          if [ -z "$URL" ]; then echo "Sync is off in app/js/config.js; nothing to keep awake."; exit 0; fi
           body=$(curl -s --max-time 30 -H "apikey: $KEY" "$URL/rest/v1/app_state?select=user_id&limit=1")
           echo "Supabase answered: $body"
           # either rows (if grants change) or the database's own refusal; anything else means it did not reach Postgres

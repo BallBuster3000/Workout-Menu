@@ -1,6 +1,6 @@
 # Workout Menu: Design Guide
 
-This guide decides every UI question in the app. When something new is added, it is built from the pieces below, in the order below. If a new need does not fit, the guide is updated first, then the code.
+This guide decides every UI question in the app. When something new is added, it is built from the pieces below, in the order below. If a new need does not fit, the guide is updated first, then the code. File paths in this guide (`js/config.js`, `css/app.css`, `sw.js`, `index.html`) are inside the `app/` folder.
 
 **Rule for every change.** Before any UI change ships: (1) check it against this guide and fix anything that breaks a rule here; (2) if the change introduces something the guide does not cover (a new component, state, layer or measurement), add it here as a new policy point in the same change; (3) check the screens it touches on a 320 and a 390 wide phone, light and dark, with the bottom bars and the mini timer showing.
 

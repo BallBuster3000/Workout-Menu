@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "io.github.ballbuster3000.workoutmenu"
         minSdkVersion rootProject.ext.minSdkVersion
-        // one version source: APP_VER in js/config.js (scripts/set_version.py, STORE.md); the build number is MAJOR*10000+MINOR*100+PATCH
-        def appVer = (new File(rootDir, '../js/config.js').text =~ /const APP_VER='(\d+)\.(\d+)\.(\d+)'/)[0]
+        // one version source: APP_VER in app/js/config.js (scripts/set_version.py, docs/STORE.md); the build number is MAJOR*10000+MINOR*100+PATCH
+        def appVer = (new File(rootDir, '../app/js/config.js').text =~ /const APP_VER='(\d+)\.(\d+)\.(\d+)'/)[0]
         versionCode appVer[1].toInteger() * 10000 + appVer[2].toInteger() * 100 + appVer[3].toInteger()
         versionName "${appVer[1]}.${appVer[2]}.${appVer[3]}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
