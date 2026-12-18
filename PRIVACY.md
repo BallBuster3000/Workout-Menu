@@ -26,6 +26,10 @@ Sign-in uses your email address and a code sent to it. There is no password. You
 
 Back up my data saves everything to one file that you keep. Restore from a backup brings it back on this or another phone. A backup file contains your full history and body records, so store it as you would other personal files. Delete all my data removes everything from this device, and from your account when you are signed in. A backup file you saved earlier is not deleted. Removing the app from your home screen, or clearing the browser's website data, also removes everything from this device.
 
+## Sharing a workout
+
+Share workout makes a link that holds the workout's name, its exercises with their sets and reps, and any exercises you made for it. It holds nothing about you, your history or your body records. The link goes only where you send it, through the app you choose. Opening a shared link shows the workout first, and it is added only if you choose Add workout.
+
 ## Health data
 
 Weight, height and soreness are used only to show your own progress and to adjust suggestions. They are never shared or used for advertising.

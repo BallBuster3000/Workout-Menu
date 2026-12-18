@@ -14,4 +14,4 @@ async function syncWake(){try{if(active&&document.visibilityState==='visible'&&'
 document.addEventListener('visibilitychange',syncWake);
 var syncDone=false;var onbBack=null;var onbAuto=false;const firstRun=()=>!state.onb&&!state.ans&&!state.hist.length&&!(state.plan&&state.plan.length)&&!active;const doneSync=()=>{syncDone=true;const home=!location.hash||location.hash==='#'||location.hash==='#menu';if(home){skipAnim=true;route()}if(firstRun()&&!onbAuto){onbAuto=true;onbBack=home?null:location.hash.slice(1);onbA={unit:state.unit||guessUnit()};openOnb(0)}};
 /* first sync: the page is drawn from this phone's data at once; the server's copy is merged in when it arrives (DESIGN.md 4w) */
-siFromLink();doneSync();if(signedIn())syncNow();
+wkFromLink();siFromLink();doneSync();if(signedIn())syncNow();

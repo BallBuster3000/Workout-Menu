@@ -248,7 +248,9 @@ const HARDER={wallpush:'inclpush',inclpush:'pushup',pushup:'decline',kneeplank:'
 const hardRx=(rx,d)=>String(rx).replace(/^(\d+)(\s*x)/i,(m,a,x)=>Math.min(6,+a+d)+x).replace(/(\d+)(?:-(\d+))?(\s*sec)/i,(m,a,b2,u)=>(+(b2||a)+15*d)+u).replace(/(\d+)(?:-(\d+))?(\s*min)/i,(m,a,b2,u)=>(+(b2||a)+5*d)+u);
 function hardItem(x,seen,d){const[k,n,rx,ld]=x,a=HARDER[k];if(!ld&&a&&META[a]&&!seen.has(a)){seen.add(a);return[a,META[a][0],hardRx(META[a][3],d-1),0]}seen.add(k);return[k,n,hardRx(rx,d),ld]}
 const canLv=id=>{const s=S[id];return!!s&&!s.cw&&!String(id).startsWith('cd-')&&!!s.lv};
-const showLv=()=>state.showLv!=null?!!state.showLv:state.level==='new';
+const showLv=()=>state.showLv!=null?!!state.showLv:true;
+/* the workout clock is on unless the person turned it off (DESIGN.md 4z) */
+const clockOn=()=>state.clock==null?true:!!state.clock;
 function curLv(id){const s=S[id];if(!canLv(id))return null;if(active&&active.sid===id)return active.lvl!=null?active.lvl:s.lv;if(!showLv())return s.lv;const v=state.lvl&&state.lvl[id];if(v!=null)return v;if(state.simple&&state.simple[id])return Math.max(1,s.lv-1);return state.level==='new'?Math.max(1,s.lv-1):s.lv}
 const canSimple=sid=>{const s=S[sid];return!!s&&!s.cw&&!String(sid).startsWith('cd-')&&(s.lv||1)>1};
 const LVN=['','Easy','Moderate','Hard'];
