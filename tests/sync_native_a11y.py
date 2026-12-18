@@ -24,6 +24,12 @@ class DB:
         k = next(c.n); a, r = f'at-{uid}-{k}', f'rt-{uid}-{k}'; c.at[a] = uid; c.rt[r] = uid
         return dict(access_token=a, refresh_token=r, expires_in=3600, token_type='bearer', user=dict(id=uid, email=c.users[uid]))
 
+def jsonb(v):
+    # Postgres stores jsonb with object keys re-sorted (shorter first, then bytewise) and hands them back that way
+    if isinstance(v, dict): return {k: jsonb(v[k]) for k in sorted(v, key=lambda k: (len(k.encode()), k.encode()))}
+    if isinstance(v, list): return [jsonb(x) for x in v]
+    return v
+
 class SBH(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def cors(self):
@@ -68,10 +74,10 @@ class SBH(http.server.BaseHTTPRequestHandler):
         if method == 'POST':
             if b.get('user_id') != uid: return self.out(403, dict(message='row-level security'))
             if row: return self.out(409, dict(message='duplicate key'))
-            DB.rows[uid] = dict(data=b['data'], rev=b.get('rev', 1)); DB.writes += 1; return self.out(201, [DB.rows[uid]])
+            DB.rows[uid] = dict(data=jsonb(b['data']), rev=b.get('rev', 1)); DB.writes += 1; return self.out(201, [DB.rows[uid]])
         if method == 'PATCH':
             if not row or str(row['rev']) != q.get('rev', '')[3:]: return self.out(200, [])
-            row.update(data=b['data'], rev=b['rev']); DB.writes += 1; return self.out(200, [row])
+            row.update(data=jsonb(b['data']), rev=b['rev']); DB.writes += 1; return self.out(200, [row])
         return self.out(405, {})
     def do_GET(self): self.route('GET')
     def do_POST(self): self.route('POST')
@@ -321,7 +327,11 @@ with sync_playwright() as p:
         C.wait_for_timeout(60); C.click('#ov .panel [data-ob="1"]'); C.wait_for_timeout(120)
     sign_in(C, 'old@example.com')
     res('About you: signing in to an account with data closes the questions and opens Workouts', C.locator('#ov:not([hidden]) .onbn').count() == 0 and 1781000000000 in hist(C), [C.url, hist(C)])
-    C.context.close(); b.close()
+    C.context.close()
+    # a phone that used Delete all before ever signing in must not wipe the account it then signs in to
+    D = page(b); finish_onb(D); D.evaluate("state.rsAt=Date.now();state.gone=[];persist()"); go(D, 'account'); sign_in(D, 'old@example.com'); sync(D)
+    res('Delete all before signing in: the account keeps its workouts, on the server and on this phone', 1781000000000 in hist(D) and 1781000000000 in [e['ts'] for e in DB.rows[next(iter(DB.rows))]['data']['hist']], [hist(D), D.evaluate('state.rsAt')])
+    D.context.close(); b.close()
 
 srv.shutdown()
 json.dump(R, open('out/sync_native_a11y.json', 'w'), indent=1)
