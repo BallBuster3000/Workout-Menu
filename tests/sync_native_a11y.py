@@ -262,7 +262,7 @@ with sync_playwright() as p:
     # backup through the share sheet
     go(pg, 'data'); pg.click('[data-export]'); pg.wait_for_timeout(300)
     btn = pg.locator('#panel button.btn').first; btn.click(); pg.wait_for_timeout(500)
-    f = pg.evaluate('__n.files'); s = pg.evaluate('__n.shared')
+    f = [x for x in pg.evaluate('__n.files') if x.get('directory') != 'DOCUMENTS']; s = pg.evaluate('__n.shared')  # the monthly backup file goes to Documents (DESIGN.md 4aa.11)
     ok = bool(f) and f[0]['path'].endswith('.json') and json.loads(f[0]['data']).get('app') == 'workout-menu' and s and s[0]['files'] == ['file:///cache/' + f[0]['path']]
     res('store app: a backup is written as a file and offered to the share sheet', ok, (f[:1] and f[0]['path'], s))
     res('store app: no script errors', not pg.errs, pg.errs); pg.context.close()

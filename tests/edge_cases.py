@@ -1008,7 +1008,7 @@ with sync_playwright() as p:
     res('core: marking a set done dims it, tapping again undoes it', pg.locator('.xr.sdn').count() == 3, '')
     pg.click('[data-sdn="0"]'); pg.wait_for_timeout(200)
     res('core: undo mark set done', pg.locator('.xr.sdn').count() == 0, '')
-    res('no pinch zoom', 'user-scalable=no' in pg.evaluate("document.querySelector('meta[name=viewport]').content"), '')
+    res('pinch zoom is allowed (WCAG 1.4.4)', 'user-scalable=no' not in pg.evaluate("document.querySelector('meta[name=viewport]').content"), '')
     b.close()
 
 # a back-to-back set moves up together: when most of it is not ready, an exercise that is ready keeps its reps and weight (reps must not reset without more weight)
