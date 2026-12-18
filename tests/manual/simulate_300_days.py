@@ -1,7 +1,7 @@
 """300-day usage simulation for Workout Menu.
 usage: python3 simulate_300_days.py <persona> <out.json>
 """
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_onb
 import os; os.makedirs('out', exist_ok=True)
 import datetime, json, random, sys, time, re
 from playwright.sync_api import sync_playwright

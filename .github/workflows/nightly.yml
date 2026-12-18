@@ -34,13 +34,13 @@ jobs:
       - name: Safari's engine (webkit_smoke.py)
         working-directory: tests
         run: |
-          python webkit_smoke.py | tee out-webkit.txt
+          python manual/webkit_smoke.py | tee out-webkit.txt
           tail -n 1 out-webkit.txt | grep -Eq '^cases [0-9]+ fails 0$'
       - name: Stress test (hammer.py, a different seed each night)
         if: always()
         working-directory: tests
         run: |
-          python hammer.py 8765 1500 "$(date +%j)" | tee out-hammer.txt
+          python manual/hammer.py 8765 1500 "$(date +%j)" | tee out-hammer.txt
           tail -n 1 out-hammer.txt | grep -Eq '^cases [0-9]+ fails 0$'
       - name: Keep screenshots if something failed
         if: failure()

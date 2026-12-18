@@ -1,5 +1,5 @@
 # Click every control on every screen; collect JS errors and overflow problems.
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_onb
 import os; os.makedirs('out', exist_ok=True)
 from playwright.sync_api import sync_playwright
 import json,sys

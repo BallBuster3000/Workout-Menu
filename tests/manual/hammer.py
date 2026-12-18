@@ -5,7 +5,7 @@ storage, go offline, change the time zone and the clock, and resize the screen m
 After every step it checks: script errors, leaked NaN / undefined / null / Infinity / [object Object]
 text, and sideways overflow. Prints one line per problem and 'cases N fails M'.
 Usage: python3 hammer.py [port] [steps] [seed]"""
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_real, finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_real, finish_onb
 import json, random, re, sys, datetime
 from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8765'

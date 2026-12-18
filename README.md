@@ -17,7 +17,8 @@ app/              The web app: everything GitHub Pages serves
   css/app.css       All styles
   sw.js             Service worker: offline use and updates
   img/, icons/      Exercise illustrations (CC BY-SA 4.0) and app icons
-tests/            Release gate (run_ci.py) and browser tests (Playwright)
+tests/            Release gate (run_ci.py) and the browser tests it runs (Playwright)
+  manual/           Hand-run tools: stress test, Safari smoke test, simulations
 docs/
   DESIGN.md         Design system and product rules; every change follows it
   STORE.md          Setting up sync (Supabase) and publishing to the app stores

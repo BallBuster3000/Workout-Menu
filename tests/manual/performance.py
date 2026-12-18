@@ -1,4 +1,4 @@
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_onb
 from playwright.sync_api import sync_playwright
 import os; os.makedirs('out', exist_ok=True)
 U='http://localhost:8765/index.html'
