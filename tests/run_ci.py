@@ -26,6 +26,24 @@ app_ver = re.search(r"const APP_VER='([^']+)'", cfg)
 sw_ver = re.search(r"const VERSION = 'wm-([^']+)'", sw)
 check('APP_VER and sw.js VERSION match', bool(app_ver and sw_ver and app_ver.group(1) == sw_ver.group(1)),
       f'js/config.js {app_ver and app_ver.group(1)} vs sw.js {sw_ver and sw_ver.group(1)}')
+# one version everywhere (scripts/set_version.py sets them all; Android reads APP_VER itself)
+av = app_ver and app_ver.group(1)
+other_vers = {'package.json': (re.search(r'"version": "([^"]+)"', read('package.json')) or [None, None])[1],
+              'README.md': (re.search(r'(?m)^Version (\d+\.\d+\.\d+)\.', read('README.md')) or [None, None])[1],
+              'PRIVACY.md': (re.search(r'(?m)^Version (\d+\.\d+\.\d+)\.', read('PRIVACY.md')) or [None, None])[1]}
+mvs = sorted(set(re.findall(r'MARKETING_VERSION = ([^;]+);', read('ios/App/App.xcodeproj/project.pbxproj'))))
+other_vers['iOS MARKETING_VERSION'] = mvs[0] if len(mvs) == 1 else str(mvs)
+check('one version everywhere: package.json, README, PRIVACY.md and iOS match APP_VER', all(x == av for x in other_vers.values()),
+      f'APP_VER {av}: ' + ', '.join(f'{k} {x}' for k, x in other_vers.items() if x != av) + ' (run python3 scripts/set_version.py)')
+check('Android takes its version from APP_VER', 'const APP_VER=' in read('android/app/build.gradle') and 'versionCode 1\n' not in read('android/app/build.gradle'))
+# the Content-Security-Policy (DESIGN.md 4r): the inline theme script's hash is current and the sync server may be reached
+csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)
+inline = re.search(r'<script>(.*?)</script>', html, re.S)
+import hashlib, base64
+check('Content-Security-Policy: present, with the hash of the inline theme script', bool(csp and inline) and ("'sha256-" + base64.b64encode(hashlib.sha256(inline.group(1).encode()).digest()).decode() + "'") in csp.group(1),
+      'recompute the sha256 of the <script> in index.html' if csp else 'no CSP meta tag')
+check('Content-Security-Policy: connect-src allows the sync server in js/config.js', bool(csp) and (not (supa_url_early := re.search(r"const SUPA_URL='([^']*)';", cfg).group(1)) or supa_url_early.rstrip('/') in csp.group(1)))
+check('pinch zoom is allowed (WCAG 1.4.4)', 'user-scalable=no' not in html and 'maximum-scale=1' not in html)
 listed = set(json.loads(re.search(r'const IMAGES = (\[.*?\]);', sw, re.S).group(1)))
 on_disk = {'./img/' + f for f in os.listdir(os.path.join(ROOT, 'img'))}
 check('sw.js IMAGES matches img/', listed == on_disk,
@@ -43,6 +61,12 @@ for f in re.findall(r'"src": "([^"]+)"', read('manifest.webmanifest')) + ['icons
 for f in js_files:
     r = subprocess.run(['node', '--check', os.path.join(ROOT, f)], capture_output=True, text=True)
     check(f'{f} parses', r.returncode == 0, r.stderr[-300:])
+# the files share one scope: a name declared twice across files stops the later file from loading
+import tempfile
+with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as tf:
+    tf.write('\n'.join(read(f) for f in js_files))
+r = subprocess.run(['node', '--check', tf.name], capture_output=True, text=True); os.unlink(tf.name)
+check('the app files load together: no name declared twice across js/ files', r.returncode == 0, r.stderr[-300:])
 r = subprocess.run(['node', '--check', os.path.join(ROOT, 'sw.js')], capture_output=True, text=True)
 check('sw.js parses', r.returncode == 0, r.stderr[-300:])
 deploy = re.search(r'cp -r ([^\n]*) _site/', read('.github/workflows/test-and-deploy.yml'))

@@ -6,12 +6,12 @@ function dragStart(r,x,y,pid){const rows=dragRows(),sy=scrollY,R=rows.map(e=>{co
  drg={el:r,id:pid,x0:x,y0:y,y,dx:0,sy0:sy,R,me,oi:R.indexOf(me),t:R.indexOf(me),inG0:r.classList.contains('ind'),inG:r.classList.contains('ind'),moved:false};
  R.forEach(o=>{if(o.e!==r){o.e.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)'}});
  r.style.transition='box-shadow .2s, transform .12s';r.classList.add('drg');document.body.classList.add('dragging');requestAnimationFrame(()=>{if(drg)r.style.transform='scale(1.02)'});
- if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}drg.raf=requestAnimationFrame(dragTick)}
+ if(navigator.vibrate||capP('Haptics'))haptic('tick',12);drg.raf=requestAnimationFrame(dragTick)}
 function dragMove(y){if(!drg)return;const d=drg,R=d.R,me=d.me,h=me.h,delta=(y+scrollY)-(d.y0+d.sy0);
  d.el.style.transition='box-shadow .2s';d.el.style.transform=`translateY(${delta}px) scale(1.02)`;
  const others=R.filter(o=>o!==me),c=me.top+h/2+delta;let t=0;
  others.forEach((o,k)=>{const vt=o.top-(k>=d.oi?h:0);if(vt+o.h/2<c)t=k+1});
- if(t!==d.t){d.t=t;if(navigator.vibrate)try{navigator.vibrate(4)}catch(e){}}
+ if(t!==d.t){d.t=t;haptic('tick',4);}
  others.forEach((o,k)=>{const shift=(k>=d.oi?-h:0)+(k>=t?h:0);o.e.style.transform=shift?`translateY(${shift}px)`:''});
  // grouping: between two members of a back-to-back group, or right under its header = inside; at its end, slide right to join, left to leave
  const pv=others[t-1]&&others[t-1].e,nx=others[t]&&others[t].e,pIn=pv&&(pv.dataset.eh!=null||pv.classList.contains('ind')),nIn=nx&&nx.dataset.ei!=null&&nx.classList.contains('ind');
@@ -53,7 +53,7 @@ document.addEventListener('pointerup',xEnd);document.addEventListener('pointerca
 document.addEventListener('touchmove',ev=>{if(xg&&xg.mode==='swipe')ev.preventDefault()},{passive:false});
 document.addEventListener('click',ev=>{if(xSup){xSup=false;if(!ev.target.closest('.xact,#toast,#ov')){ev.stopPropagation();ev.preventDefault()}}},true);
 document.addEventListener('contextmenu',ev=>{if(ev.target.closest('.gex .edr'))ev.preventDefault()});
-function undoToast(msg,undo){if(typeof tmH==='function')tmH();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}
- t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button">Undo</button>':''}`;t.className='on';clearTimeout(t._h);if(undo)t.querySelector('button').onclick=()=>{t.className='';undo()};t._h=setTimeout(()=>{t.className=''},5000)}
+function undoToast(msg,undo,act){if(typeof tmH==='function')tmH();let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}
+ t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button type="button">Undo</button>':act?`<button type="button" ${act[1]}>${esc(act[0])}</button>`:''}`;t.className='on';clearTimeout(t._h);if(undo)t.querySelector('button').onclick=()=>{t.className='';undo()};else if(act)t.querySelector('button').addEventListener('click',()=>{t.className=''});t._h=setTimeout(()=>{t.className=''},act?10000:5000)}
 function regCW(){for(const id in S)if(S[id].cw)delete S[id];for(const id in state.cw||{}){const c=state.cw[id];const sc=SECS.find(x=>x[0]===c.sec)||SECS[0];S['c-'+id]={t:c.t,path:sc[2],g:sc[3],eq:'custom',w:'',items:c.items.map(([k,rx])=>[k,exName(k),rx,ldOf(k)?1:0]),cw:id,sec:sc[0]}}applyOv()}
 

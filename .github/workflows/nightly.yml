@@ -1,0 +1,51 @@
+# Checks the release gate leaves out, every night on main:
+# Safari's engine (most phones in the family are iPhones) and the stress test that tries to break the app.
+# A failure here does not block a deploy; it shows as a failed run so it is fixed before it rots.
+name: Nightly checks
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_VERSION: '1.60.0'   # same pin as test-and-deploy.yml
+
+jobs:
+  nightly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright with Chromium and WebKit
+        run: |
+          pip install "playwright==${PLAYWRIGHT_VERSION}"
+          python -m playwright install --with-deps chromium webkit
+      - name: Serve the app
+        run: |
+          python -m http.server 8765 >/dev/null 2>&1 &
+          sleep 2
+      - name: Safari's engine (webkit_smoke.py)
+        working-directory: tests
+        run: |
+          python webkit_smoke.py | tee out-webkit.txt
+          tail -n 1 out-webkit.txt | grep -Eq '^cases [0-9]+ fails 0$'
+      - name: Stress test (hammer.py, a different seed each night)
+        if: always()
+        working-directory: tests
+        run: |
+          python hammer.py 8765 1500 "$(date +%j)" | tee out-hammer.txt
+          tail -n 1 out-hammer.txt | grep -Eq '^cases [0-9]+ fails 0$'
+      - name: Keep screenshots if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-screenshots
+          path: tests/out/
+          if-no-files-found: ignore

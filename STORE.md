@@ -68,15 +68,16 @@ npm run android        # copies the web app to www/ and into android/
 npm run ios            # the same for ios/ (on a Mac)
 ```
 
-Before each store release raise `versionCode` and `versionName` in `android/app/build.gradle`, and the version and build in Xcode, as well as `APP_VER`.
+Before each store release set the version with `python3 scripts/set_version.py X.Y.Z`. It writes `APP_VER`, `sw.js`, `package.json`, README, PRIVACY.md and the iOS version and build number; Android reads `APP_VER` itself (`android/app/build.gradle`, build number MAJOR×10000+MINOR×100+PATCH). The release gate fails when any of them differ. The iOS privacy manifest is `ios/App/App/PrivacyInfo.xcprivacy`: keep it in step with PRIVACY.md and the App Privacy answers. On Android, the app declares the notification and exact-alarm permissions; check reminders and the rest-end alert on an Android 14 phone before each store release.
 
 ### Android (Google Play)
 
-1. **Try it first.** GitHub, Actions, "Android test build", Run workflow. When it finishes, download `workout-menu-debug-apk` from the run, copy the APK to an Android phone and open it (allow installing from your files app). Or install Android Studio, run `npm run android && npx cap open android`, and press Run with a phone plugged in.
+1. **Try it first.** GitHub, Actions, "Android build", Run workflow with `test`. When it finishes, download `workout-menu-debug-apk` from the run, copy the APK to an Android phone and open it (allow installing from your files app). Or install Android Studio, run `npm run android && npx cap open android`, and press Run with a phone plugged in.
 2. **Developer account.** play.google.com/console, one-time 25 US dollars, identity check. A new personal account must run a closed test with at least 12 testers for 14 days before it can publish to everyone; family and friends can be those testers.
 3. **Signing key.** In Android Studio: Build, Generate Signed App Bundle, create a new key store. Keep the key store file and its passwords safe and backed up: without them you can never update the app. Choose Play App Signing when asked.
 4. **Create the app** in Play Console, then fill in: the privacy policy URL (PRIVACY.md on GitHub works: `https://github.com/BallBuster3000/Workout-Menu/blob/main/PRIVACY.md`), Data safety (health and fitness data, email address, stored on a server only when the person signs in, encrypted in transit, can be deleted in the app), Health apps declaration, content rating, target audience (adults).
-5. Upload the `.aab` to Closed testing, add testers by email, and after 14 days apply for production.
+5. **Build the release from GitHub (optional, instead of Android Studio).** Settings, Environments, New environment `store-release`; add yourself under Required reviewers so every release waits for your approval. Add four environment secrets: `ANDROID_KEYSTORE_B64` (the key store file as base64: `base64 -i upload.jks | pbcopy` on a Mac), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Then Actions, "Android build", Run workflow with `release`, approve it, and download `workout-menu-release-aab`. The version comes from `APP_VER`.
+6. Upload the `.aab` to Closed testing, add testers by email, and after 14 days apply for production.
 
 ### iPhone (App Store)
 
@@ -90,6 +91,8 @@ Before each store release raise `versionCode` and `versionName` in `android/app/
 
 These cannot be checked in this repository's automated tests, which use a stand-in for the native layer:
 - Reminders arrive at the chosen time with the app closed, after a restart of the phone, and on Android 14 or later.
-- The first launch asks for notification permission only when reminders are turned on.
+- The first launch asks for notification permission only when reminders are turned on, or when the first timer starts.
+- With a timer running, lock the phone: each step (rest over, next set, done) arrives as a notification, on time on Android 14 when exact alarms are allowed, and nothing doubles up when the app is open.
+- Haptics tap on timer steps and when dragging rows, on both systems.
 - Back up my data opens the share sheet and the saved file restores on another phone.
 - The page sits clear of the status bar and the home indicator (safe areas) on both systems.
