@@ -29,7 +29,7 @@ function tmClose(){clearInterval(tmInt);tm=null;tmEl.hidden=true;tmEl.innerHTML=
 
 /* ---------- live pill ---------- */
 const live=document.getElementById('live');
-function liveTick(){document.body.classList.toggle('lv',!!active);if(!active){if(!live.hidden){live.hidden=true;document.title='Workout Menu'}return}live.hidden=false;live.href='#s-'+active.sid;const el=state.clock&&active.start?mmss(Math.floor((Date.now()-active.start)/1000)):'';live.lastChild.textContent=el?'Workout · '+el:'Workout live';document.title='● '+(el||'Workout live')}
-setInterval(()=>{if(active&&state.clock)liveTick()},1000);
+function liveTick(){document.body.classList.toggle('lv',!!active);if(!active){if(!live.hidden){live.hidden=true;document.title='Workout Menu'}return}live.hidden=false;live.href='#s-'+active.sid;const el=clockOn()&&active.start?mmss(Math.floor((Date.now()-active.start)/1000)):'';live.lastChild.textContent=el?'Workout · '+el:'Workout live';document.title='● '+(el||'Workout live')}
+setInterval(()=>{if(active&&clockOn())liveTick()},1000);
 
 

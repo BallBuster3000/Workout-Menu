@@ -25,15 +25,15 @@ The palette is **neutrals plus one complementary pair**: a deep teal and its com
 | `--bg` | #F2F2F7 | #000000 | Page background |
 | `--grp` | #FFFFFF | #1C1C1E | Cards, grouped lists, sheets |
 | `--ink` | #111111 | #F2F2F2 | Main text, primary (black/white) buttons |
-| `--mute` | #6C6C70 | #98989F | Secondary text, labels, units (4.5:1 on white and on `--bg`) |
+| `--mute` | #636366 | #98989F | Secondary text, labels, units (4.5:1 on white, on `--bg`, on `--neu` tags and on `--hover`) |
 | `--faint` | #C2C2C6 | #5A5A5E | Placeholders, chevrons, empty states |
 | `--sep` | #E2E2E6 | #38383A | Hairlines between rows |
 | `--neu` | #ECECF0 | #2C2C2E | Neutral fills: value boxes, icon buttons, rank badges, chips, secondary buttons, Moderate tag |
-| `--rest` | #5F918A | #4F7F79 | Rest days: week-row circle, calendar day, Rest day hero. A muted teal, so rest sits inside the palette without reading as a workout. The check on it uses `--on-acc` |
+| `--rest` | #4A7A74 | #64988F | Rest days: week-row circle, calendar day, Rest day hero. A muted teal, so rest sits inside the palette without reading as a workout. The check on it uses `--on-acc` |
 | `--track` | #E4E4E9 | #2C2C2E | Segmented-control tracks, search fields, empty progress dots |
 | `--thumb` | #FFFFFF | #636366 | The raised selected segment |
 | `--grp2` | #F2F2F7 | #2C2C2E | A grouped list inside a sheet |
-| `--hover` / `--press` | #F2F2F6 / #E5E5EA | #252527 / #2C2C2E | Row hover (mouse only) and pressed rows |
+| `--hover` / `--press` | #E5E5EA / #E5E5EA | #2C2C2E / #2C2C2E | Row hover (mouse only) and pressed rows |
 | `--inv` / `--on-inv` / `--acc-inv` | #1C1C1E / #FFF / #3CC4B4 | #F2F2F2 / #111 / #0B786E | Toasts: inverted surface, its text and its Undo link |
 | `--acc` | #0B786E | #3CC4B4 | **Teal.** Links, selected states, done, workout days, charts, rank 1, Easy |
 | `--acc-1/2/3` | #E6F3F1 / #C4E5DF / #8FCFC5 | #0F2B28 / #164640 / #22685F | Teal tints: done card, stretching-only days, Easy tag |
@@ -289,7 +289,7 @@ One layout, three widths. Content stays a single reading column; only the column
 ## 4g. Settings, body records and end-of-workout questions
 
 - **Settings page.** Settings is a list of categories (General, Workouts, Progression, Body and health, Reminders in the store app only, Suggestions), each row with a neutral icon tile, a title and a one-line summary of the current state. A category opens its own page (`#settings-general` and so on) holding its controls; the list itself holds no controls. This follows the Settings apps of iOS, Windows, GitHub and Claude. Every configuration lives in one of these categories. Account holds a profile card with the chosen icon (or initials, or a person icon), then grouped sections in this order: Activity, Preferences (your answers, Settings), Help (with Send feedback), Data and about. Data and about holds two rows that open their own pages: **Data and privacy** (Sync when sign-in is offered (4t), Back up my data, Restore from a backup, sample history, Privacy and safety, then "Delete all my data" alone in the last group with a note saying it cannot be undone) and **About** (Version, Send feedback, and the credits for the exercise illustrations). On Account the rows are one line: an outline icon, the title, the current value on the right in grey when there is one (the history count, the latest weight, the appearance, Synced, Backed up or No backup) and a chevron (4y). On Settings the rows keep a one-line summary under the title. The separator starts after the icon. A new option goes into one of these groups, using the control slot rules in 4b.
-- **Recorded vs shown.** The app always records workout duration. Whether it is shown during a workout is a setting (Workout clock, off by default). When off, the live pill reads "Workout live"; when on, "Workout · 12:34". History always shows the duration.
+- **Recorded vs shown.** The app always records workout duration. Whether it is shown during a workout is a setting (Workout clock, on by default; turning it off is kept). When off, the live pill reads "Workout live"; when on, "Workout · 12:34". History always shows the duration.
 - **Finish question.** "How hard was it?" is a dialog opened by Finish workout, not a section on the page. Each answer is a full-width row that saves immediately; "Save without answering" is the escape. Closing the dialog returns to the workout without saving.
 - **Body records.** One entry per date (weight and height, both optional), stored in kg and cm, shown in the chosen unit (lb uses ft/in). The weight always follows the weight unit and the height follows "Height in"; choosing cm for height never changes how a weight in lb is read. Stored data from before body records existed has none, and saving the first one works. A segmented control "Height in" (ft and in, cm) always sits above the height field and switches it between two fields (ft, in) and one (cm). It starts at ft and in with lb and at cm with kg, and the choice is kept. The unit chosen in About you applies at once, so the weight field below it uses it. Body fat and waist are no longer asked for or shown; values already saved are kept in the data. Same editing rules as day records (4d): tap an entry to edit or delete it, newest change wins in sync.
 - **Weekly check-in.** A "Weekly check-in" group on Workouts, at most once a week, only when the setting is on: one action row (Log your weight) and one dismiss row (Not this week). The setting is offered at onboarding and in Settings and on the Body page.
@@ -374,7 +374,7 @@ One layout, three widths. Content stays a single reading column; only the column
   |---|---|---|
   | 0 | No workouts yet | Today's pick with "See other options", "Sore or in pain?" and Browse. No plan row, no ⋯ menus, no rank numbers. |
   | 1 | After the 1st workout | The "This week" row and the Done card. |
-  | 2 | After the 3rd workout | "Next best" options, ⋯ menus, Progress charts. Before this stage, Progress shows the count tiles and "Charts appear after your 3rd workout". |
+  | 2 | After the 3rd workout | "Next best" options, ⋯ menus, Progress charts. Before this stage, Progress shows the count tiles and a green tip saying what the charts show and how many workouts are left. |
   | 3 | 6 workouts, or 7 days since the first (at the New level: 10 workouts) | Rank numbers, "Why this?", swap chips, favourites. |
 
   "Show everything" in Settings jumps straight to stage 3. It is on by default for people who answer "I train regularly". Soreness reporting is always available, for safety. The stage is set as `body[data-st]`, and CSS hides the rest.
@@ -384,6 +384,7 @@ One layout, three widths. Content stays a single reading column; only the column
   - On Workouts once the week row appears: what it means.
   - When ⋯ first shows: what it does.
   - On History: the swipe gestures.
+  - On Workouts, before stage 3: what opens next and when ("Progress opens after your 3rd workout … 2 more to go.", then "After 3 more workouts, or a week after your first one, the app ranks today's picks …"). Nothing is locked away without saying so. Got it hides it until the next stage. It gives way to any other tip on the screen.
 
   "Show tips again" in Settings resets them.
 - **Plain words.**
@@ -392,7 +393,7 @@ One layout, three widths. Content stays a single reading column; only the column
   - "No strength yet this week." or "Strength: 1 of 3 done this week.", not "Strength is behind this week (0 of 2)."
   - "Favourite" is only mentioned from stage 3.
 - **Kind labels.** Tags describe the workout, never the person. Use Gentle, Chair-friendly, Posture or Joint-friendly. Never use labels about age or body issues, such as "Older adults" or "Hunched back".
-- **Contrast.** Secondary text (`--mute`) is #6c6c70 in light mode, at least 4.5:1 on white and on the grey background, so older eyes can read it. The dark value is unchanged.
+- **Contrast.** Secondary text (`--mute`) is #636366 in light mode, at least 4.5:1 on white, on the grey background, on grey tags and on a hovered row, so older eyes can read it. The dark value is unchanged. `personas.py` checks every text on every main page, in light and dark, against WCAG 2 (4.5:1, 3:1 for large text).
 
 ## 4l. Sheet gestures
 
@@ -619,3 +620,12 @@ Account and every page reached from it look like a phone's settings, so they rea
 3. **Action rows that add something** (Add measurements, Sign in to sync) show an accent + in the icon slot and the title in the accent colour, with no chevron.
 4. **Controls belong on the page they change.** Body shows its weight unit as a kg and lb switch in a Settings card with the weekly check-in, not in the top bar.
 5. **Sheets opened from these pages** have a round close button on the left, the title centred, and white cards on the grey sheet. They expand to full height when pushed up and return or close when pulled down (4l).
+
+## 4z. During a workout, sharing and calls to action (1.8.3)
+
+1. **Superset rounds.** A back-to-back group shows its rounds as a button ("3 rounds" and a pencil). It opens a Rounds sheet with a stepper (1 to 8) and Save. The change is a change to the workout, like a swap or a reorder: "Reset to original" undoes it. Anything else on the group line (such as "2 min rest") moves under the group's title, so the button holds only the rounds. Each exercise in the group gets that many sets.
+2. **Swap or remove during a workout, for today only.** Swipe an exercise left for Swap and Remove (hold to reorder is off during a workout). The exercise sheet offers the same as "Swap for today" and "Remove for today", for people who do not swipe. A swap shows "Swapped in for today" with Undo swap. A removed exercise leaves the list; a note under it reads "Removed for today: Name Put back". The last exercise cannot be removed. The workout itself does not change; the saved entry records the swap and the removal, and a removed exercise is not counted as done.
+3. **Share workout.** Every workout page, when no workout is running, has a Share workout row. It makes a link holding the workout's name, its exercises with sets and reps (a superset's rounds become sets, "3x10"), and any exercises the person made for it, never anything about the person. The phone's share sheet sends it; without one the link is copied ("Link copied. Paste it in a message."), and if that is refused the link is shown to copy by hand. Opening a link shows "Add this workout?" with the exercises; Add workout saves it as the person's own workout and opens it. The same name gets " (2)". A link that cannot be read says so in plain words. Links are read strictly: known fields only, limited sizes, text shown as text. On a new phone the offer waits until the first questions are done.
+4. **Clock and level picker are on by default.** The workout clock and the level picker show unless the person turned them off. At Larger text the level picker takes its own line and its labels use 13px × the text scale, so "Moderate" fits at 320 wide with every system font.
+5. **Sore or in pain is a call to action.** On Workouts it is its own card in the sore colour (`--alt` tint, a thin `--alt` border, a round `--alt` icon, the title, "Tell the app where, and today's picks spare it" and a chevron), so it never looks like the cards around it.
+6. **Icons fit their row.** Appearance has a sun, Settings has sliders, General (in Settings) has a cog, Tips has a light bulb, How to choose a workout has a dumbbell, Suggestions has the info circle and Privacy and safety has a shield. No two rows on one page share an icon.

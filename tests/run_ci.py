@@ -61,7 +61,14 @@ if '--quick' in sys.argv:
     print('\nRESULT', 'FAILED: ' + ', '.join(failures) if failures else 'ALL PASSED')
     sys.exit(1 if failures else 0)
 
-# Browser checks against a local server
+# Browser checks against a local server. Another copy of the app (a second checkout running its own gate)
+# may already hold the ports; testing against it would check the wrong files, so stop instead.
+import socket
+for port in (PORT, 8766, 8767):
+    with socket.socket() as sk:
+        if sk.connect_ex(('127.0.0.1', port)) == 0:
+            print(f'\nRESULT FAILED: port {port} is already in use (another server or test run?). Stop it and run the gate again.')
+            sys.exit(1)
 server = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT)], cwd=ROOT,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:

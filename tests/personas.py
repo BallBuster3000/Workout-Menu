@@ -40,6 +40,16 @@ CHECK_JS = r"""async () => {
  document.querySelectorAll('#app *').forEach(e=>{ if(e.children.length||e.closest('.chips,svg')||!vis(e)||!(e.innerText||'').trim()) return; const s=getComputedStyle(e),r=e.getBoundingClientRect();
    if (e.scrollWidth>e.clientWidth+2&&s.overflow!=='visible'&&s.textOverflow!=='ellipsis') out.push('clipped text: '+e.innerText.slice(0,40));
    if (r.right>W+1||r.left<-1) out.push('text off screen: '+e.innerText.slice(0,40)) });
+ // contrast (WCAG 2): 4.5:1 for text, 3:1 for large text, against the colour actually behind it (DESIGN.md 3)
+ { const P=c=>{const m=c.match(/[\d.]+/g);if(!m)return[0,0,0,0];const v=m.map(Number);if(/^color\(srgb/.test(c)){v[0]*=255;v[1]*=255;v[2]*=255}if(v.length<4)v[3]=1;return v};
+   const Lu=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+   const mix=(t,b)=>[0,1,2].map(i=>t[i]*t[3]+b[i]*(1-t[3]));
+   const dark=matchMedia('(prefers-color-scheme: dark)').matches&&!document.documentElement.dataset.theme||document.documentElement.dataset.theme==='dark';
+   const bgOf=e=>{const st=[];for(let x=e;x;x=x.parentElement){const c=P(getComputedStyle(x).backgroundColor);if(c[3]>0){st.push(c);if(c[3]>=.99)break}}let base=dark?[0,0,0]:[255,255,255];if(st.length&&st[st.length-1][3]>=.99)base=st.pop().slice(0,3);for(let i=st.length-1;i>=0;i--)base=mix(st[i],base);return base};
+   document.querySelectorAll('#app *, #ov:not([hidden]) *, .top *, #tabs *, .bar *').forEach(e=>{ if(!vis(e)||e.closest('svg,[aria-hidden=true],[disabled]')||+getComputedStyle(e).opacity<=.5) return;
+     const t=[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim(); if(!t) return;
+     const s=getComputedStyle(e),bg=bgOf(e),f=mix(P(s.color),bg),a=Lu(f),b=Lu(bg),cr=(Math.max(a,b)+.05)/(Math.min(a,b)+.05),px=parseFloat(s.fontSize),need=px>=24||px>=18.66&&+s.fontWeight>=700?3:4.5;
+     if(cr<need-.05) out.push('low contrast '+cr.toFixed(2)+': '+t.slice(0,40)) }) }
  return [...new Set(out)];
 }"""
 
