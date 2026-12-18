@@ -79,6 +79,10 @@ def answer(pg, p, who):
 def check(pg, tag):
     for i in pg.evaluate(CHECK_JS): problems.append(f'{tag}: {i}')
     pg.screenshot(path=os.path.join(OUT, tag.replace(' ', '_').replace('/', '') + '.png'), full_page=True)
+    # the page allows pinch zoom (WCAG 1.4.4), and Chromium's phone emulation leaves a full-page screenshot zoomed in,
+    # so later taps miss; put the zoom back to 1 as a person's phone shows it
+    if not hasattr(pg, 'cdp'): pg.cdp = pg.context.new_cdp_session(pg)
+    pg.cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1})
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(args=['--no-sandbox'])
