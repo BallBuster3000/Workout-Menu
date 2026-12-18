@@ -448,7 +448,6 @@ body.tmon #app{padding-bottom:230px}
 .obar i{display:block;height:100%;background:var(--acc);border-radius:2px;transition:width .3s}
 .obo{background:var(--grp2)}
 .obo .r{background:transparent;min-height:56px}
-.simpl{font-size:calc(13px*var(--fs));color:var(--mute);font-weight:400}
 .pdot{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);display:grid;place-items:center;font-size:calc(13px*var(--fs));color:var(--on-acc);flex:none}
 .pdot.on{background:var(--ok);border-color:var(--ok);color:var(--on-acc)}
 
@@ -580,7 +579,6 @@ body{padding-left:var(--rail)}
 .xpd{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .42s cubic-bezier(.32,.72,0,1),opacity .3s ease}
 .xpd>div{overflow:hidden;min-height:0}
 .agw .agp{grid-template-rows:0fr;opacity:0}.agw.open .agp{grid-template-rows:1fr;opacity:1}
-.agw.open .ext{grid-template-rows:0fr;opacity:0}
 .agt{width:100%;text-align:left;font:inherit;color:var(--acc);background:none;border:0;cursor:pointer}
 .agl{transition:opacity .16s ease,transform .3s cubic-bezier(.32,.72,0,1),color .3s}.agl.sw{opacity:0;transform:translateY(-4px)}.agt{align-items:center;position:relative}.agt::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--sep);transition:opacity .3s}.agw.open .agt::before{opacity:0}
 .agi{flex:none;position:relative;transition:transform .4s cubic-bezier(.32,.72,0,1),background .3s}
@@ -617,7 +615,6 @@ body[data-st="0"] .swb,body[data-st="1"] .swb,body[data-st="2"] .swb,body[data-s
 .grab{cursor:grab;position:relative}.grab::after{content:"";position:absolute;inset:-14px -40px}
 .cells .dy.today{outline:0;animation:none}
 .cells .dy{position:relative}
-.lth{display:flex;align-items:baseline;justify-content:space-between}.lth .lt{margin-right:0}.lth .lnk{margin-right:16px;padding:8px 0;font-size:calc(17px*var(--fs))}
 
 .gex .edr{position:relative;--sx:0px;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .gex .edr.xs{overflow:hidden}.gex .edr.xs>*:not(.xact){transform:translateX(var(--sx));transition:inherit}.gex .edr.xs.ind>.n::after{display:none}.xact{visibility:hidden}.edr.xs .xact{visibility:visible}
@@ -660,7 +657,7 @@ body.dragging .gex .edr:not(.drg)::before{opacity:.6}
 .calb:disabled{opacity:.35;color:var(--mute)}
 .ex .r.bd>.ib{margin-top:-3px}
 /* calendar: month header lives inside the card */
-h1.lt+.grp.calg,.lth+.grp.calg{margin-top:16px}
+h1.lt+.grp.calg{margin-top:16px}
 .legend{gap:8px 14px;margin:12px 16px 0}
 .legend .dy.z{background:var(--rest)}
 .calg{padding:16px 8px 12px}

@@ -36,7 +36,7 @@ Focus from the user, if any: $ARGUMENTS
 
 3. **Attack.** In parallel, spawn two subagents against the branch (serve it with `python3 -m http.server <port> -d app`
    from its worktree, a port other than 8765 to 8767):
-   - a **breaker**: run `python3 tests/hammer.py <port> 1500 <new seed>` and then try at least ten hostile
+   - a **breaker**: run `python3 manual/hammer.py <port> 1500 <new seed>` from `tests/` and then try at least ten hostile
      scenarios aimed at the change itself (extreme values, double taps, back button mid-flow, reload mid-flow,
      320 px with the largest text, dark mode, offline, a second phone syncing). Report every failure with steps.
    - a **reviewer**: read the diff against DESIGN.md and CLAUDE.md; list correctness bugs, data-shape risks,

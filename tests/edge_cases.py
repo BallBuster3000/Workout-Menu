@@ -1343,7 +1343,7 @@ with sync_playwright() as p:
     res('Preferences, About you: no measurement fields (they live on Body)', pg.locator('#ov .bodyf').count() == 0, '')
     res('onboarding: no script errors', not pg.errs if hasattr(pg, 'errs') else True, getattr(pg, 'errs', ''))
     b.close()
-# damaged stored data never crashes a page; a typo weight is never saved (found by tests/hammer.py, 1.8.1)
+# damaged stored data never crashes a page; a typo weight is never saved (found by tests/manual/hammer.py, 1.8.1)
 with sync_playwright() as p:
     BADS = {'workouts not a list': '{"onb":1,"dv":3,"hist":"x"}',
             'junk workout rows': '{"onb":1,"dv":3,"hist":[null,1,{"ts":"x"},{"ts":1,"d":"2026-13-45","s":"nope"},{"ts":1781000000000,"d":"2026-06-09","s":"full","w":{"squat":80},"done":{}}]}',
