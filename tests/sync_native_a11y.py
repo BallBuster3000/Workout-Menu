@@ -83,7 +83,8 @@ CFG_OFF = "const APP_VER=%r;const SUPA_URL='';const SUPA_KEY='';"
 APPV = re.search(r"const APP_VER='([^']+)'", open('../js/config.js').read()).group(1)
 
 def page(b, sync=True, native=None, w=390, fs=None, fresh=True):
-    ctx = b.new_context(viewport={'width': w, 'height': 844})
+    # bypass_csp: the page's Content-Security-Policy names the real server, and these pages talk to the stand-in on 8767
+    ctx = b.new_context(viewport={'width': w, 'height': 844}, bypass_csp=True)
     # every page here talks to the stand-in server, or to none: never to the real project named in js/config.js
     ctx.route('**/js/config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=(CFG_ON if sync else CFG_OFF) % APPV))
     if native: ctx.add_init_script(native)
@@ -211,7 +212,8 @@ with sync_playwright() as p:
       checkPermissions:async()=>({display:__n.perm==='granted'?'granted':'prompt'}),requestPermissions:async()=>({display:__n.perm}),schedule:async o=>{__n.sched=__n.sched.concat(o.notifications)}},
      App:{addListener:(e,f)=>{if(e==='backButton')__n.back=f},minimizeApp:()=>{__n.min++}},
      Filesystem:{writeFile:async o=>{__n.files.push(o);return{uri:'file:///cache/'+o.path}}},
-     Share:{share:async o=>{__n.shared.push(o)}}}};"""
+     Share:{share:async o=>{__n.shared.push(o)}},
+     Haptics:{impact:o=>{__n.hap=(__n.hap||[]).concat('impact:'+o.style)},notification:o=>{__n.hap=(__n.hap||[]).concat('note:'+o.type)}}}};"""
     pg = page(b, sync=False, native=NATIVE); finish_onb(pg)
     res('store app: no service worker is registered', pg.evaluate("navigator.serviceWorker.getRegistrations().then(r=>r.length)") == 0, '')
     go(pg, 'settings'); t = txt(pg)
@@ -219,18 +221,37 @@ with sync_playwright() as p:
     go(pg, 'settings-reminders'); t = txt(pg)
     res('reminders are off at first, and say what they do', 'A notification on the days you choose' in t and pg.get_attribute('[data-rem]', 'aria-checked') == 'false', t[:200])
     pg.click('[data-rem]'); pg.wait_for_timeout(400); n = pg.evaluate('__n.sched')
-    res('turning reminders on schedules Monday, Wednesday and Friday at 6 pm', sorted(x['schedule']['on']['weekday'] for x in n) == [2, 4, 6] and all(x['schedule']['on']['hour'] == 18 and x['schedule']['on']['minute'] == 0 for x in n), n)
+    WHEN = "__n.sched.map(x=>{const d=new Date(x.schedule.at);return[d.getDay(),d.getHours(),d.getMinutes(),Math.round((d-Date.now())/864e5)]})"
+    w = pg.evaluate(WHEN)
+    res('turning reminders on schedules Monday, Wednesday and Friday at 6 pm for the next 4 weeks', sorted({x[0] for x in w}) == [1, 3, 5] and all(x[1] == 18 and x[2] == 0 and 0 <= x[3] <= 28 for x in w) and 11 <= len(w) <= 13, w)
     res('the reminder line states the days and the time', re.search(r'Mon, Wed and Fri at 6:00\s?PM', txt(pg), re.I) is not None, txt(pg)[:200])
     res('each day button names its day for screen readers', pg.get_attribute('[data-remd="0"]', 'aria-label') == 'Sunday', '')
     pg.click('[data-remd="0"]'); pg.wait_for_timeout(300); pg.click('[data-remt="30"]'); pg.wait_for_timeout(300); n = pg.evaluate('__n.sched')
-    res('adding Sunday and a later time reschedules: 4 reminders at 6:30 pm', sorted(x['schedule']['on']['weekday'] for x in n) == [1, 2, 4, 6] and all(x['schedule']['on']['minute'] == 30 for x in n), n)
+    w = pg.evaluate(WHEN)
+    res('adding Sunday and a later time reschedules: 4 days a week at 6:30 pm', sorted({x[0] for x in w}) == [0, 1, 3, 5] and all(x[2] == 30 for x in w), w)
+    res('reminders in the coming week name the next workout in the plan', all(x['body'].startswith('Next in your plan: ') for x, d in zip(n, w) if d[3] < 7), [x['body'] for x in n[:2]])
+    nrem = len(n)
     res('reminder wording is plain', all(x['title'] == 'Workout Menu' and '!' not in x['body'] for x in n), n[:1])
-    reload(pg); res('reminders are kept on the phone after a restart', pg.evaluate('rem.on&&rem.days.length===4&&rem.t===1110') and len(pg.evaluate('__n.sched')) == 4, pg.evaluate('rem'))
+    reload(pg); res('reminders are kept on the phone after a restart', pg.evaluate('rem.on&&rem.days.length===4&&rem.t===1110') and len(pg.evaluate('__n.sched')) == nrem, pg.evaluate('rem'))
+    pg.evaluate("()=>{const sid=Object.keys(S).find(k=>!S[k].cw);state.hist=state.hist.concat([{ts:Date.now(),d:ymd(),s:sid,w:{},done:{},eff:1}]);persist();rem.days=[0,1,2,3,4,5,6];rem.t=23*60+59;remSave()}")
+    pg.evaluate('remSchedule()'); pg.wait_for_timeout(300)
+    res('no reminder today once today is trained', not any(x[3] == 0 and x[0] == pg.evaluate('new Date().getDay()') for x in pg.evaluate(WHEN)), pg.evaluate(WHEN)[:3])
+    pg.evaluate("()=>{rem.days=[1,3,5,0];rem.t=1110;remSave()}"); pg.evaluate('remSchedule()'); pg.wait_for_timeout(300)
     res('reminders are not part of the synced or backed-up data', 'rem' not in pg.evaluate('Object.keys(state)'), '')
     go(pg, 'settings-reminders'); pg.click('[data-rem]'); pg.wait_for_timeout(300)
     res('turning reminders off cancels them all', pg.evaluate('__n.sched.length') == 0, pg.evaluate('__n.sched'))
     pg.evaluate("__n.perm='denied'"); pg.click('[data-rem]'); pg.wait_for_timeout(500)
     res('notifications blocked by the phone: reminders stay off and the person is told where to change it', not pg.evaluate('rem.on') and "phone's settings" in pg.inner_text('body'), pg.inner_text('#toast') if pg.locator('#toast').count() else '')
+    # the timer while the phone is locked (DESIGN.md 4y.1)
+    pg.evaluate("__n.perm='granted'"); go(pg, 'menu')
+    pg.evaluate("startTimer({n:'Plank',sets:3,sec:30,rest:15})"); pg.wait_for_timeout(2500)
+    pg.evaluate("()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"); pg.wait_for_timeout(400)
+    tn = pg.evaluate("__n.sched.filter(x=>x.id>=300&&x.id<400).map(x=>[x.body,new Date(x.schedule.at)-Date.now()])")
+    res('timer: going to the background schedules each coming step as a notification, in order', len(tn) == 6 and tn[0][0].startswith('Go: set 1 of 3') and tn[-1][0].startswith('Done. 3 sets complete') and all(tn[i][1] < tn[i + 1][1] for i in range(len(tn) - 1)), tn)
+    pg.evaluate("()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"); pg.wait_for_timeout(400)
+    res('timer: coming back cancels the timer notifications', not pg.evaluate("__n.sched.some(x=>x.id>=300&&x.id<400)"), '')
+    res('haptics: the store app uses the phone\'s haptics for timer steps', any(h.startswith('impact:') for h in (pg.evaluate('__n.hap') or [])), pg.evaluate('__n.hap'))
+    pg.evaluate('tmClose()')
     # back button
     go(pg, 'account'); pg.click('[data-fb]'); pg.wait_for_timeout(300); pg.evaluate('__n.back()'); pg.wait_for_timeout(300)
     res('Android back closes an open sheet first', pg.locator('#ov').is_hidden() and pg.evaluate('location.hash') == '#account', pg.evaluate('location.hash'))
@@ -321,7 +342,28 @@ with sync_playwright() as p:
         C.wait_for_timeout(60); C.click('#ov .panel [data-ob="1"]'); C.wait_for_timeout(120)
     sign_in(C, 'old@example.com')
     res('About you: signing in to an account with data closes the questions and opens Workouts', C.locator('#ov:not([hidden]) .onbn').count() == 0 and 1781000000000 in hist(C), [C.url, hist(C)])
-    C.context.close(); b.close()
+    C.context.close()
+
+    # ---- record by record: custom workouts, custom exercises and period entries (DESIGN.md 4w.6) ----
+    DB.reset()
+    A = page(b); finish_onb(A); go(A, 'account'); sign_in(A, 'rec@example.com')
+    A.evaluate("""()=>{const sid=Object.keys(S).find(k=>!S[k].cw);state.cw['111']={t:'Mine',sec:'m-strength',items:[[S[sid].items[0][0],'3x10']],u:Date.now()};state.cex['x-1']=['My move','Legs','','3x10',[],0,Date.now()];state.per={on:true,log:[{s:'2026-06-01',u:Date.now()}]};regCW();persist()}""")
+    sync(A)
+    B = page(b); finish_onb(B); go(B, 'account'); sign_in(B, 'rec@example.com'); sync(B)
+    res('records: the second phone gets the custom workout, exercise and period entry', B.evaluate("!!(state.cw['111']&&!state.cw['111'].del&&state.cex['x-1']&&(state.per.log||[]).length===1)"), B.evaluate('JSON.stringify([state.cw,state.per])')[:300])
+    # A deletes the workout and the exercise and adds a period entry while B adds its own entry and writes first
+    A.evaluate("()=>{clearTimeout(syncT);state.cw['111'].del=1;state.cw['111'].u=Date.now();state.cex['x-1'][5]=1;state.cex['x-1'][6]=Date.now();state.per.log=state.per.log.concat({s:'2026-07-01',u:Date.now()});LS.set('wm-state',state)}")
+    B.evaluate("()=>{state.per.log=state.per.log.concat({s:'2026-06-29',u:Date.now()});persist()}"); sync(B)
+    sync(A); sync(B)
+    for nm, ph in (('A', A), ('B', B)):
+        st = ph.evaluate("({cw:!!(state.cw['111']&&state.cw['111'].del),cex:!!(state.cex['x-1']&&state.cex['x-1'][5]),per:(state.per.log||[]).map(x=>x.s).sort()})")
+        res(f'records: on phone {nm} the deleted custom workout and exercise stay deleted', st['cw'] and st['cex'], st)
+        res(f'records: on phone {nm} period entries from both phones are kept', st['per'] == ['2026-06-01', '2026-06-29', '2026-07-01'], st)
+    # a period entry deleted on B is gone on A too, and does not come back
+    B.evaluate("()=>{const x=state.per.log.find(x=>x.s==='2026-06-01');state.gone=(state.gone||[]).concat('per:'+x.s+':'+(x.u||0));state.per.log=state.per.log.filter(y=>y!==x);persist()}"); sync(B); sync(A); sync(B)
+    res('records: a deleted period entry stays deleted on both phones', A.evaluate("(state.per.log||[]).map(x=>x.s).sort().join()") == '2026-06-29,2026-07-01' and B.evaluate("(state.per.log||[]).map(x=>x.s).sort().join()") == '2026-06-29,2026-07-01', A.evaluate('JSON.stringify(state.per)'))
+    res('records: no script errors', not A.errs and not B.errs, A.errs + B.errs)
+    A.context.close(); B.context.close(); b.close()
 
 srv.shutdown()
 json.dump(R, open('out/sync_native_a11y.json', 'w'), indent=1)

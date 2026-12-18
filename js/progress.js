@@ -201,10 +201,18 @@ function wBlockH(){const c=rxCtx,k=c.k,u=state.unit,m=wmOf(k),w=c.w;const ns=c.w
  const lv=lastIn(k),ls=lastSetsIn(k);
  const nx=rxCtx&&rxCtx.nx;h+=nx?`<div class="nxb">${nx.last?`<p><b>Last time</b> · ${esc(fmtDay(nx.last.d))}: ${esc(rxL(nx.last.rx))} at ${esc((nx.last.ws?nx.last.ws.map(v=>v!=null?show(v):'–').join(' / '):show(nx.last.w))+' '+u)}${m==='each'?' per hand':''}</p>`:''}<p><b>Suggested</b>: ${esc(rxL(nx.rx))} at ${esc(nxW(nx))}${nx.kind==='up'?' ↑':''}. ${esc(nx.why)}</p>${nx.kind==='reps'&&!rxCtx.wonly?'<button class="lnk" type="button" data-usenx>Use suggested reps</button>':''}</div><p class="whint" id="whint"></p>`
  :`<p class="whint" id="whint">${lv!=null?'Last time: '+(ls?ls.map(x=>x!=null?show(x):'–').join(' / '):show(lv))+' '+u+(m==='each'?' per hand':''):''}</p>`;
+ if(ldOf(k)==='bar'&&m!=='each')h+=`<p class="whint" id="wplates"></p>`;
+ if(['bar','pair','one','stack'].includes(ldOf(k))&&state.warmMode!=='never')h+=`<p class="whint" id="wwarm" data-ld="${ldOf(k)}"></p>`;
  h+=`<button class="lnk" type="button" data-wps>${w.ps?'Same weight every set':'Different weight per set'}</button>`;
  return h}
+/* plates to load on each side of a standard bar for a barbell weight: shown, never stored (DESIGN.md 4aa.3) */
+const PLATES={kg:[25,20,15,10,5,2.5,1.25],lb:[45,35,25,10,5,2.5]},BAR={kg:20,lb:45};
+function platesTxt(total){const u=state.unit==='lb'?'lb':'kg',bar=BAR[u];if(!(total>=bar))return'';if(Math.abs(total-bar)<1e-9)return'Empty '+bar+' '+u+' bar';
+ let side=(total-bar)/2;const out=[];for(const p of PLATES[u])while(side>=p-1e-9){out.push(p);side=Math.round((side-p)*1000)/1000}
+ const left=Math.round(side*2*100)/100;return'Each side of a '+bar+' '+u+' bar: '+out.join(' + ')+' '+u+(left>0?'. The plates cannot make the last '+left+' '+u:'')}
 function wFit(){document.querySelectorAll('.wvb input.wv').forEach(e=>{const n=Math.max((e.value||e.placeholder||'').length,1);e.style.width=(n*0.62+0.2)+'em'})}
-function wHint(){wFit();const e=document.getElementById('whint');if(!e||!rxCtx||rxCtx.w.ps)return;const v=num((document.getElementById('wv0')||{}).value);const h=isNaN(v)?'':hint(rxCtx.k,v);const base=e.dataset.base??(e.dataset.base=e.textContent);e.textContent=[h,base].filter(Boolean).join(' · ')}
+function wHint(){wFit();const pe=document.getElementById('wplates');if(pe){const pv=num((document.getElementById('wv0')||{}).value);pe.textContent=isNaN(pv)?'':platesTxt(pv);pe.hidden=!pe.textContent}
+ const we=document.getElementById('wwarm');if(we&&rxCtx){const wv=num((document.getElementById('wv0')||{}).value),W=isNaN(wv)?[]:pgWarm(wv,we.dataset.ld,wStep(rxCtx.k),BAR[state.unit==='lb'?'lb':'kg']);we.textContent=W.length?'Warm-up first: '+W.map(x=>x[0]+' × '+fmt(x[1])).join(' · ')+' '+state.unit+'. Not logged.':'';we.hidden=!W.length}const e=document.getElementById('whint');if(!e||!rxCtx||rxCtx.w.ps)return;const v=num((document.getElementById('wv0')||{}).value);const h=isNaN(v)?'':hint(rxCtx.k,v);const base=e.dataset.base??(e.dataset.base=e.textContent);e.textContent=[h,base].filter(Boolean).join(' · ')}
 function curEntry(){return state.hist.find(x=>String(x.ts)===hEdit)}
 function entryTouch(e,k){e.ed=Date.now();if(k){const es=sorted().filter(x=>x.w&&x.w[k]>0);if(es[0]){state.last[k]=es[0].w[k];if(es[0].ws&&es[0].ws[k])state.lastsets[k]=es[0].ws[k];else delete state.lastsets[k]}}persist()}
 function openRx(c){rxCtx=c;const cur=c.cur,p=splitRx(cur),dp=c.def?fx(c.def):'';
@@ -214,7 +222,7 @@ function openRx(c){rxCtx=c;const cur=c.cur,p=splitRx(cur),dp=c.def?fx(c.def):'';
  panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${esc(c.n)}</h2>${dp&&!c.wonly?`<p class="prx">${c.rx0&&c.rx0!==c.def?'Suggested':'Default'} ${esc(dp)}</p>`:''}</div>${X}</div>
 ${c.wonly?'':`${p.s!=null?`<div class="stp"><span>Sets</span><div class="stepper"><button type="button" data-st="s" data-d="-1" aria-label="Fewer sets"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="stS">${p.s}</b><button type="button" data-st="s" data-d="1" aria-label="More sets"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`:''}
 <div class="stp"><span>${/sec|min/.test(p.a)?'Time':/\dm\b|\dm$/.test(p.a)?'Distance':'Reps'}</span><div class="stepper"><button type="button" data-st="a" data-d="-1" aria-label="${/sec|min/.test(p.a)?'Less time':/\dm\b|\dm$/.test(p.a)?'Less distance':'Fewer reps'}"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="stA" class="amt" aria-live="polite" data-raw="${esc(p.a)}">${esc(fx(p.a))}</b><button type="button" data-st="a" data-d="1" aria-label="${/sec|min/.test(p.a)?'More time':/\dm\b|\dm$/.test(p.a)?'More distance':'More reps'}"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`}
-${c.ld?wBlockH():''}
+${c.ld?wBlockH():''}${distH(c)}
 <div class="sheetb"><button class="btn" type="button" data-rxsave>Save</button>${!c.wonly&&c.def&&cur!==c.def?`<button class="btn lt2" type="button" data-rxreset>Reset to ${c.rx0&&c.rx0!==c.def?'suggested ':''}${esc(dp)}</button>`:''}</div>`;showOv();wHint()}
 /* a typed weight outside 0.25 to 500 kg (0.5 to 1100 lb) is a typo: say so and keep the sheet open, never save it (DESIGN.md 4s) */
 const W_MIN=.25,W_MAX=500,wInRange=kg=>isFinite(kg)&&kg>=W_MIN&&kg<=W_MAX;
@@ -234,7 +242,14 @@ function saveW(){const c=rxCtx;if(!c||!c.ld)return;rxReadW();
  if(active&&s===active)saveActive();else persist()}
 
 function rxVal(){const s=document.getElementById('stS'),ae=document.getElementById('stA');if(!ae)return'';const a=(ae.dataset.raw||ae.textContent).trim()||'1';return s?s.textContent+'x'+a:a}
-function setRx(v){v=oneRx(v);const c=rxCtx;saveW();if(c.wonly){closeOv(true);refresh();return}
+/* cardio distance (DESIGN.md 4aa.12): optional, in km (mi when weights are in lb), kept in km on the workout as dist */
+const dUnit=()=>state.unit==='lb'?'mi':'km',KM_MI=1.609344,showD=km=>String(Math.round((dUnit()==='mi'?km/KM_MI:km)*100)/100),toKm=v=>dUnit()==='mi'?v*KM_MI:v;
+const isCardio=k=>exInfo(k)[1]==='Cardio';
+function distH(c){if(!isCardio(c.k)||!(c.he||(active&&c.sid===active.sid)))return'';const src=c.he?((curEntry()||{}).dist||{}):(active.dist||{}),v=src[c.k];
+ return`<div class="stp"><span>Distance</span><span class="wvb"><input id="rdist" class="wv" type="text" inputmode="decimal" autocomplete="off" value="${v>0?esc(showD(v)):''}" placeholder="–" aria-label="Distance in ${dUnit()}, optional"><em>${dUnit()}</em></span></div><p class="whint">Optional. Shows your pace on Progress.</p>`}
+function saveDist(c){const f=document.getElementById('rdist');if(!f)return;const v=num(f.value),km=isNaN(v)||v<=0||v>500?0:Math.round(toKm(v)*1000)/1000;
+ const tgt=c.he?curEntry():active;if(!tgt)return;tgt.dist=tgt.dist||{};if(km)tgt.dist[c.k]=km;else delete tgt.dist[c.k];if(!Object.keys(tgt.dist).length)delete tgt.dist;if(c.he)entryTouch(tgt);else saveActive()}
+function setRx(v){v=oneRx(v);const c=rxCtx;saveW();saveDist(c);if(c.wonly){closeOv(true);refresh();return}
  if(c.he){const e=curEntry();if(e&&v){if(c.x){const x=(e.x||[]).find(y=>y[0]===c.k);if(x)x[2]=v}else{e.rx=e.rx||{};if(v===c.def)delete e.rx[c.k];else e.rx[c.k]=v}entryTouch(e)}closeOv(true);refresh();return}if(c.warm){state.warm=Math.min(60,Math.max(1,parseInt(v)||10));persist()}else if(c.di!=null){draft.items[c.di][1]=v}else{const key=c.sid+'|'+c.k;if(v===c.def)delete state.rxo[key];else state.rxo[key]=v;persist()}closeOv(true);refresh()}
 
 /* new exercise */
@@ -302,6 +317,15 @@ function spark(pts){if(pts.length<2)return'';const vs=pts.map(p=>p.v),lo=Math.mi
  return`<svg class="sp" viewBox="0 0 64 24" aria-hidden="true"><polyline pathLength="100" points="${pts.map(p=>(2+60*(p.e.ts-t0)/sp)+','+(21-18*(p.v-lo)/r)).join(' ')}"/></svg>`}
 const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 let progAll=false;
+/* areas worked (DESIGN.md 4aa.10): a plain front and back figure, each area shaded by how much it was worked.
+   w maps an area name (META's second field) to a weight 0..1; Power counts for legs, glutes, back and shoulders */
+const BODY_AREAS=['Shoulders','Chest','Arms','Core','Back','Glutes','Legs'];
+function areaCounts(keys){const c={};const add=(a,v)=>{c[a]=(c[a]||0)+v};for(const k of keys){const a=exInfo(k)[1];if(a==='Power'){add('Legs',.5);add('Glutes',.5);add('Back',.5);add('Shoulders',.5)}else if(BODY_AREAS.includes(a))add(a,1)}return c}
+function areaMap(c,label){const mx=Math.max(1e-9,...BODY_AREAS.map(a=>c[a]||0)),o=a=>(c[a]||0)>0?(.25+.75*(c[a]||0)/mx).toFixed(2):0,
+ P=(a,d)=>`<path d="${d}" fill="${o(a)?'var(--acc)':'var(--track)'}" fill-opacity="${o(a)||1}"><title>${a}</title></path>`,
+ fig=(x,back)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="9" fill="var(--track)"/>`+P('Shoulders','M22 26h12v10H20zM46 26h12l2 10H46z')+(back?P('Back','M30 26h20v34H30z'):P('Chest','M30 26h20v14H30z')+P('Core','M31 42h18v20H31z'))+P('Arms','M17 38h8l-2 34h-7zM55 38h8l1 34h-7z')+(back?P('Glutes','M30 62h20v14H30z'):'')+P('Legs',back?'M30 78h9l-1 62h-8zM41 78h9v62h-8z':'M30 64h9l-1 76h-8zM41 64h9v76h-8z')+`</g>`;
+ return`<svg class="amap" viewBox="0 0 180 146" role="img" aria-label="${esc(label)}">${fig(10,0)}${fig(90,1)}<text x="50" y="145" text-anchor="middle" font-size="8" fill="var(--mute)" aria-hidden="true">Front</text><text x="130" y="145" text-anchor="middle" font-size="8" fill="var(--mute)" aria-hidden="true">Back</text></svg>`}
+function areasTxt(c){const l=BODY_AREAS.filter(a=>c[a]>0).sort((a,b)=>c[b]-c[a]);return l.length?l.join(', '):'None yet'}
 function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="tip1 unl" role="note"><p>Charts of your weights, your weeks and your body records appear here after your 3rd workout. ${n?(3-n)+' more to go.':'Start with today\'s workout on the Workouts tab.'}</p></div>`}}
 const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf(e)!=='Mobility and stretching'||!String(e.s).startsWith('cd-'));
  const days=Math.max(1,dayDiff(from,ymd())+1),act=new Set(wo.map(e=>e.d)).size;
@@ -312,10 +336,14 @@ const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf
  h+=`<p class="note" style="margin:10px 16px 12px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
  h+=`<div class="sh">${byDay?'Workouts per day':'Workouts per week'}</div><div class="grp chart">${weekBars(wo,from,byDay)}<p class="tip" aria-live="polite">Tap a bar for details.</p></div>`;
  const cats=['Strength','Core and functional','Cardio','Mobility and stretching'],cc=cats.map(c=>wo.filter(e=>catOf(e)===c).length),mc=Math.max(1,...cc);
+ {const ac=areaCounts(wo.flatMap(e=>exOfEntry(e))),hit=BODY_AREAS.filter(a=>ac[a]>0),miss=BODY_AREAS.filter(a=>!ac[a]);if(hit.length)h+=`<div class="sh">Areas worked</div><div class="grp chart">${areaMap(ac,'Areas worked since '+fmtDay(from)+': '+areasTxt(ac))}<p class="tip">Darker is worked more often.${miss.length?' Not worked: '+esc(miss.join(', ').toLowerCase())+'.':''}</p></div>`}
  h+=`<div class="sh">Workouts by type</div><div class="grp">${cats.map((c,i)=>`<div class="r mix"><span class="m">${c}</span><span class="mb"><i style="width:${Math.round(100*cc[i]/mc)}%"></i></span><span class="v">${cc[i]}</span></div>`).join('')}</div>`;
  const ks=[...new Set(es.filter(e=>e.w).flatMap(e=>Object.keys(e.w).filter(k=>e.w[k]>0)))];
  const rows=ks.map(k=>{const p=exSeries(k,from);return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);
  const allEx=progAll||rows.length<=8,shown=allEx?rows:rows.slice(0,6);h+=`<div class="sh">Exercises</div>`+(rows.length?`<div class="grp">${shown.map(({k,p,last})=>{const ch=p.length>1?last.v-p[0].v:0;return`<a class="r go" href="#p-${esc(k)}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${show(last.v)} ${state.unit}${wmOf(k)==='each'?' per hand':''} · ${(()=>{if(p.length<2)return esc(fmtDay(last.e.d));const c=+show(ch)||0,a=fmt(Math.abs(c))+' '+state.unit,sd=esc(shortD(p[0].e.d));return c>0?`<span class="up">up ${a}</span> since ${sd}`:c<0?`down ${a} since ${sd}`:`same since ${sd}`})()}</span></span>${spark(p)}</a>`}).join('')}${rows.length<=8?'':progAll?`<button class="r act" type="button" data-progall="0"><span class="m">Show fewer exercises</span></button>`:`<button class="r act" type="button" data-progall><span class="m">Show all exercises</span><span class="v">${rows.length}</span></button>`}</div>`:'<div class="grp"><div class="r"><span class="s" style="margin:0">No weights logged in this period.</span></div></div>');
+ {/* cardio distance and pace (DESIGN.md 4aa.12): pace from the logged time when the time is in minutes */
+  const cs=[...new Set(es.filter(e=>e.dist).flatMap(e=>Object.keys(e.dist)))].map(k=>{const p=es.filter(e=>e.dist&&e.dist[k]>0).sort((a,b)=>a.ts-b.ts).map(e=>{const rx=String((e.rx&&e.rx[k])||((pgItem(e,k)||{}).rx)||''),m=rx.match(/(\d+(?:\.\d+)?)\s*min/);return{e,v:e.dist[k],min:m?+m[1]:0}});return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);
+  if(cs.length)h+=`<div class="sh">Cardio distance</div><div class="grp">${cs.map(({k,p,last})=>{const d=+showD(last.v),pace=last.min&&d?last.min/d:0,pm=pace?Math.floor(pace)+':'+String(Math.round((pace%1)*60)).padStart(2,'0'):'';return`<div class="r"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(showD(last.v))} ${dUnit()}${pm?' · '+pm+' per '+dUnit():''} · ${esc(fmtDay(last.e.d))}</span></span>${p.length>1?spark(p):''}</div>`}).join('')}</div>`}
  if(sorePeriods().length){const n=sorePeriods().length;h+=`<div class="sh"></div><div class="grp"><a class="r go" href="#sore"><span class="m"><span class="t">Soreness</span></span><span class="v">${n}</span></a></div>`}
  return{h}}
 function vProgEx(k){const r=vProgEx0(k);if(!progOn())return r;const u=state.unit,from=rangeStart(),pts=e1Series(k,from),pr=(li=>pgFor(k,li.rx,li.ssh))(pgLastItem(k)),has=(pgIndex()[k]||[]).length;let x='';

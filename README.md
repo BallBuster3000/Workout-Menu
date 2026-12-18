@@ -2,7 +2,7 @@
 
 A personal workout app for iPhone and Android. You pick a session by how you feel, log sets and see progress. It installs from a web address to the home screen or, once published, from the App Store and Google Play. It works offline and keeps data on the phone; people who sign in also have it synced to their account.
 
-Version 1.8.0. Intended for family and friends. STORE.md describes the sync server and the store apps.
+Version 1.9.0. Intended for family and friends. STORE.md describes the sync server and the store apps.
 
 ## What is in this folder
 

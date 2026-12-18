@@ -32,4 +32,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- reminders and the rest-end alert (js/native.js): Android 13+ asks for notifications;
+         an exact alarm keeps the rest-end alert on time, and the app falls back to a normal one when it is not allowed -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 </manifest>

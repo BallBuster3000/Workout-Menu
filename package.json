@@ -1,7 +1,7 @@
 {
   "name": "workout-menu",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Workout Menu as a store app for iPhone and Android. The web app itself needs no build; see STORE.md.",
   "scripts": {
     "web": "node scripts/copy-web.mjs",
@@ -15,6 +15,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.1.1",
     "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.1.1",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/share": "^9.0.2"

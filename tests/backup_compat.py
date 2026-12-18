@@ -97,4 +97,18 @@ with sync_playwright() as p:
     res('old stored state: every main page renders without errors', not pg.errs, pg.errs)
     b.close()
 
+    # 5. a format-1 backup whose state has no dv restores and survives the next start (the data-version check used to wipe it)
+    b, pg = page(p)
+    nodv = json.dumps({'app': 'workout-menu', 'format': 1, 'version': '1.0.0', 'exported': '2026-06-10T10:00:00Z',
+                       'state': {'onb': 1, 'unit': 'kg', 'hist': [ent(1781000000000, '2026-06-09'), ent(1781086400000, '2026-06-10')]}})
+    restore(pg, nodv); pg.reload(); pg.wait_for_timeout(400)
+    s = state(pg)
+    res('backup without dv: workouts survive the restart after restore', len(s['hist']) == 2 and s.get('dv') == 3, f"hist={len(s['hist'])} dv={s.get('dv')}")
+    # 6. a backup marked with an older data version (a test build before 1.0) is refused with a message, nothing changes
+    old = json.dumps({'app': 'workout-menu', 'format': 1, 'version': '0.9', 'state': {'dv': 2, 'hist': [ent(1781000000000, '2026-06-09')]}})
+    msg = restore(pg, old)
+    res('backup with an older dv: refused with a message', 'before 1.0.0' in msg and len(state(pg)['hist']) == 2, msg)
+    res('backup dv cases: no script errors', not pg.errs, pg.errs)
+    b.close()
+
 print(f'cases {len(R)} fails {R.count(False)}')

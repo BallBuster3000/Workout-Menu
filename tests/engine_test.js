@@ -208,4 +208,12 @@ function sim(name, ex, o, weeks) {
 vm.runInContext('this.pgDn=pgDn', sb);
 ok('lighter weight: 90% of 7 kg on a 4 kg step stays near it, not 4 kg', sb.pgDn(6.3, 4) >= 6, sb.pgDn(6.3, 4));
 ok('lighter weight: on an even step it is the step below', sb.pgDn(90, 5) === 90 && sb.pgDn(87, 5) === 85, [sb.pgDn(90, 5), sb.pgDn(87, 5)]);
+// warm-up sets (DESIGN.md 4y.7)
+vm.runInContext('this.pgWarm=pgWarm', sb);
+{ const W = sb.pgWarm(100, 'bar', 2.5, 20); ok('warm-up: 100 kg squat ramps empty bar, 40, 60, 80', JSON.stringify(W) === JSON.stringify([[8, 20], [5, 40], [5, 60], [3, 80]]), W); }
+{ const W = sb.pgWarm(22, 'bar', 2.5, 20); ok('warm-up: a weight near the empty bar needs no ramp', W.length === 0, W); }
+{ const W = sb.pgWarm(30, 'bar', 2.5, 20); ok('warm-up: a light bar only ramps above the empty bar, lightest first', W.every((x, i) => x[1] >= 20 && x[1] < 30 && (!i || x[1] > W[i - 1][1])), W); }
+{ const W = sb.pgWarm(225, 'bar', 5, 45); ok('warm-up: lb uses the lb step and a 45 lb bar', JSON.stringify(W) === JSON.stringify([[8, 45], [5, 90], [5, 135], [3, 180]]), W); }
+{ const W = sb.pgWarm(20, 'pair', 2, 0); ok('warm-up: dumbbells ramp at half and three quarters', JSON.stringify(W) === JSON.stringify([[8, 10], [4, 16]]), W); }
+{ ok('warm-up: bodyweight and missing weights give none', sb.pgWarm(50, '', 2.5, 0).length === 0 && sb.pgWarm(NaN, 'bar', 2.5, 20).length === 0 && sb.pgWarm(0, 'pair', 2, 0).length === 0); }
 console.log('cases', n, 'fails', fails); process.exit(fails ? 1 : 0);

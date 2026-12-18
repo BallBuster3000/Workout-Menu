@@ -12,13 +12,23 @@ function remSave(){LS.set('wm-rem',rem)}
 const remClock=t=>{const d=new Date();d.setHours(Math.floor(t/60),t%60,0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
 function remDaysTxt(){const ds=REM_ORDER.filter(d=>rem.days.includes(d));if(ds.length===7)return'Every day';if(!ds.length)return'No days chosen';const n=ds.map(d=>REM_DAYS[d].slice(0,3));return n.length===1?n[0]:n.slice(0,-1).join(', ')+' and '+n[n.length-1]}
 function remLine(){return rem.on?remDaysTxt()+' at '+remClock(rem.t):'A notification on the days you choose'}
-/* replace every pending reminder with one weekly notification per chosen day. Returns 'denied' when the phone blocks notifications */
+/* reminders follow the plan (DESIGN.md 4aa.4): one notification on each chosen day for the next 4 weeks, naming the next
+   workout in the plan; none today once today is trained, and none for the rest of a week whose target is done.
+   They are rebuilt at each launch, after a sync and whenever the app goes to the background, so they stay current.
+   Returns 'denied' when the phone blocks notifications */
+const REM_IDS=n=>n>=100&&n<200;
+function remNext(){try{const r=recommend(),id=r&&r.main;return id&&S[id]?sName(id):''}catch(e){return''}}
+function remList(now){now=now||new Date();const today=ymd(now),trained=state.hist.some(e=>e.d===today&&!e.sample),nm=remNext();let wkFull=false;try{wkFull=wkDone().length>=target()}catch(e){}
+ const out=[];for(let i=0;i<28;i++){const d=new Date(now);d.setDate(d.getDate()+i);d.setHours(Math.floor(rem.t/60),rem.t%60,0,0);
+  if(!rem.days.includes(d.getDay())||d<=now||(i===0&&trained)||(wkFull&&wkStart(ymd(d))===wkStart(today)))continue;
+  out.push({id:100+i,title:'Workout Menu',body:nm&&i<7?'Next in your plan: '+nm+'. Open the app to start.':'Time for your workout. Open the app to see what is suggested for today.',schedule:{at:d,allowWhileIdle:true}})}
+ return out}
 async function remSchedule(){const LN=capP('LocalNotifications');if(!LN)return;
- try{const p=await LN.getPending();if(p&&p.notifications&&p.notifications.length)await LN.cancel({notifications:p.notifications.map(n=>({id:n.id}))});
+ try{const p=await LN.getPending(),old=((p&&p.notifications)||[]).filter(n=>REM_IDS(+n.id));if(old.length)await LN.cancel({notifications:old.map(n=>({id:n.id}))});
   if(!rem.on||!rem.days.length)return'ok';
   let perm=await LN.checkPermissions();if(perm.display!=='granted')perm=await LN.requestPermissions();
   if(perm.display!=='granted'){rem.on=false;remSave();return'denied'}
-  await LN.schedule({notifications:rem.days.map(d=>({id:100+d,title:'Workout Menu',body:'Time for your workout. Open the app to see what is suggested for today.',schedule:{on:{weekday:d+1,hour:Math.floor(rem.t/60),minute:rem.t%60},allowWhileIdle:true}}))});
+  const list=remList();if(list.length)await LN.schedule({notifications:list});
   return'ok'}catch(e){return'fail'}}
 function remH(){if(!isNative())return'';const on=rem.on;
  return`<div class="sh">Reminders</div><div class="grp"><div class="r"><span class="m"><span class="t">Workout reminders</span><span class="s" id="remline">${esc(remLine())}</span></span><button type="button" class="sw" role="switch" aria-checked="${on}" data-rem="${on?0:1}" aria-label="Workout reminders"></button></div>`+
@@ -31,14 +41,45 @@ function remTap(d){
  if(d.remt!==undefined){rem.t=(rem.t+(+d.remt)+1440)%1440;remSave();refresh();remSchedule();return true}
  return false}
 
+/* ---------- the timer while the phone is locked (DESIGN.md 4aa.1): when the app goes to the background during a timer, each
+   coming step (rest over, next set, done) is scheduled as a notification; they are cancelled when the app comes back ---------- */
+const TMN_IDS=n=>n>=300&&n<400;
+function tmAlertTxt(o,s,next){if(o.restOnly)return'Rest over. '+(o.next?'Next: '+o.next+'.':'Start the next set.');const sd=x=>o.each?', side '+x.side:'';if(!s)return'Done. '+o.sets+' set'+(o.sets>1?'s':'')+' complete.';
+ if(s.p==='work')return'Go: set '+s.set+' of '+o.sets+sd(s)+'.';return'Rest '+(restOf()>=60?mmss(restOf()):restOf()+'s')+'. Next: set '+next.set+' of '+o.sets+sd(next)+'.'}
+async function tmNotifyOff(){const LN=capP('LocalNotifications');if(!LN)return;try{const p=await LN.getPending(),ids=((p&&p.notifications)||[]).map(n=>+n.id).filter(TMN_IDS);if(ids.length)await LN.cancel({notifications:ids.map(id=>({id}))})}catch(e){}}
+async function tmNotifyOn(){const LN=capP('LocalNotifications');if(!LN||!tm||tm.done||tm.paused!=null)return;
+ try{const perm=await LN.checkPermissions();if(perm.display!=='granted')return;const list=[];let t=tm.end;
+  for(let i=tm.i+1;i<=tm.steps.length&&list.length<60;i++){const s=tm.steps[i];list.push({id:300+list.length,title:tm.o.n,body:tmAlertTxt(tm.o,s,tm.steps[i+1]),schedule:{at:new Date(t),allowWhileIdle:true}});if(!s)break;t+=(s.p==='rest'?restOf():s.d)*1000}
+  await LN.schedule({notifications:list})}catch(e){}}
+/* asked once, when the first timer starts, so the alerts can show; a refusal is kept and the timer still works on screen */
+async function tmNotifyAsk(){const LN=capP('LocalNotifications');if(!LN||LS.get('wm-tmask',0))return;LS.set('wm-tmask',1);try{const p=await LN.checkPermissions();if(p.display!=='granted'&&p.display!=='denied')await LN.requestPermissions()}catch(e){}}
+
+/* ---------- haptics: the store app taps through the phone's own engine, which also works on iPhone, where the web's vibrate does nothing ---------- */
+const HAP={tick:['impact','LIGHT'],step:['impact','MEDIUM'],done:['notification','SUCCESS']};
+function haptic(kind,ms){const H=capP('Haptics'),h=HAP[kind]||HAP.tick;if(H){try{h[0]==='impact'?H.impact({style:h[1]}):H.notification({type:h[1]})}catch(e){}return}try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+
 /* ---------- saving a backup file: the app's own share sheet, so it can go to Files, Drive or email ---------- */
 async function nativeSave(name,txt){const FS=capP('Filesystem'),SH=capP('Share');if(!FS||!SH)return null;
  try{const w=await FS.writeFile({path:name,data:txt,directory:'CACHE',encoding:'utf8'});await SH.share({title:'Workout backup',files:[w.uri],dialogTitle:'Save your backup'});return'Saved'}
  catch(e){return null}}
 
+/* ---------- automatic backup (DESIGN.md 4aa.11): in the store app, once a month, a backup file is written to the app's
+   Documents folder (Files, On My iPhone, Workout Menu; or Documents on Android). Per phone, not synced; on by default,
+   and never while signed in, since the account already holds a copy. The two newest files are kept ---------- */
+function abGet(){const a=LS.get('wm-autobk',null)||{};return{on:a.on!==false,at:typeof a.at==='number'?a.at:0}}
+const abDue=(a,now)=>a.on&&!signedIn()&&state.hist.filter(e=>!e.sample).length>=1&&(now-a.at)>=30*864e5;
+async function autoBackup(force){const FS=capP('Filesystem');if(!FS)return false;const a=abGet(),now=Date.now();if(!force&&!abDue(a,now))return false;
+ try{const name='workout-backup-auto-'+ymd()+'.json';await FS.writeFile({path:name,data:JSON.stringify(backupObj()),directory:'DOCUMENTS',encoding:'utf8'});
+  LS.set('wm-autobk',{on:a.on,at:now});
+  try{const l=await FS.readdir({path:'',directory:'DOCUMENTS'}),old=((l&&l.files)||[]).map(f=>typeof f==='string'?f:f.name).filter(n=>/^workout-backup-auto-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().slice(0,-2);
+   for(const n of old)await FS.deleteFile({path:n,directory:'DOCUMENTS'})}catch(e){}
+  return true}catch(e){return false}}
+const abWhere=()=>window.Capacitor&&typeof Capacitor.getPlatform==='function'&&Capacitor.getPlatform()==='android'?'in the Documents folder':'in Files, in the Workout Menu folder';
+function abH(){if(!isNative())return'';const a=abGet();return`<div class="r"><span class="m"><span class="t">Monthly backup file</span><span class="s">${!a.on?'Off':signedIn()?'Not needed while signed in: your account keeps a copy':a.at?'Last saved '+esc(shortD(ymd(new Date(a.at))))+', '+abWhere():'Saved once a month '+abWhere()}</span></span><button type="button" class="sw" role="switch" aria-checked="${a.on}" data-abk="${a.on?0:1}" aria-label="Monthly backup file"></button></div>`}
+
 /* ---------- Android back button: close the sheet, else go back a page, else leave the app ---------- */
 if(isNative()){const A=capP('App');if(A)A.addListener('backButton',()=>{
  if(!ov.hidden){if(typeof onbLock!=='undefined'&&onbLock)return;closeOv();return}
  if(location.hash&&location.hash!=='#menu'&&location.hash!=='#')history.back();else A.minimizeApp()});
- /* the store app is updated by the store; reminders are rescheduled once at each launch */
- remSchedule()}
+ /* the store app is updated by the store; reminders are rescheduled at each launch and when the app goes to the background */
+ remSchedule();setTimeout(()=>autoBackup(),3000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){remSchedule();tmNotifyOn()}else tmNotifyOff()})}

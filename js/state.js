@@ -1,7 +1,11 @@
 /* Workout Menu: Stored state: reading, defaults, migration and saving. */
 /* ---------- state ---------- */
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){if(typeof lsFull==='function')lsFull(k);return false}}};
+/* a save the phone refuses (its storage for the app is full) is never silent: say so once a minute and offer a backup,
+   which needs no storage (DESIGN.md 4r) */
+let lsWarnAt=0;
+function lsFull(k){if(k!=='wm-state'||Date.now()-lsWarnAt<60000||typeof undoToast!=='function')return;lsWarnAt=Date.now();setTimeout(()=>undoToast('This phone has no room left for the app, so recent changes are not saved. Save a backup now.',null,['Back up','data-export']),0)}
 let state=Object.assign({unit:guessUnit(),hist:[],last:{},lastm:{},wm:{},rxo:{},cw:{},cex:{},rd:{},seeded:0,gone:[],lastsets:{},rest:15,warm:10,level:'regular',simple:{},onb:0,ans:null,plan:[],sov:{},lvl:{},showLv:null,body:{}},LS.get('wm-state',{}));
 if(!state.body||typeof state.body!=='object')state.body={};
 /* stored data can be damaged (an old or hand-edited backup, a half-written save, another phone's sync): keep every
@@ -11,13 +15,13 @@ function tidyState(s){if(!s||typeof s!=='object'||Array.isArray(s))s={};const ob
  for(const k of['last','lastm','wm','rxo','cw','cex','rd','simple','sov','lvl','body','lastsets','soreDays','tips','dsw','pend','nt'])if(k in s&&!obj(s[k]))s[k]={};
  for(const k of['plan','gone','never','soreLog'])if(k in s&&!Array.isArray(s[k]))s[k]=[];
  const okW=v=>typeof v==='number'&&isFinite(v)&&v>=0&&v<=2000;/* kg; no lift or body is heavier */
- s.hist=(Array.isArray(s.hist)?s.hist:[]).filter(e=>obj(e)&&typeof e.ts==='number'&&isFinite(e.ts)&&day(e.d)&&typeof e.s==='string').map(e=>{if(e.w!=null&&!obj(e.w))e.w={};for(const k in e.w||{})if(!(okW(e.w[k])||(Array.isArray(e.w[k])&&e.w[k].every(okW))))delete e.w[k];if(e.done!=null&&!obj(e.done))e.done={};return e});
+ s.hist=(Array.isArray(s.hist)?s.hist:[]).filter(e=>obj(e)&&typeof e.ts==='number'&&isFinite(e.ts)&&day(e.d)&&typeof e.s==='string').map(e=>{if(e.w!=null&&!obj(e.w))e.w={};for(const k in e.w||{})if(!(okW(e.w[k])||(Array.isArray(e.w[k])&&e.w[k].every(okW))))delete e.w[k];if(e.done!=null&&!obj(e.done))e.done={};if(e.dist!=null){if(!obj(e.dist))delete e.dist;else for(const k in e.dist)if(!(typeof e.dist[k]==='number'&&e.dist[k]>0&&e.dist[k]<=1000))delete e.dist[k]}return e});
  for(const d in s.body||{}){const b=s.body[d];if(!day(d)||!obj(b)){delete s.body[d];continue}if(b.w!=null&&!(okW(b.w)&&b.w<700))delete b.w;if(b.h!=null&&!(typeof b.h==='number'&&b.h>50&&b.h<260))delete b.h}
  for(const k in s.cex||{})if(!Array.isArray(s.cex[k]))delete s.cex[k];
  for(const k in s.cw||{})if(!obj(s.cw[k])||(s.cw[k].items!=null&&!Array.isArray(s.cw[k].items)))delete s.cw[k];
  for(const k in s.sov||{})if(!Array.isArray(s.sov[k]))delete s.sov[k];
  if(s.unit!=null&&s.unit!=='kg'&&s.unit!=='lb')s.unit=guessUnit();
- const n=(k,lo,hi,d)=>{if(k in s&&!(typeof s[k]==='number'&&isFinite(s[k])&&s[k]>=lo&&s[k]<=hi))s[k]=d};n('rest',5,600,15);n('warm',0,60,10);
+ const n=(k,lo,hi,d)=>{if(k in s&&!(typeof s[k]==='number'&&isFinite(s[k])&&s[k]>=lo&&s[k]<=hi))s[k]=d};n('rest',5,600,15);n('warm',0,60,10);n('restW',15,600,90);
  return s}
 state=tidyState(state);
 /* one value, never a range (DESIGN.md §4q): reps take the low end, time and distance the middle */
