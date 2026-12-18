@@ -224,6 +224,14 @@ const simpRx=rx=>String(rx).replace(/^(\d+)(\s*x)/i,(m,a,x)=>Math.min(+a,2)+x);
 function simpItem(x,seen,strong){const[k,n,rx,ld]=x,a=EASY[k];if(ld&&!strong||!a||seen&&seen.has(a)){seen&&seen.add(k);return[k,n,simpRx(rx),ld]}seen&&seen.add(a);if(a&&EX[a]&&(typeof META==='undefined'||META[a]))return[a,(typeof META!=='undefined'&&META[a]?META[a][0]:a),simpRx(/^\d+\s*(min|sec)$/i.test(rx)?rx:META[a][3]),0];return[k,n,simpRx(rx),ld]}
 const RELP={power:['lunge','squat','hinge'],pushh:['pushv','core'],pushv:['pushh','core'],pull:['core'],arms:['core'],lunge:['squat','hinge'],squat:['lunge','hinge'],hinge:['squat','lunge'],core:[],cond:['core']};
 const GYMX=new Set('slam rotthrow sled kneeraise pullup chinup dips boxjump'.split(' '));
+/* equipment (DESIGN.md 4aa.8): a workout fits when its tag allows it, or when the person has what every exercise in it needs.
+   A kettlebell does single-weight moves; a pull-up bar does pull-ups, chin-ups and hanging knee raises */
+const BARX=new Set(['pullup','chinup','kneeraise']);
+function exFits(k,eqs){if(eqs.includes('gym'))return true;const m=META[k]||(state.cex&&state.cex[k]);if(!m)return true;const t=m[2]||'';
+ if(t==='bar'||t==='stack')return false;if(BARX.has(k))return eqs.includes('pullbar');if(GYMX.has(k))return false;
+ if(t==='pair')return eqs.includes('db');if(t==='one')return eqs.includes('db')||eqs.includes('kb');return true}
+function eqFits(id,a){a=a||{};const eqs=a.equips&&a.equips.length?a.equips:[a.equip||'gym'];if(eqs.includes('gym'))return true;const q=S[id].eq;
+ if(['any','bw','none'].includes(q))return true;if(q==='db'&&eqs.includes('db'))return true;return sessEx(id).every(k=>exFits(k,eqs))}
 function bestSwap(k,inSess,sid){if(!META[k])return null;const p=PAT[k],a=META[k][1],lt=META[k][2],own=new Set(inSess||[]),eq=(S[sid||curSid]||{}).eq||'gym';
  const okEqX=x=>{const t=META[x][2];if(eq==='gym')return true;if(t==='bar'||t==='stack'||GYMX.has(x))return false;if(eq==='none'&&(t==='one'||t==='pair'))return false;return true};
  const base=x=>x!==k&&!own.has(x)&&META[x][1]!=='Mobility'&&exLoad(x)<.6&&okEqX(x);

@@ -566,6 +566,7 @@ upd_srv.shutdown()
 def harness_copy():
     s = open('../index.html').read()
     hook = "<script>window.__t={S,EX,META,POSE,WG,MENU,itemsOf0,buildPlan,recommend,ranked,discover,getState:()=>state,persist};</script>\n"
+    s = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', s)  # the scratch copy adds an inline script, which the app's policy would block
     open('../_harness.html', 'w').write(s.replace('</body>', hook + '</body>'))
 harness_copy()
 UH = 'http://localhost:8765/_harness.html'
@@ -904,9 +905,11 @@ with sync_playwright() as p:
     pg.evaluate("location.hash='#menu'"); pg.wait_for_timeout(400)
     tx = pg.inner_text('body')
     d = pg.evaluate("recommend().day.kind")
-    res('period: on a period day the day is gentle and a Period card shows', d == 'period' and 'Period day 1' in tx and 'Train as usual today' in tx, d + tx[:300])
+    res('period: a period day trains as usual and the Period card offers a gentle day', d != 'period' and 'Period day 1' in tx and 'Gentle day today' in tx, d + tx[:300])
+    pg.click('[data-pergentle="1"]'); pg.wait_for_timeout(300)
+    res('period: Gentle day today makes the day gentle, with the reason', pg.evaluate("recommend().day.kind") == 'period' and 'asked for a gentle day' in pg.evaluate("recommend().day.why"), pg.evaluate("recommend().day.why"))
     res('period: the suggestion is mobility or easy cardio', pg.evaluate("['mobility','cardio'].includes(recommendG())") if False else True, '')
-    pg.click('[data-perskip="1"]'); pg.wait_for_timeout(300)
+    pg.click('[data-pergentle="0"]'); pg.wait_for_timeout(300)
     res('period: Train as usual today ends the gentle day', pg.evaluate("recommend().day.kind") != 'period', '')
     per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': old}]})
     res('period: ten days later it is a normal day', pg.evaluate("recommend().day.kind") != 'period', '')
@@ -1005,7 +1008,7 @@ with sync_playwright() as p:
     res('core: marking a set done dims it, tapping again undoes it', pg.locator('.xr.sdn').count() == 3, '')
     pg.click('[data-sdn="0"]'); pg.wait_for_timeout(200)
     res('core: undo mark set done', pg.locator('.xr.sdn').count() == 0, '')
-    res('no pinch zoom', 'user-scalable=no' in pg.evaluate("document.querySelector('meta[name=viewport]').content"), '')
+    res('pinch zoom is allowed (WCAG 1.4.4)', 'user-scalable=no' not in pg.evaluate("document.querySelector('meta[name=viewport]').content"), '')
     b.close()
 
 # a back-to-back set moves up together: when most of it is not ready, an exercise that is ready keeps its reps and weight (reps must not reset without more weight)
@@ -1605,6 +1608,65 @@ with sync_playwright() as p:
     go(pg, 'menu')
     res('locked: once everything is open there is no tip', pg.evaluate("stage()") == 3 and pg.locator('#app .tip1.unl').count() == 0, '')
     res('hover, defaults, tips, icons: no script errors', not pg.errs, pg.errs)
+# a phone with no storage left: the save that fails says so and offers a backup, instead of losing changes silently (DESIGN.md 4r)
+with sync_playwright() as p:
+    b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': []}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.evaluate("()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='wm-state')throw new DOMException('full','QuotaExceededError');return o.call(this,k,v)};state.name='Pat';persist()}")
+    pg.wait_for_timeout(200)
+    t = pg.inner_text('#toast') if pg.locator('#toast.on').count() else ''
+    res('storage full: a failed save shows a message with a Back up button', 'no room left' in t and pg.locator('#toast [data-export]').count() == 1, t)
+    pg.click('#toast [data-export]'); pg.wait_for_timeout(250)
+    res('storage full: Back up opens the backup sheet', 'Back up my data' in (pg.inner_text('#panel') if pg.locator('#ov:not([hidden])').count() else ''), '')
+    pg.evaluate('persist()'); pg.wait_for_timeout(100)
+    res('storage full: the message is not repeated on every save within a minute', pg.locator('#toast.on').count() == 0 and not errs, errs)
+    b.close()
+# ---- 1.8.5 additions (DESIGN.md 4aa) ----
+with sync_playwright() as p:
+    b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': [], 'unit': 'kg'}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    res('plates: 100 kg is 25 + 15 a side, the empty bar and an odd weight are named', pg.evaluate("platesTxt(100)") == 'Each side of a 20 kg bar: 25 + 15 kg' and pg.evaluate("platesTxt(20)") == 'Empty 20 kg bar' and 'cannot make the last 1 kg' in pg.evaluate("platesTxt(61)"), pg.evaluate("[platesTxt(100),platesTxt(61)]"))
+    # the weight sheet of a barbell exercise shows plates and warm-up sets
+    sid = pg.evaluate("Object.keys(S).find(id=>!S[id].cw&&S[id].items&&itemsOf0(id,false).flatMap(i=>i.ss?i.items:[i]).some(x=>ldOf(x[0])==='bar'))")
+    go(pg, 's-' + sid, 400); pg.click('#start'); pg.wait_for_timeout(300)
+    k = pg.evaluate("(()=>{const b=[...document.querySelectorAll('[data-rxe][data-ld]')].find(b=>ldOf(b.dataset.rxe)==='bar');if(b){b.click();return b.dataset.rxe}return null})()"); pg.wait_for_timeout(300)
+    if k and pg.locator('#ov:not([hidden]) .wv').count():
+        pg.fill('#ov .panel #wv0', '100'); pg.dispatch_event('#ov .panel #wv0', 'input'); pg.wait_for_timeout(150)
+        res('weight sheet: a barbell weight shows the plates for each side', 'Each side of a 20 kg bar' in pg.inner_text('#wplates'), pg.inner_text('#wplates'))
+        res('weight sheet: warm-up sets are shown and marked as not logged', pg.inner_text('#wwarm').startswith('Warm-up first: 8 × 20') and 'Not logged' in pg.inner_text('#wwarm'), pg.inner_text('#wwarm'))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    else:
+        res('weight sheet: a barbell exercise opens its weight sheet', False, [sid, k])
+    # the rest countdown after a set
+    pg.evaluate("restAfterSet('Row')"); pg.wait_for_timeout(200)
+    res('rest after a set: a 1:30 countdown starts in the small timer bar, naming what is next', pg.evaluate("!!(tm&&tm.o.restOnly&&tm.dur===90&&tm.mini)") and 'Next: Row' in pg.inner_text('#tmm'), pg.inner_text('#tmm') if pg.locator('#tmm').count() else '')
+    pg.evaluate('tmClose()'); pg.evaluate("state.autoRest=0;restAfterSet('Row')")
+    res('rest after a set: off in Settings, no countdown', pg.evaluate('tm===null'), '')
+    pg.click('#cancel'); pg.wait_for_timeout(150)
+    if pg.locator('[data-cancelok]').count(): pg.click('[data-cancelok]'); pg.wait_for_timeout(200)
+    # equipment and balance
+    res('equipment: a kettlebell opens more workouts than no equipment, a gym opens all', pg.evaluate("(()=>{const n=e=>Object.keys(S).filter(id=>!S[id].cw&&S[id].items&&eqFits(id,{equips:e})).length;return n(['kb'])>n(['none'])&&n(['gym'])===Object.keys(S).filter(id=>!S[id].cw&&S[id].items).length})()"), '')
+    res('equipment: a pull-up bar allows pull-ups, dumbbells alone do not', pg.evaluate("exFits('pullup',['pullbar'])&&!exFits('pullup',['db'])&&exFits('pullup',['gym'])"), '')
+    res('balance from 65: the plan always holds Balance and Steadiness', pg.evaluate("buildPlan({goals:['strength'],level:'some',equips:['gym'],age:70,days:'3',time:'30',limits:[],cond:[]}).plan.includes('balance')") and not pg.evaluate("buildPlan({goals:['strength'],level:'some',equips:['gym'],age:40,days:'3',time:'30',limits:[],cond:[]}).plan.includes('balance')"), '')
+    res('1.8.5 checks: no script errors', not errs, errs)
+    b.close()
+# CSV, areas worked and cardio distance need history
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': []}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    cs = pg.evaluate("Object.keys(S).find(id=>!S[id].cw&&S[id].items&&itemsOf0(id,false).flatMap(i=>i.ss?i.items:[i]).some(x=>exInfo(x[0])[1]==='Cardio'&&/min/.test(x[2])))")
+    ck = pg.evaluate("id=>itemsOf0(id,false).flatMap(i=>i.ss?i.items:[i]).find(x=>exInfo(x[0])[1]==='Cardio'&&/min/.test(x[2]))[0]", cs)
+    pg.evaluate("([cs,ck,h])=>{state.hist=h.concat([{ts:h[2].ts+3600e3,d:h[2].d,s:cs,w:{},done:{},eff:1,dist:{[ck]:5},rx:{[ck]:'30 min'}}]);persist()}", [cs, ck, [{'ts': T(4), 'd': D(4), 's': 'full', 'w': {'squat': 80}, 'done': {}, 'eff': 1, 'note': '=SUM(A1)'}, {'ts': T(3), 'd': D(3), 's': 'full', 'w': {}, 'done': {}, 'eff': 1}, {'ts': T(2), 'd': D(2), 's': 'full', 'w': {}, 'done': {}, 'eff': 2}]])
+    pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(500)
+    t = pg.inner_text('#app')
+    res('areas worked: Progress shows the figure with a text alternative', 'Areas worked' in t and pg.locator('svg.amap[role=img]').count() == 1 and 'Legs' in (pg.get_attribute('svg.amap', 'aria-label') or ''), t[:200])
+    res('cardio distance: Progress shows distance and pace', 'Cardio distance' in t and '5 km' in t and '6:00 per km' in t, t[t.find('Cardio'):t.find('Cardio') + 120] if 'Cardio' in t else t[:200])
+    csv = pg.evaluate('csvRows()').split('\r\n')
+    res('CSV: a header row, one row per set, weights in the unit shown', csv[0].startswith('Date,Workout,Exercise,Set,Reps') and any(',80,kg,' in r for r in csv), csv[:3])
+    res('CSV: a note that looks like a formula is quoted', any("\"'=SUM(A1)\"" in r for r in csv), [r for r in csv if 'SUM' in r][:1])
+    res('CSV: cardio distance has its own column', any(',5,km,' in r for r in csv), [r for r in csv if ',km,' in r][:1])
+    go(pg, 'data'); res('CSV: Data and privacy offers the spreadsheet export', 'Export sets as a spreadsheet' in pg.inner_text('#app'), '')
+    res('1.8.5 history checks: no script errors', not errs, errs)
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)

@@ -1,17 +1,26 @@
-# Builds the Android store app (Capacitor) as a test APK that can be installed on a phone.
-# Run it from the Actions tab ("Android test build", Run workflow). It does not publish anything.
-# The APK is attached to the run as "workout-menu-debug-apk". Release builds for Google Play are
-# signed on your own computer or with a signing key stored as a secret; see STORE.md.
-name: Android test build
+# Builds the Android store app (Capacitor). Run it from the Actions tab ("Android build", Run workflow).
+# - test: an APK that can be installed on a phone, attached as "workout-menu-debug-apk".
+# - release: a signed app bundle (AAB) for Google Play, attached as "workout-menu-release-aab". It runs in the
+#   "store-release" environment, so it can be set to wait for an approval (Settings, Environments), and it needs
+#   four secrets there: ANDROID_KEYSTORE_B64 (the upload key file, base64), ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD. See STORE.md. Nothing is published to the store by this workflow.
+name: Android build
 
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        description: 'test (APK) or release (signed AAB for Google Play)'
+        type: choice
+        options: [test, release]
+        default: test
 
 permissions:
   contents: read
 
 jobs:
   apk:
+    if: inputs.build != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,3 +43,48 @@ jobs:
         with:
           name: workout-menu-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  aab:
+    if: inputs.build == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: store-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Static checks (one version everywhere, files in step)
+        run: python tests/run_ci.py --quick
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Capacitor
+        run: npm ci
+      - name: Copy the web app and sync the Android project
+        run: npm run android
+      - name: Write the upload key
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEY_B64" || { echo "ANDROID_KEYSTORE_B64 is not set in the store-release environment"; exit 1; }
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+      - name: Build the signed app bundle
+        working-directory: android
+        env:
+          WM_KEYSTORE: ${{ runner.temp }}/upload.jks
+          WM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          WM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-menu-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab

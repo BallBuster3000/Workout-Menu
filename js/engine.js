@@ -130,4 +130,10 @@ function pgEarly(stalled,soreDays){return stalled>=2?'Two or more lifts have sta
 const pgVolBand=g=>g==='muscle'||g==='lean'?[10,20]:g==='health'?[4,10]:[6,12];
 /* v1, v2: hard sets per area in the last 7 days and the 7 days before. Low: below the minimum two weeks running. High: above the maximum this week. */
 function pgVolState(v1,v2,band,areas){return{low:areas.filter(a=>(v1[a]||0)<band[0]&&(v2[a]||0)<band[0]),high:areas.filter(a=>(v1[a]||0)>band[1])}}
+/* warm-up sets before the work sets of a loaded lift (DESIGN.md 4aa.7): a short ramp, never logged, never counted as hard
+   sets and never used by progression. work and step are in the unit shown, bar is the empty bar (barbell only).
+   Returns [[reps, load], ...], lightest first; none when the work weight is too light to ramp */
+function pgWarm(work,ld,step,bar){if(!(work>0)||!(step>0))return[];const ramp=ld==='bar'?[[5,.4],[5,.6],[3,.8]]:ld==='pair'||ld==='one'?[[8,.5],[4,.75]]:ld==='stack'?[[8,.5]]:[];
+ const out=[],R=v=>Math.round(v*100)/100;let prev=0;if(ld==='bar'&&work>bar*1.25){out.push([8,R(bar)]);prev=bar}
+ for(const[r,f]of ramp){const v=Math.round(work*f/step)*step;if(v<=prev+1e-9||v>=work-1e-9||v<(ld==='bar'?bar:step))continue;out.push([r,R(v)]);prev=v}return out}
 /*ENGINE-END*/

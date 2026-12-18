@@ -73,7 +73,8 @@ function dayInfo(tm){const T=trainDays(),target=tm?addD(ymd(),1):ymd();let strea
  else if(off!=null&&off>=7){kind='back';why=off+' days off. Start easier and about '+(off>=14?20:10)+'% lighter.'}
  else if(!state.noEase&&streak>=3&&h3>=2){kind='easy';why=streak+' days in a row, '+h3+' of them hard. An easier day helps you recover.'}
  else if(streak>=2&&hard(addD(target,-1))&&(T[addD(target,-1)]||[]).some(e=>e.eff===2)){kind='easy';why='Yesterday was hard. Keep today lighter.'}
- if(kind==='normal'||kind==='back'||kind==='easy'){const pd=perDay(target);if(pd&&state.per.skip!==target){kind='period';why='Period day '+pd+'. Light mobility, stretching and easy walks fit best.'}}
+ /* a period day trains as usual; it is gentle only on the day the person asks for it (DESIGN.md 4j: cycle phase barely changes strength) */
+ if(kind==='normal'||kind==='back'||kind==='easy'){const pd=perDay(target);if(pd&&state.per.gentle===target){kind='period';why='Period day '+pd+'. You asked for a gentle day: light mobility, stretching and easy walks.'}}
  return{kind,why,streak,off,early:!tm&&isEarly(),late:!tm&&isLate()}}
 /* period tracking (opt-in, women only): on period days suggestions are gentle */
 const perOn=()=>state.sex==='f'&&!!(state.per&&state.per.on),perLen=()=>Math.min(10,Math.max(2,(state.per&&state.per.len)||5));

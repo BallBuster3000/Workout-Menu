@@ -5,7 +5,7 @@ const ONBQ=[
  {k:'av',q:'Choose your icon',s:'It shows on your profile. You can change it later in Preferences.',av:1},
  {k:'goals',q:'What do you want from exercise?',s:'Choose up to two. The first one leads.',multi:1,max:2,o:[['strength','Build strength and muscle'],['lean','Get lean and defined'],['lose','Lose weight'],['fit','Get fitter, more energy'],['move','Move better, feel less stiff'],['health','Stay healthy and active']]},
  {k:'level',q:'How active are you now?',o:[['new','Just starting, or coming back after a break'],['some','Some exercise most weeks'],['fit','I train regularly']]},
- {k:'equips',q:'What can you use?',s:'Choose all that apply, for example a gym and dumbbells at home. Workouts for the widest set are suggested.',multi:1,o:[['gym','A gym'],['db','Some dumbbells at home'],['none','No equipment']]},
+ {k:'equips',q:'What can you use?',s:'Choose all that apply, for example a gym and dumbbells at home. Workouts for the widest set are suggested.',multi:1,o:[['gym','A gym'],['db','Some dumbbells at home'],['kb','A kettlebell'],['pullbar','A pull-up bar'],['none','No equipment']]},
  {k:'limits',q:'Anything to be careful with?',s:'Choose all that apply.',multi:1,o:[['knees','Knees'],['back','Back or posture'],['joints','Other joints, like hips or shoulders'],['none','Nothing in particular']]},
  {k:'cond',q:'Any health conditions?',s:'Choose all that apply. Workouts stay gentler and avoid strain on the areas affected. This does not replace advice from your doctor.',multi:1,o:[['arthritis','Arthritis'],['heart','Heart condition or high blood pressure'],['auto','Autoimmune condition'],['bone','Osteoporosis or weak bones'],['other','Another long-term condition'],['none','None']]},
  {k:'time',q:'How long do you usually have?',o:[['10','About 10 minutes'],['25','About 25 minutes'],['45','45 minutes or more']]},
@@ -36,6 +36,8 @@ function buildOne(a,goal){const gt=gentle(a),hrt=(a.cond||[]).includes('heart'),
  else if(goal==='lose'){add(cardio);add(full);add(cardio==='intervals'?'walk-brisk':L==='new'?'walk-gentle':cardio==='walk-int'?'walk-brisk':'walk-int');add(core);add(stretch)}
  else if(goal==='move'){add(stretch);add(L==='new'?'balance':stretch==='posture'?'joints':'posture');add(short?'quick10':full);add(cardio==='intervals'?'walk-brisk':cardio)}
  else{add(full);add(cardio);add(stretch);add(core);if(L==='new')add('balance')}
+ /* 65 and over: balance work is in every plan (WHO 2020 asks for it on 3 days a week; DESIGN.md 4aa.9) */
+ if(+a.age>=65&&S.balance&&!P.includes('balance'))add('balance');
  if(lim.includes('knees')&&!P.includes('nosquat')&&L!=='new'&&!short&&P.length<5)add('nosquat');
  if(L==='new')for(const id of P)if(canSimple(id))simp[id]=true;
  return{plan:P,simple:simp}}
@@ -81,7 +83,7 @@ const GN={full:'full body',lower:'legs',upper:'upper body',core:'core',func:'fun
 let discOff=0;
 function discover(r){const RA=recentAreas(r),a=state.ans||{},h=[...state.hist].filter(e=>S[e.s]).sort((x,y)=>y.ts-x.ts),today=ymd();
  const taken=new Set([r.main,...(r.alt||[]),...(state.plan||[]),...(r.again?state.hist.filter(e=>e.d===ymd()).map(e=>e.s):[])]);
- const okEq=id=>{const q=S[id].eq;if(a.equip==='none')return['any','bw','none'].includes(q);if(a.equip==='db')return['any','bw','db','none'].includes(q);return true};
+ const okEq=id=>eqFits(id,a);
  const maxMin=a.time==='10'?20:a.time==='25'?40:999;
  const lvMax=a.level==='new'||state.level==='new'||gentle(a)?2:3,lims=effLims(a);
  const goalW={strength:{full:3,lower:3,upper:3,core:2,func:2,cond:1},fit:{cardio:3,intervals:3,cond:3,func:2,full:2},move:{mobility:3,core:2,cardio:2,full:1},lean:{full:3,lower:2,upper:2,core:3,cardio:2,intervals:2,cond:2},lose:{cardio:3,intervals:2,cond:3,full:2,core:1},health:{full:2,cardio:2,mobility:2,core:1,func:1}}[a.goal]||{full:2,lower:2,upper:2,core:2,func:2,cardio:2,intervals:2,cond:2,mobility:1};
@@ -92,9 +94,9 @@ function discover(r){const RA=recentAreas(r),a=state.ans||{},h=[...state.hist].f
    let why;if(ss==null&&sg==null)why='New to you · no '+(GN[g]||g)+' yet';else if(ss==null)why='New to you'+(sg>=5?' · '+(GN[g]||g)+' '+sg+' days ago':'');else why=(GN[g]||g)[0].toUpperCase()+(GN[g]||g).slice(1)+(sg!=null&&sg>=5?' · last done '+sg+' days ago':' · a change from your usual');
    return{id,sc,why,g}}).sort((x,y)=>y.sc-x.sc);
  const out=[],gs=new Set();for(const x of c){if(gs.has(x.g))continue;out.push(x);gs.add(x.g)}for(const x of c)if(!out.includes(x))out.push(x);return{out,n:c.length}}
-function perCardH(){if(!perOn())return'';const t=ymd(),pd=perDay(t),sk=state.per.skip===t;
+function perCardH(){if(!perOn())return'';const t=ymd(),pd=perDay(t),gn=state.per.gentle===t;
  if(!pd)return`<div class="grp" style="margin-top:24px"><button class="r act" type="button" data-per><span class="m">Log period dates</span></button></div>`;
- return`<div class="sh">Period</div><div class="grp"><div class="r"><span class="m"><span class="t">Period day ${pd}</span><span class="s">${sk?'Suggestions are normal today.':'Suggestions are gentle today: mobility, stretching and easy walks.'}</span></span></div><button class="r act" type="button" data-perskip="${sk?0:1}"><span class="m">${sk?'Back to gentle suggestions':'Train as usual today'}</span></button><button class="r act" type="button" data-perend><span class="m">Period ended today</span></button><button class="r act" type="button" data-per><span class="m">Edit period dates</span></button></div>`}
+ return`<div class="sh">Period</div><div class="grp"><div class="r"><span class="m"><span class="t">Period day ${pd}</span><span class="s">${gn?'Suggestions are gentle today: mobility, stretching and easy walks.':'Suggestions are as usual. Choose a gentle day if you would rather go easy.'}</span></span></div><button class="r act" type="button" data-pergentle="${gn?0:1}"><span class="m">${gn?'Train as usual today':'Gentle day today'}</span></button><button class="r act" type="button" data-perend><span class="m">Period ended today</span></button><button class="r act" type="button" data-per><span class="m">Edit period dates</span></button></div>`}
 function perSetH(){if(state.sex!=='f')return'';const on=perOn(),lg=(state.per&&state.per.log)||[],l=lg.slice().sort((a,b)=>b.s<a.s?-1:1)[0];
  return`<div class="sh">Period</div><div class="grp"><div class="r"><span class="m"><span class="t">Period tracking</span><span class="s">${on?'On period days suggestions are gentle: mobility, stretching and easy walks':'Log your dates to get gentler suggestions on those days'}</span></span><button type="button" class="sw" role="switch" aria-checked="${on}" data-pert="${on?0:1}" aria-label="Period tracking"></button></div>${on?`<button class="r go" type="button" data-per><span class="m"><span class="t">Period dates</span><span class="s">${l?'Last started '+esc(shortD(l.s)):'None logged yet'}</span></span></button><div class="r"><span class="m"><span class="t">Usual length</span><span class="s">Used when no end date is logged</span></span><span class="stepper sm"><button type="button" data-perlen data-d="-1" aria-label="Shorter period"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>${perLen()} days</b><button type="button" data-perlen data-d="1" aria-label="Longer period"><svg class="gi" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>`:''}</div>`}
 function openPer(){const t=ymd(),lg=((state.per&&state.per.log)||[]).slice().sort((a,b)=>b.s<a.s?-1:1).slice(0,8);

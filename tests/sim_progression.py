@@ -5,7 +5,7 @@ the hidden strength allows) and the result is logged the way finishActive does. 
 held or went down sensibly.
 usage (server on 8765): python3 sim_progression.py out.json [sessions] [workout-id ...]
 """
-import sys, json, datetime
+import sys, json, datetime, re
 from playwright.sync_api import sync_playwright
 
 U = 'http://localhost:8765/_sim.html'
@@ -71,6 +71,7 @@ def make_copy():
     # a scratch copy next to index.html, so its relative paths work, with the app's names put on window
     html = open('../index.html').read()
     hook = ''.join("try{Object.defineProperty(window,'%s',{get:()=>%s,set:v=>{%s=v},configurable:true})}catch(e){}\n" % (n, n, n) for n in NAMES)
+    html = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', html)  # the scratch copy adds an inline script, which the app's policy would block
     open('../_sim.html', 'w').write(html.replace('</body>', '<script>' + hook + '</script>\n</body>'))
 
 def run():

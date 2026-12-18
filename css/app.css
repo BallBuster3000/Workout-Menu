@@ -811,3 +811,5 @@ html[data-fs="1"] .lvr .choice,html[data-fs="2"] .lvr .choice{flex:1 1 100%;disp
 html[data-fs="1"] .lvr .choice button,html[data-fs="2"] .lvr .choice button{flex:1 1 0;min-width:0}
 html[data-fs="2"] .lvr .choice button{padding-left:2px;padding-right:2px}
 html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
+/* areas worked figure (DESIGN.md 4aa.10) */
+.amap{display:block;width:100%;max-width:280px;height:auto;margin:8px auto 0}
