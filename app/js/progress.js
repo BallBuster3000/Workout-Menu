@@ -42,7 +42,7 @@ function openPick(mode,at){pick={q:'',a:'All',sel:[],mode:mode||'draft',at};pane
 let sug={areas:[],eq:'gym',n:6},nexRet=null;
 function openSug(err){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">Suggest exercises</h2><p class="prx">Pick what to train. You can change the list after.</p></div>${X}</div>
 <p class="lbl">Body areas</p><div class="chips wrapc">${chipsH('data-sa',AREAS,sug.areas,1)}</div>
-<p class="lbl">Equipment</p><span class="choice"><button type="button" data-se="gym" aria-pressed="${sug.eq==='gym'}">Gym</button><button type="button" data-se="db" aria-pressed="${sug.eq==='db'}">Dumbbells</button><button type="button" data-se="bw" aria-pressed="${sug.eq==='bw'}">None</button></span>
+<p class="lbl">Main muscles (optional)</p><div class="chips wrapc">${Object.keys(MUSCLES).map(m=>`<button class="chip" type="button" data-nemu="${m}" aria-pressed="${(nex.m||[]).includes(m)}">${MUSCLES[m]}</button>`).join('')}</div> <p class="lbl">Equipment</p><span class="choice"><button type="button" data-se="gym" aria-pressed="${sug.eq==='gym'}">Gym</button><button type="button" data-se="db" aria-pressed="${sug.eq==='db'}">Dumbbells</button><button type="button" data-se="bw" aria-pressed="${sug.eq==='bw'}">None</button></span>
 <p class="lbl">Length</p><span class="choice"><button type="button" data-sn="4" aria-pressed="${sug.n===4}">Short · 4</button><button type="button" data-sn="6" aria-pressed="${sug.n===6}">Normal · 6</button><button type="button" data-sn="8" aria-pressed="${sug.n===8}">Long · 8</button></span>
 ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn" type="button" data-sugo>${draft&&draft.items.length?'Replace list with suggestions':'Suggest exercises'}</button></div>`;showOv()}
 function suggest(){const pools=sug.areas.map(a=>Object.keys(META).filter(k=>META[k][1]===a&&eqOk(META[k][2],sug.eq)));
@@ -253,7 +253,7 @@ function setRx(v){v=oneRx(v);const c=rxCtx;saveW();saveDist(c);if(c.wonly){close
  if(c.he){const e=curEntry();if(e&&v){if(c.x){const x=(e.x||[]).find(y=>y[0]===c.k);if(x)x[2]=v}else{e.rx=e.rx||{};if(v===c.def)delete e.rx[c.k];else e.rx[c.k]=v}entryTouch(e)}closeOv(true);refresh();return}if(c.warm){state.warm=Math.min(60,Math.max(1,parseInt(v)||10));persist()}else if(c.di!=null){draft.items[c.di][1]=v}else{const key=c.sid+'|'+c.k;if(v===c.def)delete state.rxo[key];else state.rxo[key]=v;persist()}closeOv(true);refresh()}
 
 /* new exercise */
-let nex={a:'Legs',l:''};
+let nex={a:'Legs',l:'',m:[]};
 let nexStash=null,nexInit='';
 const nexSnap=()=>{const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};return JSON.stringify([v('nen'),v('ner'),v('nec'),nex.a,nex.l])};
 function userClose(){if(onbLock)return;
@@ -266,7 +266,7 @@ function openNewEx(err,st){const v=id=>{const e=document.getElementById(id);retu
  panel.innerHTML=`<div class="grab"></div><div class="ph"><h2 id="ovt">New exercise</h2>${X}</div>
 <p class="lbl">Name</p><input class="fld2" id="nen" autocomplete="off" placeholder="For example: Sandbag carry" value="${esc(keep.n)}">
 <p class="lbl">Body area</p><div class="chips wrapc">${chipsH('data-nea',AREAS,nex.a)}</div>
-<p class="lbl">Equipment</p><div class="chips wrapc">${LOADS.map(([l,t])=>`<button class="chip" type="button" data-nel="${l}" aria-pressed="${nex.l===l}">${t}</button>`).join('')}</div>
+<p class="lbl">Main muscles (optional)</p><div class="chips wrapc">${Object.keys(MUSCLES).map(m=>`<button class="chip" type="button" data-nemu="${m}" aria-pressed="${(nex.m||[]).includes(m)}">${MUSCLES[m]}</button>`).join('')}</div> <p class="lbl">Equipment</p><div class="chips wrapc">${LOADS.map(([l,t])=>`<button class="chip" type="button" data-nel="${l}" aria-pressed="${nex.l===l}">${t}</button>`).join('')}</div>
 <p class="lbl">Default sets and reps</p><input class="fld2" id="ner" autocomplete="off" value="${esc(keep.r)}" placeholder="3×10 or 3×30s">
 <p class="lbl">Form notes (optional, one per line)</p><textarea class="fld2" id="nec" rows="3">${esc(keep.c)}</textarea>
 ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn" type="button" data-nesave>Save exercise</button></div>`;showOv();if(!st&&!err)nexInit=nexSnap()}
@@ -317,15 +317,26 @@ function spark(pts){if(pts.length<2)return'';const vs=pts.map(p=>p.v),lo=Math.mi
  return`<svg class="sp" viewBox="0 0 64 24" aria-hidden="true"><polyline pathLength="100" points="${pts.map(p=>(2+60*(p.e.ts-t0)/sp)+','+(21-18*(p.v-lo)/r)).join(' ')}"/></svg>`}
 const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 let progAll=false;
-/* areas worked (DESIGN.md 4aa.10): a plain front and back figure, each area shaded by how much it was worked.
-   w maps an area name (META's second field) to a weight 0..1; Power counts for legs, glutes, back and shoulders */
-const BODY_AREAS=['Shoulders','Chest','Arms','Core','Back','Glutes','Legs'];
-function areaCounts(keys){const c={};const add=(a,v)=>{c[a]=(c[a]||0)+v};for(const k of keys){const a=exInfo(k)[1];if(a==='Power'){add('Legs',.5);add('Glutes',.5);add('Back',.5);add('Shoulders',.5)}else if(BODY_AREAS.includes(a))add(a,1)}return c}
-function areaMap(c,label){const mx=Math.max(1e-9,...BODY_AREAS.map(a=>c[a]||0)),o=a=>(c[a]||0)>0?(.25+.75*(c[a]||0)/mx).toFixed(2):0,
- P=(a,d)=>`<path d="${d}" fill="${o(a)?'var(--acc)':'var(--track)'}" fill-opacity="${o(a)||1}"><title>${a}</title></path>`,
- fig=(x,back)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="9" fill="var(--track)"/>`+P('Shoulders','M22 26h12v10H20zM46 26h12l2 10H46z')+(back?P('Back','M30 26h20v34H30z'):P('Chest','M30 26h20v14H30z')+P('Core','M31 42h18v20H31z'))+P('Arms','M17 38h8l-2 34h-7zM55 38h8l1 34h-7z')+(back?P('Glutes','M30 62h20v14H30z'):'')+P('Legs',back?'M30 78h9l-1 62h-8zM41 78h9v62h-8z':'M30 64h9l-1 76h-8zM41 64h9v76h-8z')+`</g>`;
- return`<svg class="amap" viewBox="0 0 180 142" role="img" aria-label="${esc(label)}">${fig(10,0)}${fig(90,1)}</svg>`}
-function areasTxt(c){const l=BODY_AREAS.filter(a=>c[a]>0).sort((a,b)=>c[b]-c[a]);return l.length?l.join(', '):'None yet'}
+/* muscles worked (DESIGN.md 4ab.7, was 4aa.10): an anatomical front and back outline, one region per muscle in MUSCLES,
+   shaded by hard sets in the period (a main muscle counts each set, a helping one half). Cardio and mobility count for none.
+   Regions are drawn for the left side and mirrored; 'c' marks a centre piece drawn whole. Every region has a --mute outline (3:1 on the card) */
+const MUS_FIG={front:[['traps','34,23 30,27 37,27'],['sdelt','24,28 19,31 17,39 21,42 23,36'],['fdelt','24,28 30,27 31,36 27,40 23,36'],['chest','31,28 39.5,28 39.5,40 34,42 30,37'],['biceps','18,43 24,41 25,56 19,57'],['forearms','17,59 24,58 23,77 17,77'],
+  ['abs','34,43 46,43 45.5,70 34.5,70','c'],['obliques','29,41 33,43 34,70 30,67 28.5,54'],['quads','29,74 37.5,76 37,106 31,109 28,92'],['adductors','37.5,76 39.6,76 39.6,98 37.2,95'],['calves','29.5,115 36.5,115 35.5,140 31,140']],
+ back:[['traps','34,23 46,23 49,29 40,45 31,29','c'],['sdelt','22,29 19,31 17,39 21,42 24,38'],['rdelt','22,29 30.5,29 31,36 24,38'],['upback','31.5,31 39.6,45 39.6,51 31,47'],['lats','30,48 39.6,53 39,65 32,63 29,55'],['triceps','18,43 24,41 25,56 19,57'],['forearms','17,59 24,58 23,77 17,77'],
+  ['lowback','35,65 45,65 45,75 35,75','c'],['glutes','30.5,77 39.6,77 39.6,92 31,92 29,84'],['hams','29.5,94 37.5,94 37,114 31,114'],['adductors','37.5,94 39.6,94 39.6,108 37.5,106'],['calves','29.5,117 36.5,117 36,132 33,141 30.5,132']]};
+function musCounts(es){const ts=new Set(es.map(e=>e.ts)),ix=pgIndex(),c={},by={};
+ for(const k in ix){const a=exInfo(k)[1];if(a==='Cardio'||a==='Mobility')continue;const mu=exMus(k);
+  for(const x of ix[k]){if(!ts.has(x.ts))continue;const n=x.sets?x.sets.length:3,add=(m,v)=>{c[m]=(c[m]||0)+v;(by[m]=by[m]||{})[k]=(by[m][k]||0)+v};
+   mu.main.forEach(m=>add(m,n));mu.help.forEach(m=>add(m,n/2))}}
+ return{c,by}}
+const setsTxt=v=>{const r=Math.round(v*2)/2;return fmt(r)+' hard set'+(r===1?'':'s')};
+function musTip(m,C,from){const v=C.c[m]||0;if(!v)return`${MUSCLES[m]}: not worked since ${fmtDay(from)}.`;const top=Object.entries(C.by[m]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>exName(k));return`${MUSCLES[m]}: ${setsTxt(v)} since ${fmtDay(from)}. Most from ${top.join(', ')}.`}
+function musMap(C,from,label){const mx=Math.max(1e-9,...Object.keys(MUSCLES).map(m=>C.c[m]||0)),o=m=>(C.c[m]||0)>0?(.25+.75*(C.c[m]||0)/mx).toFixed(2):0;
+ const mir=pts=>pts.split(' ').map(p=>{const[x,y]=p.split(',');return(80-x)+','+y}).join(' ');
+ const P=(m,pts)=>`<polygon points="${pts}" class="mu" data-mus="${m}" data-tip="${esc(musTip(m,C,from))}" fill="${o(m)?'var(--acc)':'var(--track)'}" fill-opacity="${o(m)||1}" stroke="var(--mute)" stroke-width=".6" stroke-linejoin="round"/>`;
+ const fig=(x,side)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="8.5" fill="var(--track)" stroke="var(--mute)" stroke-width=".6"/><rect x="36.5" y="20" width="7" height="4" fill="var(--track)"/>`+MUS_FIG[side].map(([m,pts,c])=>P(m,pts)+(c?'':P(m,mir(pts)))).join('')+`</g>`;
+ return`<svg class="amap" viewBox="0 0 180 156" role="img" aria-label="${esc(label)}">${fig(8,'front')}${fig(92,'back')}<text x="48" y="153" class="ax" text-anchor="middle" style="font-size:7px">Front</text><text x="132" y="153" class="ax" text-anchor="middle" style="font-size:7px">Back</text></svg>`}
+function musTxtList(C){const l=Object.keys(MUSCLES).filter(m=>C.c[m]>0).sort((a,b)=>C.c[b]-C.c[a]);return l.length?l.map(m=>MUSCLES[m]+' '+setsTxt(C.c[m])).join(', '):'None yet'}
 function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="tip1 unl" role="note"><p>Charts of your weights, your weeks and your body records appear here after your 3rd workout. ${n?(3-n)+' more to go.':'Start with today\'s workout on the Workouts tab.'}</p></div>`}}
 const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf(e)!=='Mobility and stretching'||!String(e.s).startsWith('cd-'));
  const days=Math.max(1,dayDiff(from,ymd())+1),act=new Set(wo.map(e=>e.d)).size;
@@ -336,7 +347,7 @@ const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf
  h+=`<p class="note" style="margin:10px 16px 12px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
  h+=`<div class="sh">${byDay?'Workouts per day':'Workouts per week'}</div><div class="grp chart">${weekBars(wo,from,byDay)}<p class="tip" aria-live="polite">Tap a bar for details.</p></div>`;
  const cats=['Strength','Core and functional','Cardio','Mobility and stretching'],cc=cats.map(c=>wo.filter(e=>catOf(e)===c).length),mc=Math.max(1,...cc);
- {const ac=areaCounts(wo.flatMap(e=>exOfEntry(e))),hit=BODY_AREAS.filter(a=>ac[a]>0),miss=BODY_AREAS.filter(a=>!ac[a]);if(hit.length)h+=`<div class="sh">Areas worked</div><div class="grp chart">${areaMap(ac,'Areas worked since '+fmtDay(from)+': '+areasTxt(ac))}<p class="tip">Darker is worked more often.${miss.length?' Not worked: '+esc(miss.join(', ').toLowerCase())+'.':''}</p></div>`}
+ {const C=musCounts(wo),miss=Object.keys(MUSCLES).filter(m=>!C.c[m]);if(Object.keys(C.c).length)h+=`<div class="sh">Muscles worked</div><div class="grp chart">${musMap(C,from,'Muscles worked since '+fmtDay(from)+', most first: '+musTxtList(C))}<p class="tip" aria-live="polite">Darker is more hard sets. Tap a muscle for details.${miss.length?' Not worked: '+esc(miss.map(m=>MUSCLES[m]).join(', ').toLowerCase())+'.':''}</p></div>`}
  h+=`<div class="sh">Workouts by type</div><div class="grp">${cats.map((c,i)=>`<div class="r mix"><span class="m">${c}</span><span class="mb"><i style="width:${Math.round(100*cc[i]/mc)}%"></i></span><span class="v">${cc[i]}</span></div>`).join('')}</div>`;
  const ks=[...new Set(es.filter(e=>e.w).flatMap(e=>Object.keys(e.w).filter(k=>e.w[k]>0)))];
  const rows=ks.map(k=>{const p=exSeries(k,from);return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);

@@ -73,13 +73,14 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.drm){const i=+d.drm;confirmBox('Remove this exercise?',exName(draft.items[i][0])+' will be taken out of this workout. You can add it again from the library.','Remove',`data-drmok="${i}"`);return}
  if(d.drmok){const nm=exName(draft.items[+d.drmok][0]);draft.items.splice(+d.drmok,1);closeOv(true);refresh();undoToast('Removed '+nm,null);return}
  if(b.id==='dsave'){saveDraft();return}
- if(d.newex!==undefined){nex={a:'Legs',l:''};openNewEx();return}
+ if(d.newex!==undefined){nex={a:'Legs',l:'',m:[]};openNewEx();return}
+ if(d.nemu){const m=nex.m=(nex.m||[]).includes(d.nemu)?nex.m.filter(x=>x!==d.nemu):(nex.m||[]).concat(d.nemu);b.setAttribute('aria-pressed',m.includes(d.nemu));return}
  if(d.nea){nex.a=d.nea;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
  if(d.nel!==undefined){nex.l=d.nel;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
  if(d.pknew!==undefined){nexRet={mode:pick.mode,at:pick.at,sel:pick.sel.slice()};const q=pick.q.trim();openNewEx();const f=document.getElementById('nen');if(f&&q){f.value=q.charAt(0).toUpperCase()+q.slice(1)}nexInit=nexSnap();return}
  if(d.nesave!==undefined){const n=document.getElementById('nen').value.trim();if(!n){openNewEx('Give the exercise a name.');return}
   const rx=document.getElementById('ner').value.trim()||'3x10',cues=document.getElementById('nec').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  const nk='x-'+Date.now();state.cex[nk]=[n,nex.a,nex.l,rx,cues,0,Date.now()];persist();if(nexRet){const r=nexRet;nexRet=null;openPick(r.mode,r.at);pick.q=n;pick.sel=r.mode==='swap'||r.mode==='dswap'?[]:r.sel.concat(nk);const pq=document.getElementById('pq');if(pq)pq.value=n;document.getElementById('pl').innerHTML=pkRows();const pb=document.getElementById('pkb');if(pb)pb.textContent=pkBtn();undoToast('Added “'+n+'” to the library',null);return}closeOv(true);if(location.hash==='#lib')refresh();return}
+  const nk='x-'+Date.now();state.cex[nk]=[n,nex.a,nex.l,rx,cues,0,Date.now(),(nex.m||[]).slice()];persist();if(nexRet){const r=nexRet;nexRet=null;openPick(r.mode,r.at);pick.q=n;pick.sel=r.mode==='swap'||r.mode==='dswap'?[]:r.sel.concat(nk);const pq=document.getElementById('pq');if(pq)pq.value=n;document.getElementById('pl').innerHTML=pkRows();const pb=document.getElementById('pkb');if(pb)pb.textContent=pkBtn();undoToast('Added “'+n+'” to the library',null);return}closeOv(true);if(location.hash==='#lib')refresh();return}
  if(d.abk!==undefined){const a=abGet();LS.set('wm-autobk',{on:d.abk==='1',at:a.at});refresh();if(d.abk==='1')autoBackup().then(ok=>{if(ok){refresh();undoToast('Backup file saved in Files',null)}});return}
  if(d.delw){confirmBox('Delete this workout?',(state.cw[d.delw]||{}).t+'. Past history stays. This cannot be undone.','Delete workout',`data-delwok="${d.delw}"`);return}
  if(d.delwok){replaceNav=true;const sid='c-'+d.delwok,dn=state.cw[d.delwok].t,p=S[sid]?sUp(sid):'menu';state.cw[d.delwok].del=1;state.cw[d.delwok].u=Date.now();regCW();persist();closeOv(true);if(location.hash==='#'+p)refresh();else location.hash=p;undoToast('Deleted '+dn,null);return}

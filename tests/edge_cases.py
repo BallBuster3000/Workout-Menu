@@ -1686,7 +1686,7 @@ with sync_playwright() as p:
     pg.evaluate("([cs,ck,h])=>{state.hist=h.concat([{ts:h[2].ts+3600e3,d:h[2].d,s:cs,w:{},done:{},eff:1,dist:{[ck]:5},rx:{[ck]:'30 min'}}]);persist()}", [cs, ck, [{'ts': T(4), 'd': D(4), 's': 'full', 'w': {'squat': 80}, 'done': {}, 'eff': 1, 'note': '=SUM(A1)'}, {'ts': T(3), 'd': D(3), 's': 'full', 'w': {}, 'done': {}, 'eff': 1}, {'ts': T(2), 'd': D(2), 's': 'full', 'w': {}, 'done': {}, 'eff': 2}]])
     pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(500)
     t = pg.inner_text('#app')
-    res('areas worked: Progress shows the figure with a text alternative', 'Areas worked' in t and pg.locator('svg.amap[role=img]').count() == 1 and 'Legs' in (pg.get_attribute('svg.amap', 'aria-label') or ''), t[:200])
+    res('areas worked: Progress shows the muscles figure with a text alternative', 'Muscles worked' in t and pg.locator('svg.amap[role=img]').count() == 1 and 'Quads' in (pg.get_attribute('svg.amap', 'aria-label') or ''), t[:200])
     res('cardio distance: Progress shows distance and pace', 'Cardio distance' in t and '5 km' in t and '6:00 per km' in t, t[t.find('Cardio'):t.find('Cardio') + 120] if 'Cardio' in t else t[:200])
     csv = pg.evaluate('csvRows()').split('\r\n')
     res('CSV: a header row, one row per set, weights in the unit shown', csv[0].startswith('Date,Workout,Exercise,Set,Reps') and any(',80,kg,' in r for r in csv), csv[:3])
@@ -1819,6 +1819,48 @@ with sync_playwright() as p:
     res('stages: with Show everything on, the page says everything is showing', 'everything is already showing' in pg.inner_text('#app') and pg.locator('#app .pck.on').count() == n + 1, '')
     res('1.9.0 stages checks: no script errors', not errs, errs)
     b.close()
+# 1.9.0 (TASK-19, STORY-24): muscles for every exercise, and the muscles figure
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    H = [{'ts': T(1), 'd': D(1), 's': 'upper-bench', 'w': {'bench': 60}}, {'ts': T(2), 'd': D(2), 's': 'lower-squat', 'w': {'squat': 80}}]
+    for scheme in ['light', 'dark']:
+        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'showAll': 1})
+        pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(600)
+        if scheme == 'light':
+            bad_mus = pg.evaluate("Object.keys(META).filter(k=>{const d=MUSD[k];if(!d)return true;const[a,b]=d.split('|');const all=(a+' '+b).split(' ').filter(Boolean);return !a.trim()||all.some(m=>!MUSCLES[m])})")
+            res('muscles: every built-in exercise has main muscles, all from the list', not bad_mus and pg.evaluate("Object.keys(MUSCLES).length") >= 18, bad_mus[:10])
+            res('muscles: bench press works chest, helped by triceps and front delts', pg.evaluate("JSON.stringify(exMus('bench'))") == '{"main":["chest"],"help":["triceps","fdelt"]}', pg.evaluate("JSON.stringify(exMus('bench'))"))
+            regions = pg.evaluate("[...new Set([...document.querySelectorAll('svg.amap [data-mus]')].map(e=>e.dataset.mus))].sort()")
+            res('muscles figure: a separate region for each of the 18 muscles', regions == sorted(pg.evaluate("Object.keys(MUSCLES)")), regions)
+            lab = pg.get_attribute('svg.amap', 'aria-label') or ''
+            res('muscles figure: the text alternative lists muscles most worked first, with sets', 'most first' in lab and lab.index('Chest') < lab.index('Calves') if 'Calves' in lab else 'Chest' in lab and 'hard sets' in lab, lab[:200])
+            fills = pg.evaluate("(()=>{const f=m=>+document.querySelector('svg.amap [data-mus=\"'+m+'\"]').getAttribute('fill-opacity');return[f('chest'),f('triceps'),f('calves'),document.querySelector('svg.amap [data-mus=\"calves\"]').getAttribute('fill')]})()")
+            res('muscles figure: main muscles shade darker than helping ones; unworked ones are track', fills[0] > 0 and fills[3] == 'var(--track)', fills)
+            t0 = pg.inner_text('svg.amap ~ .tip')
+            res('muscles figure: the note names muscles not worked', 'Not worked:' in t0 and 'Tap a muscle' in t0, t0)
+            pg.click('svg.amap [data-mus="chest"] >> nth=0'); pg.wait_for_timeout(200)
+            tip = pg.inner_text('svg.amap ~ .tip')
+            res('muscles figure: tapping a muscle names it, its sets and the exercises that worked it most', tip.startswith('Chest:') and 'hard set' in tip and 'Bench Press' in tip, tip)
+            pg.evaluate("state.cex['x-77']=['Sandbag Hug','Core','',' 3x10',[],0,Date.now()];state.cex['x-78']=['Neck Thing','Shoulders','','3x10',[],0,Date.now(),['traps']];persist()")
+            res('muscles: a custom exercise without muscles falls back to its area; one with muscles uses them', pg.evaluate("exMus('x-77').main.join()") == 'abs,obliques' and pg.evaluate("exMus('x-78').main.join()") == 'traps', [pg.evaluate("exMus('x-77').main.join()"), pg.evaluate("exMus('x-78').main.join()")])
+            go(pg, 'lib'); pg.click('[data-newex]'); pg.wait_for_timeout(300)
+            res('muscles: Add your own exercise offers main muscles, optional', 'Main muscles (optional)' in pg.inner_text('#ov') and pg.locator('#ov [data-nemu]').count() == 18, '')
+            pg.fill('#nen', 'My Raise'); pg.click('#ov [data-nemu="sdelt"]'); pg.click('#ov [data-nesave]'); pg.wait_for_timeout(300)
+            cx = pg.evaluate("Object.values(state.cex).find(c=>c[0]==='My Raise')")
+            res('muscles: the chosen main muscles are saved with the exercise', cx is not None and cx[7] == ['sdelt'], cx)
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+            pg.evaluate("openEx('dbbench','Dumbbell Bench Press','3x10')"); pg.wait_for_timeout(300)
+            res('muscles: the exercise sheet says Works: main, then the helping muscles', 'Works: Chest. Helped by: Triceps, Front delts.' in pg.inner_text('#ov'), '')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200); go(pg, 'prog', 500)
+        c = pg.evaluate("""(()=>{const px=c=>{const k=document.createElement('canvas');k.width=k.height=1;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return[...x.getImageData(0,0,1,1).data].slice(0,3)};
+          const L=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+          const e=document.querySelector('svg.amap [data-mus="calves"]'),card=document.querySelector('svg.amap').closest('.grp');const a=L(px(getComputedStyle(e).stroke)),b=L(px(getComputedStyle(card).backgroundColor));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)})()""")
+        res('muscles figure (%s): region outlines are at least 3:1 on the card' % scheme, c >= 3, c)
+        res('1.9.0 muscles checks (%s): no script errors' % scheme, not errs, errs)
+        b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
