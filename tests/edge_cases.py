@@ -5,6 +5,49 @@ import datetime, json, re
 from playwright.sync_api import sync_playwright
 U = 'http://localhost:8765/index.html'
 R = []
+
+# Sharding: the gate (run_ci.py) runs this file as several processes at once, WM_SHARD=k/n, and each runs only its
+# share of the `for p in section():` blocks; with no WM_SHARD every block runs. Blocks are shared out by size
+# (longest first, each to the shard with least so far), so the split is the same in every process. Each block is
+# self-contained: it may use the helpers and constants defined at the top level, never a name an earlier block set.
+import ast, time
+_K, _N = (int(x) for x in os.environ.get('WM_SHARD', '0/1').split('/'))
+def _plan():
+    t = ast.parse(open(os.path.abspath(__file__), encoding='utf-8').read())
+    sizes = [n.end_lineno - n.lineno + 1 for n in t.body
+             if isinstance(n, ast.For) and isinstance(n.iter, ast.Call) and getattr(n.iter.func, 'id', '') == 'section']
+    load, mine = [0] * _N, set()
+    for i in sorted(range(len(sizes)), key=lambda i: -sizes[i]):
+        k = load.index(min(load)); load[k] += sizes[i]
+        if k == _K: mine.add(i)
+    return mine
+_MINE, _SEC = _plan(), [0]
+EDGE_JSON = 'out/edge.json' if _N == 1 else f'out/edge.{_K}.json'
+def section():
+    """Yields a Playwright instance once if this block belongs to this shard, else not at all (the block is skipped)."""
+    i = _SEC[0]; _SEC[0] += 1
+    if i not in _MINE: return
+    t0 = time.time()
+    with sync_playwright() as p: yield p
+    print(f'section {i} took {time.time() - t0:.0f}s', flush=True)
+
+# One Chromium per block, shared by its cases: launching a browser costs far more than opening a context, and a
+# fresh context has its own storage, so each case still starts clean. launch(p) stands in for p.chromium.launch():
+# its close() closes the contexts it opened, not the browser.
+class _Lease:
+    def __init__(self, br): self.br, self.ctxs = br, []
+    def new_context(self, **kw):
+        c = self.br.new_context(**kw); self.ctxs.append(c); return c
+    def close(self):
+        for c in self.ctxs:
+            try: c.close()
+            except Exception: pass
+        self.ctxs = []
+def launch(p):
+    br = getattr(p, '_wm_browser', None)
+    if br is None or not br.is_connected():
+        br = p._wm_browser = p.chromium.launch(args=['--no-sandbox'])
+    return _Lease(br)
 def res(name, ok, detail=''):
     R.append(dict(case=name, ok=ok, detail=detail)); print(('PASS ' if ok else 'FAIL ') + name, '|', str(detail)[:300], flush=True)
 
@@ -14,7 +57,7 @@ def utc(d): return d.replace(tzinfo=datetime.timezone.utc) if d.tzinfo is None e
 BAD = re.compile(r'\bundefined\b|\bNaN\b|\bnull\b|\[object|Invalid Date|Infinity')
 
 def mk(p, tz='UTC', w=390, h=844, t=datetime.datetime(2026, 6, 10, 9, 0)):
-    b = p.chromium.launch(args=['--no-sandbox'])
+    b = launch(p)
     ctx = b.new_context(viewport={'width': w, 'height': h}, timezone_id=tz)
     pg = ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
@@ -45,7 +88,7 @@ def setname(pg, n):
     go(pg, h.lstrip('#') or 'account')
 def state(pg): return pg.evaluate("JSON.parse(localStorage.getItem('wm-state'))")
 
-with sync_playwright() as p:
+for p in section():
     # 1a. workout left open 8 h: stale warning, saved on start day
     b, pg = mk(p, t=datetime.datetime(2026, 6, 10, 20, 0))
     go(pg, 's-full'); pg.click('#start'); pg.wait_for_timeout(150)
@@ -238,7 +281,7 @@ with sync_playwright() as p:
 
 # first-run onboarding (whatever the first hash) and upgrades
 def fresh(p, hash_='', pre=None, w=390, h=844):
-    b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
+    b = launch(p); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
     if pre is not None:
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
     pg.goto(U + hash_)
@@ -247,7 +290,7 @@ def fresh(p, hash_='', pre=None, w=390, h=844):
     if pre is not None and hash_: pg.goto('about:blank'); pg.goto(U + hash_)
     pg.wait_for_timeout(500); return b, pg
 def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0
-with sync_playwright() as p:
+for p in section():
     for hh in ['', '#menu', '#account', '#history', '#cal']:
         for (w, h) in [(390, 844), (1280, 800)]:
             b, pg = fresh(p, hh, None, w, h)
@@ -262,11 +305,11 @@ with sync_playwright() as p:
         res(f'existing user ({nm}) opening a deep link is not asked', not asked(pg), pg.url)
         b.close()
 
-json.dump(R, open('out/edge.json', 'w'), indent=1)
+json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
 
 # ---- suggestion logic, content and wording checks ----
-with sync_playwright() as p:
+for p in section():
     D = lambda n: (datetime.date(2026, 6, 10) - datetime.timedelta(days=n)).isoformat()
     # soreness: different areas on consecutive days are not one run
     b, pg = mk(p)
@@ -304,7 +347,7 @@ with sync_playwright() as p:
         res('stage 2 options sheet has no Why this? or favourites', st == '2' and 'Why this?' not in t and 'favourites' not in t and 'Add to plan' not in t, f'st={st}')
     else: res('stage 2 options sheet has no Why this? or favourites', False, f'no options button, st={st}')
     b.close()
-json.dump(R, open('out/edge.json', 'w'), indent=1)
+json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
 
 # ---- data safety, confirmations and privacy wording ----
@@ -313,7 +356,7 @@ def fire(pg, attr):
     pg.evaluate("a=>{const b=document.createElement('button');b.setAttribute('type','button');a.split(' ').forEach(x=>{const [k,v]=x.split('=');b.setAttribute(k,v||'')});b.style.cssText='position:fixed;left:0;top:0;width:10px;height:10px;opacity:0';document.body.appendChild(b);b.click();b.remove()}", attr); pg.wait_for_timeout(120)
 def toast(pg): return pg.inner_text('#toast') if pg.locator('#toast.on').count() else ''
 
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     seed(pg, [E('2026-06-09', 'full')], body={'2026-06-09': {'w': 70, 'h': 170, 'u': 5}}, goal={'main': 'muscle', 'second': None, 'adj': {}}, goalAt=9, plan=['full'], never=['x'], ans={'level': 'new'}, onb=1, tips={'a': 1}, noEase=True)
     go(pg, 'data'); pg.click('[data-reset]'); pg.wait_for_timeout(150); d = dlg(pg)
@@ -380,7 +423,7 @@ with sync_playwright() as p:
     for w in (320, 360, 390, 430):
         for unit in ('kg', 'lb'):
             for n, base, step in ((3, 100, 10), (5, 100, 10), (8, 100, 10), (4, 102.5, 2.5), (8, 1102.5, 10)):
-                b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': 844}, color_scheme='dark' if w % 60 == 0 else 'light'); pg = ctx.new_page()
+                b = launch(p); ctx = b.new_context(viewport={'width': w, 'height': 844}, color_scheme='dark' if w % 60 == 0 else 'light'); pg = ctx.new_page()
                 pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(200); finish_onb(pg)
                 vals = [base + step * i for i in range(n)]
                 pg.evaluate("""([u,vals])=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.unit=u;localStorage.setItem('wm-state',JSON.stringify(s));const k=u==='lb'?2.2046226:1;const v=vals.map(x=>x/k);localStorage.setItem('wm-active',JSON.stringify({sid:'full',v:{squat:v,rdl:v},ps:{squat:1,rdl:1},cd:null,start:Date.now(),lvl:null}))}""", [unit, vals])
@@ -405,9 +448,10 @@ class UpdH(http.server.SimpleHTTPRequestHandler):
             self.send_response(200); self.send_header('Content-Type', 'text/javascript'); self.send_header('Cache-Control', 'no-store')
             self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return
         super().do_GET()
-upd_srv = http.server.ThreadingHTTPServer(('', 8766), functools.partial(UpdH, directory=ROOT))
+# port 0: the system picks a free port, so shards running at once (and a second checkout) never collide
+upd_srv = http.server.ThreadingHTTPServer(('', 0), functools.partial(UpdH, directory=ROOT))
 threading.Thread(target=upd_srv.serve_forever, daemon=True).start()
-U2 = 'http://localhost:8766/index.html'
+U2 = f'http://localhost:{upd_srv.server_port}/index.html'
 
 def skip_q1(pg): finish_onb(pg); pg.wait_for_timeout(250)
 def answer_all(pg, name=None):
@@ -422,7 +466,7 @@ def restore_txt(pg, txt):
     return False
 def q1_open(pg): return pg.locator('#ov:not([hidden]) .panel').count() == 1 and 'Question 1 of 10' in pg.inner_text('#ov .panel')
 
-with sync_playwright() as p:
+for p in section():
     # first launch: full-screen questions open by themselves, on every page and size, and cannot be closed
     for hh in ['', '#menu', '#cal', '#account', '#history']:
         for (w, h) in [(320, 568), (390, 844), (844, 390)]:
@@ -508,10 +552,10 @@ with sync_playwright() as p:
     res('Delete all my data also removes the name', not state(pg).get('name'), state(pg).get('name'))
     b.close()
 
-    # silent updates (a second server on 8766 lets the test publish a "new" service worker)
+    # silent updates (a second server, on a free port, lets the test publish a "new" service worker)
     def upd_page(tag):
         UpdH.swver = None
-        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []
+        b = launch(p); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []
         pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200]))
         pg.goto(U2); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500); skip_q1(pg)
         pg.evaluate('navigator.serviceWorker.ready.then(()=>1)'); pg.wait_for_timeout(500); pg.reload(); pg.wait_for_timeout(600)
@@ -567,12 +611,13 @@ def harness_copy():
     s = open('../app/index.html').read()
     hook = "<script>window.__t={S,EX,META,POSE,WG,MENU,itemsOf0,buildPlan,recommend,ranked,discover,getState:()=>state,persist};</script>\n"
     s = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?', '', s)  # the scratch copy adds an inline script, which the app's policy would block
-    open('../app/_harness.html', 'w').write(s.replace('</body>', hook + '</body>'))
+    # written whole and then renamed into place: shards running at once each write it, and none may read half a file
+    tmp = f'../app/_harness.{os.getpid()}.tmp'; open(tmp, 'w').write(s.replace('</body>', hook + '</body>')); os.replace(tmp, '../app/_harness.html')
 harness_copy()
 UH = 'http://localhost:8765/_harness.html'
 
 def mkh(p, w=390):
-    b = p.chromium.launch(args=['--no-sandbox'])
+    b = launch(p)
     pg = b.new_context(viewport={'width': w, 'height': 844}, timezone_id='UTC').new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.clock.install(time=utc(datetime.datetime(2026, 6, 1, 9, 0)))
@@ -584,7 +629,7 @@ NEWS = ['walk-int', 'balance', 'db-start', 'gym-start', 'int-4x4', 'soccer-warm'
 CHANGED = NEWS + ['starter', 'quick10', 'chair', 'bw-full', 'walk-gentle', 'walk-brisk', 'swim', 'bike', 'easy', 'intervals']
 NEWEX = ['fastwalk', 'bwsquat', 'legpress', 'chestpress', 'cablerow', 'tandemst', 'onelegst', 'tandemwalk', 'sidewalk', 'toeraise', 'sidehip', 'minisq', 'nordic', 'slstance']
 
-with sync_playwright() as p:
+for p in section():
     b, pg = mkh(p)
     r = pg.evaluate("""(a)=>{const[T,ids,ex]=[window.__t,a[0],a[1]],o={missing:[],range:[],pose:[],wg:[]};
       const flat=l=>l.flatMap(i=>i.ss?i.items:[i]);
@@ -689,7 +734,7 @@ def finish_now(pg):
     pg.click('#finish'); pg.wait_for_timeout(250)
     if pg.locator('[data-finv="1"]').count(): pg.click('[data-finv="1"]'); pg.wait_for_timeout(250)
 
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     seed(pg, unit='kg')
     go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
@@ -719,7 +764,7 @@ with sync_playwright() as p:
     res('progression off: rows keep the written targets, no marks', pg.locator('.pgm').count() == 0 and f'4×{n0 + 1}' not in txt(pg), '')
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     seed(pg, unit='kg')
     old = dict(E('2026-06-08', 'lower-squat'), w={'squat': 60}); old.pop('done', None)
@@ -743,7 +788,7 @@ with sync_playwright() as p:
     b.close()
 
 # new goals and the training style question
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the appearance question
     pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
@@ -761,7 +806,7 @@ with sync_playwright() as p:
     res('onboarding: losing weight sets that goal and the gender is saved', st['goal']['main'] == 'lose' and st.get('sex') == 'f' and st['ans']['goal'] == 'lose' and len(st['plan']) >= 3, json.dumps({k: st.get(k) for k in ('goal', 'sex', 'plan')}))
 
 # two goals in the first question
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the appearance question
     pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)  # past the icon question
@@ -785,7 +830,7 @@ def wk_hist(mons, sids=('lower-squat', 'upper-bench')):
     return [E(m if i == 0 else m, s) for m in mons for i, s in enumerate(sids)] + [E(pd_add(m, 2), s) for m in mons for s in sids]
 def pd_add(d, k): return (datetime.date.fromisoformat(d) + datetime.timedelta(days=k)).isoformat()
 
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p); seed(pg, unit='kg')
     go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
     pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(200); pg.fill('#wv0', '60'); pg.click('[data-rxsave]'); pg.wait_for_timeout(200)
@@ -803,7 +848,7 @@ with sync_playwright() as p:
     res('progress: no errors', not pg.errs, pg.errs)
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     # blocks and the planned easy week
     b, pg = mk(p); seed(pg, unit='kg')
     seed(pg, hist=wk_hist(['2026-05-18', '2026-05-25', '2026-06-01'])); go(pg, 'menu', 350)
@@ -821,7 +866,7 @@ with sync_playwright() as p:
     res('block: no errors', not pg.errs, pg.errs)
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     # offered easy week
     b, pg = mk(p); seed(pg, unit='kg')
     sd = {d: {'a': {'knee': 1}, 'u': 1} for d in ('2026-06-10', '2026-06-09', '2026-06-08')}
@@ -835,7 +880,7 @@ with sync_playwright() as p:
     res('easy week offer: no errors', not pg.errs, pg.errs)
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     # weekly volume: an accessory is held when its area is above the maximum
     b, pg = mk(p); seed(pg, unit='kg', goal={'main': 'muscle', 'second': None, 'adj': {}})
     big = lambda d, ts: dict(E(d, 'upper-bench'), ts=ts, sets={'curl': [[12, 10]] * 14})
@@ -845,7 +890,7 @@ with sync_playwright() as p:
     res('volume: no errors', not pg.errs, pg.errs)
     b.close()
 
-json.dump(R, open('out/edge.json', 'w'), indent=1)
+json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
 
 # equipment multi, health questions, menopause, set days
@@ -865,7 +910,7 @@ def run_q(pg, picks, age=None, gender=None):
         pg.wait_for_timeout(60); pg.click('#ov .panel [data-ob="1"]'); pg.wait_for_timeout(120)
     return seen
 
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
     seen = run_q(pg, {'What can you use': ['gym', 'db'], 'health conditions': ['heart', 'arthritis'], 'days a week': ['3'], 'menopause': ['peri']}, age=52, gender='f')
@@ -890,7 +935,7 @@ import datetime
 def per_state(pg, per, sex='f'):
     pg.evaluate("(a)=>{const s=JSON.parse(localStorage.getItem('wm-state'));s.sex=a[0];s.per=a[1];localStorage.setItem('wm-state',JSON.stringify(s))}", [sex, per])
     pg.reload(); pg.wait_for_timeout(500)
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     pg.wait_for_timeout(300)
     run_q(pg, {}, age=30, gender='f')
@@ -918,7 +963,7 @@ with sync_playwright() as p:
     b.close()
 
 # yoga and pilates
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#m-yoga', {'dv': 3, 'onb': 1})
     pg.wait_for_timeout(400)
     tx = pg.inner_text('body')
@@ -935,7 +980,7 @@ with sync_playwright() as p:
     b.close()
 
 # measurements: no body fat or waist, height in cm with pounds
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'lb'})
     pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.wait_for_timeout(400)
     pg.click('[data-bopen]'); pg.wait_for_timeout(250)
@@ -954,7 +999,7 @@ with sync_playwright() as p:
     b.close()
 
 # regression: "Period ended today" only ends the period that includes today
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#menu', {'dv': 3, 'onb': 1, 'sex': 'f'})
     t0 = datetime.date.today(); old = (t0 - datetime.timedelta(days=30)).isoformat(); now = (t0 - datetime.timedelta(days=1)).isoformat()
     per_state(pg, {'on': 1, 'len': 5, 'log': [{'s': old}, {'s': now}]})
@@ -964,13 +1009,13 @@ with sync_playwright() as p:
     b.close()
 
 # delete all data starts the first questions again
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#data', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
     pg.click('[data-reset]'); pg.wait_for_timeout(200); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
     res('delete all data opens the first questions, full screen', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0 and not state(pg).get('onb'), '')
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', None)
     for _ in range(14):
         if pg.locator('.panel [data-ou]').count(): break
@@ -982,7 +1027,7 @@ with sync_playwright() as p:
     res('height can be switched to ft and in with kg', pg.locator('#bhf').count() == 1 and pg.locator('#bhi').count() == 1 and pg.inner_text('.bodyf .wt .u') == 'kg', '')
     b.close()
 
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'name': 'Kim', 'sex': 'f', 'unit': 'kg', 'ans': {'goal': 'fit', 'age': 33}})
     res('Account header has no avatar and shows name and details', pg.locator('.av').count() == 0 and 'Kim' in pg.inner_text('.r.prof') and '33 years' in pg.inner_text('.r.prof') and 'Woman' in pg.inner_text('.r.prof'), pg.inner_text('.r.prof'))
     pg.click('.r.prof'); pg.wait_for_timeout(300)
@@ -990,7 +1035,7 @@ with sync_playwright() as p:
     b.close()
 
 # Core and Conditioning: reps per side can be set to the written default and reset to the suggestion; set 3 lists both side planks; sets can be marked done
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.goto('about:blank'); pg.goto(U + '#s-core'); pg.wait_for_timeout(400)
     pg.click('#start'); pg.wait_for_timeout(400)
     first = lambda: pg.locator('[data-rxe]').nth(0).inner_text()
@@ -1012,7 +1057,7 @@ with sync_playwright() as p:
     b.close()
 
 # a back-to-back set moves up together: when most of it is not ready, an exercise that is ready keeps its reps and weight (reps must not reset without more weight)
-with sync_playwright() as p:
+for p in section():
     dd = (datetime.date.today() - datetime.timedelta(days=4)).isoformat()
     ent = {'ts': int(datetime.datetime.now().timestamp() * 1000) - 4 * 864e5, 'd': dd, 's': 'core', 'w': {'lungepress': 10, 'halo': 6, 'twist': 6},
            'sets': {'lungepress': [[12, 10]] * 3, 'halo': [[8, 6]] * 3, 'twist': [[10, 6]] * 3}}
@@ -1023,7 +1068,7 @@ with sync_playwright() as p:
     b.close()
 
 # This week lists the workouts as they were done, on the days they were done; planned days not yet reached stay unticked
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
     gy = 'yoga-flow'
     seed(pg, [E('2026-06-08', 'upper-single'), E('2026-06-09', 'core'), E('2026-06-10', gy)], goal={'main': 'muscle', 'second': 'lean', 'adj': {}}, ans={'days': 6, 'goal': 'strength', 'equip': 'gym'}, level='regular', dv=3, onb=1)
@@ -1037,7 +1082,7 @@ with sync_playwright() as p:
     b.close()
 
 # soreness: each area has its own severity, and specific areas can be picked
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
     pg.click('[data-sore]'); pg.wait_for_timeout(250)
     pg.click('[data-sorek="neck"]'); pg.click('[data-sorex]'); pg.click('[data-sorek="knee_r"]'); pg.wait_for_timeout(150)
@@ -1050,9 +1095,9 @@ with sync_playwright() as p:
     b.close()
 
 # This week and rest days: a logged or suggested rest day takes today, and open workouts start tomorrow
-for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'), E('2026-06-09', 'core')], {'rd': {'2026-06-11': 1}}),
-                           ('5 days in a row', [E('2026-06-06', 'upper-single'), E('2026-06-07', 'core'), E('2026-06-08', 'upper-single'), E('2026-06-09', 'core'), E('2026-06-10', 'core')], {})]:
-    with sync_playwright() as p:
+for p in section():
+    for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'), E('2026-06-09', 'core')], {'rd': {'2026-06-11': 1}}),
+                               ('5 days in a row', [E('2026-06-06', 'upper-single'), E('2026-06-07', 'core'), E('2026-06-08', 'upper-single'), E('2026-06-09', 'core'), E('2026-06-10', 'core')], {})]:
         b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
         seed(pg, hist, goal={'main': 'muscle', 'second': 'lean', 'adj': {}}, ans={'days': 6, 'goal': 'strength', 'equip': 'gym'}, level='regular', dv=3, onb=1, **extra)
         go(pg, '', 500)
@@ -1064,7 +1109,7 @@ for label, hist, extra in [('logged rest day', [E('2026-06-08', 'upper-single'),
         b.close()
 
 # steady cardio levels: easy is shorter, hard is intervals, not five more minutes
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1, 'showLv': 1}); pg.goto('about:blank'); pg.goto(U + '#s-bike'); pg.wait_for_timeout(400)
     got = []
     for lv in (1, 2, 3):
@@ -1078,7 +1123,7 @@ with sync_playwright() as p:
     b.close()
 
 # account and settings: categories, each on its own page
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#account', {'dv': 3, 'onb': 1, 'name': 'Kim Lee', 'ans': {'age': 33}})
     t = txt(pg)
     res('account: initials avatar, grouped sections, Data and privacy and About as their own pages', pg.locator('.pav').inner_text() == 'KL' and all(x in t for x in ('Activity', 'Preferences', 'Help', 'Send feedback', 'Data and privacy', 'About')) and 'Delete all my data' not in t and 'Exercise illustrations' not in t, t[:200])
@@ -1096,7 +1141,7 @@ with sync_playwright() as p:
     b.close()
 
 # persona review (Dec 2026): checks for the bugs it found
-with sync_playwright() as p:
+for p in section():
     # a regular trainee's plan opens every workout at its written level, and suggestion tags match the page
     b, pg = fresh(p, '')
     for i in range(16):
@@ -1158,7 +1203,7 @@ with sync_playwright() as p:
     b.close()
 
 # soreness: tapping an area cycles mild, moderate, strong, off, without growing the sheet
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
     pg.click('[data-sore]'); pg.wait_for_timeout(250)
     h0 = pg.evaluate("document.querySelector('#ov .sheet, #ov > div').getBoundingClientRect().height")
@@ -1172,7 +1217,7 @@ with sync_playwright() as p:
 
 # 1.7.0: plan limits, steady soreness chips, discard prompts, reload to Workouts, first frame, profile icon, sheets, feedback
 import urllib.request
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
     html = urllib.request.urlopen(U).read().decode()
     res('first frame: the kg/lb switch starts hidden and the page starts as a grey skeleton', 'id="useg" hidden' in html and 'class="skel"' in html, '')
@@ -1300,7 +1345,7 @@ with sync_playwright() as p:
 # tap targets never overlap (DESIGN.md 4q): every main page, smallest phone, normal and largest text.
 # 1.8.0 put the calendar's Today link under the ⋯ More button, so taps hit the wrong one.
 TAPS = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'taps.js')).read()
-with sync_playwright() as p:
+for p in section():
     for fs in ('0', '2'):
         b, pg = mk(p, w=320, h=760)
         for r in ('menu', 'prog', 'lib', 'cal', 'account', 'help', 'prefs', 'data'):
@@ -1321,7 +1366,7 @@ with sync_playwright() as p:
     res('week list: a cardio-only day has the cardio ring (1.9.0)', any(k == 'c' for k, _ in ticks), ticks)
     b.close()
 # onboarding (1.8.1): measurements are part of About you; Start my plan on the last question opens Workouts, with no plan screen
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     for i in range(9):
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa="heart"]' if pg.locator('#ov .panel [data-oa="heart"]').count() else '#ov .panel [data-oa]')
@@ -1345,7 +1390,7 @@ with sync_playwright() as p:
     res('onboarding: no script errors', not pg.errs if hasattr(pg, 'errs') else True, getattr(pg, 'errs', ''))
     b.close()
 # damaged stored data never crashes a page; a typo weight is never saved (found by tests/manual/hammer.py, 1.8.1)
-with sync_playwright() as p:
+for p in section():
     BADS = {'workouts not a list': '{"onb":1,"dv":3,"hist":"x"}',
             'junk workout rows': '{"onb":1,"dv":3,"hist":[null,1,{"ts":"x"},{"ts":1,"d":"2026-13-45","s":"nope"},{"ts":1781000000000,"d":"2026-06-09","s":"full","w":{"squat":80},"done":{}}]}',
             'an absurd weight': '{"onb":1,"dv":3,"hist":[{"ts":1781000000000,"d":"2026-06-09","s":"full","w":{"squat":1e308,"rdl":60},"done":{}}]}',
@@ -1370,7 +1415,7 @@ with sync_playwright() as p:
     res('workout weight: a real weight after the note saves and closes the sheet', pg.locator('#ov:not([hidden])').count() == 0 and k and abs(v[k] * 2.20462 - 135) < .1, v)
     b.close()
 # the last button says Start my plan only on the real last question: typing an age over 40 as a woman adds the menopause question
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '')
     for i in range(9):
         if pg.locator('#ov .panel [data-oa]').count(): pg.click('#ov .panel [data-oa]')
@@ -1381,7 +1426,7 @@ with sync_playwright() as p:
     res('onboarding: About you says Start my plan, then Next once the menopause question applies, which says Start my plan', [l0, l1, l2] == ['Start my plan', 'Next', 'Start my plan'], [l0, l1, l2])
     b.close()
 # ---------- Account and its pages look like a phone's settings; sheets expand when pushed up (DESIGN.md 4y, 4l) ----------
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     go(pg, 'account')
     subs = pg.locator('#app .grp.ic .r .s').count()
@@ -1405,7 +1450,7 @@ with sync_playwright() as p:
     res('account pages: no script errors', not pg.errs, pg.errs)
     b.close()
     # pushing up anywhere in a sheet that has more to show expands it; pulling down returns it, then closes
-    b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': 320, 'height': 568}, has_touch=True, is_mobile=True)
+    b = launch(p); ctx = b.new_context(viewport={'width': 320, 'height': 568}, has_touch=True, is_mobile=True)
     pg = ctx.new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.goto(U); pg.evaluate('localStorage.clear()'); pg.goto(U); pg.wait_for_timeout(250); finish_onb(pg)
     go(pg, 'body', 400); pg.click('[data-bopen]'); pg.wait_for_timeout(400)
@@ -1427,7 +1472,7 @@ with sync_playwright() as p:
     res('sheets: no script errors while dragging', not pg.errs, pg.errs)
     b.close()
 # ---------- superset rounds; swap or remove an exercise during a workout, for today only (DESIGN.md 4z) ----------
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     sid = pg.evaluate("Object.keys(S).find(id=>!S[id].cw&&S[id].items.some(i=>i.ss&&/^\\d+x$/.test(i.ss))&&S[id].items.filter(i=>i.ss).length>=1&&(!canLv(id)||curLv(id)===S[id].lv))")
     gi = pg.evaluate("id=>S[id].items.findIndex(i=>i.ss&&/^\\d+x$/.test(i.ss))", sid)
@@ -1493,7 +1538,7 @@ with sync_playwright() as p:
     res('live: the last exercise cannot be removed', pg.locator('#app .edr[data-lk]').count() == 1 and 'at least one exercise' in pg.inner_text('#toast'), '')
     b.close()
 # ---------- sharing a workout as a link (DESIGN.md 4z) ----------
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     sid = pg.evaluate("Object.keys(S).find(id=>!S[id].cw&&S[id].items.some(i=>i.ss&&/^\\d+x$/.test(i.ss))&&(!canLv(id)||curLv(id)===S[id].lv))")
     pg.goto('about:blank'); pg.goto(U + '#s-' + sid); pg.wait_for_timeout(400)
@@ -1576,7 +1621,7 @@ with sync_playwright() as p:
     res('share: no script errors on the receiving phone', not pg.errs, pg.errs)
     b.close()
     # a brand-new phone: the offer waits for the first questions
-    b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    b = launch(p); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.goto(url.replace(url.split('#')[0], U)); pg.wait_for_timeout(800)
     first = pg.locator('#ov [data-impok]').count() == 0 and pg.locator('#ov [data-oa], #ov .onb, #ov [data-onext]').count() > 0
     finish_real(pg); pg.wait_for_timeout(900)
@@ -1584,7 +1629,7 @@ with sync_playwright() as p:
     res('share: no script errors on a new phone', not pg.errs, pg.errs)
     b.close()
 # ---------- hover colour, defaults, locked-feature insight, sore call to action, icons (DESIGN.md 4k, 4z) ----------
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     go(pg, 'account')
     hv = pg.evaluate("(()=>{const c=x=>{const d=document.createElement('div');d.style.background='var('+x+')';document.body.appendChild(d);const v=getComputedStyle(d).backgroundColor;d.remove();return v};return[c('--hover'),c('--bg'),c('--grp')]})()")
@@ -1636,7 +1681,7 @@ with sync_playwright() as p:
     res('locked: once everything is open there is no tip', pg.evaluate("stage()") == 3 and pg.locator('#app .tip1.unl').count() == 0, '')
     res('hover, defaults, tips, icons: no script errors', not pg.errs, pg.errs)
 # a phone with no storage left: the save that fails says so and offers a backup, instead of losing changes silently (DESIGN.md 4r)
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': []}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.evaluate("()=>{const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='wm-state')throw new DOMException('full','QuotaExceededError');return o.call(this,k,v)};state.name='Pat';persist()}")
     pg.wait_for_timeout(200)
@@ -1648,7 +1693,7 @@ with sync_playwright() as p:
     res('storage full: the message is not repeated on every save within a minute', pg.locator('#toast.on').count() == 0 and not errs, errs)
     b.close()
 # ---- 1.8.5 additions (DESIGN.md 4aa) ----
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': [], 'unit': 'kg'}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     res('plates: 100 kg is 25 + 15 a side, the empty bar and an odd weight are named', pg.evaluate("platesTxt(100)") == 'Each side of a 20 kg bar: 25 + 15 kg' and pg.evaluate("platesTxt(20)") == 'Empty 20 kg bar' and 'cannot make the last 1 kg' in pg.evaluate("platesTxt(61)"), pg.evaluate("[platesTxt(100),platesTxt(61)]"))
     # the weight sheet of a barbell exercise shows plates and warm-up sets
@@ -1676,7 +1721,7 @@ with sync_playwright() as p:
     res('1.8.5 checks: no script errors', not errs, errs)
     b.close()
 # CSV, areas worked and cardio distance need history
-with sync_playwright() as p:
+for p in section():
     import datetime as _dt
     d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
     T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
@@ -1703,7 +1748,7 @@ CONTRAST_JS = """(sel)=>{const px=c=>{const k=document.createElement('canvas');k
  const mix=(fg,bg,o)=>fg.map((v,i)=>Math.round(v*o+bg[i]*(1-o)));
  const t=e=>{const cs=getComputedStyle(e);return cr(mix(px(cs.color),bg,+cs.opacity),bg)};
  const q=s=>card.querySelector(s);return{title:t(q('.t')),sub:t(q('.s')),x:q('.ctax')?t(q('.ctax')):99,icon:cr(px(getComputedStyle(q('.sci')).backgroundColor),bg)}}"""
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#lib', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'never': ['upper-bench']}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     t = pg.inner_text('#app')
     res('library: titled Library, searching exercises and workouts', pg.inner_text('h1') == 'Library' and pg.get_attribute('#libq', 'placeholder') == 'Search exercises and workouts', pg.inner_text('h1'))
@@ -1728,7 +1773,7 @@ with sync_playwright() as p:
     res('1.9.0 library checks: no script errors', not errs, errs)
     b.close()
     for scheme in ['light', 'dark']:
-        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        b = launch(p); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'bodyAsk': True, 'body': {'2026-01-05': {'w': 80, 'u': 1}}})
         pg.goto('about:blank'); pg.goto(U + '#menu'); pg.wait_for_timeout(500)
         t = pg.inner_text('#app')
@@ -1748,7 +1793,7 @@ with sync_playwright() as p:
         res('1.9.0 call-to-action checks (%s): no script errors' % scheme, not errs, errs)
         b.close()
 # 1.9.0 (STORY-27): cardio days in the calendar
-with sync_playwright() as p:
+for p in section():
     import datetime as _dt
     d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
     T = lambda i, h=9: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(h)).timestamp() * 1000)
@@ -1770,7 +1815,7 @@ with sync_playwright() as p:
     res('1.9.0 calendar checks: no script errors', not errs, errs)
     b.close()
 # 1.9.0 (STORY-28): rest-day suggestions weigh how hard the days were
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
     run = lambda effs, sid='full': [E('2026-06-%02d' % (11 - len(effs) + i), sid, eff=f) for i, f in enumerate(effs)]
     day = lambda: pg.evaluate("(()=>{const d=dayInfo(false);return[d.kind,d.why]})()")
@@ -1798,7 +1843,7 @@ with sync_playwright() as p:
     res('1.9.0 rest checks: no script errors', not pg.errs, pg.errs)
     b.close()
 # 1.9.0 (STORY-29): what opens and when
-with sync_playwright() as p:
+for p in section():
     b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': []}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     t1 = pg.locator('#app .tip1.unl.stl')
     res('stages: before the first workout, Workouts lists every stage once', t1.count() == 1 and all(x in t1.inner_text() for x in ['1st workout', '3rd workout', '6 workouts', 'Settings, General']), t1.inner_text() if t1.count() else '')
@@ -1820,13 +1865,13 @@ with sync_playwright() as p:
     res('1.9.0 stages checks: no script errors', not errs, errs)
     b.close()
 # 1.9.0 (TASK-19, STORY-24): muscles for every exercise, and the muscles figure
-with sync_playwright() as p:
+for p in section():
     import datetime as _dt
     d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
     T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
     H = [{'ts': T(1), 'd': D(1), 's': 'upper-bench', 'w': {'bench': 60}}, {'ts': T(2), 'd': D(2), 's': 'lower-squat', 'w': {'squat': 80}}]
     for scheme in ['light', 'dark']:
-        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        b = launch(p); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'showAll': 1})
         pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(600)
         if scheme == 'light':
@@ -1862,7 +1907,7 @@ with sync_playwright() as p:
         res('1.9.0 muscles checks (%s): no script errors' % scheme, not errs, errs)
         b.close()
 # 1.9.0 (STORY-25): exercise trends compare like with like
-with sync_playwright() as p:
+for p in section():
     import datetime as _dt
     d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
     T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
@@ -1888,7 +1933,7 @@ with sync_playwright() as p:
     res('1.9.0 trends checks: no script errors', not errs, errs)
     b.close()
 # 1.9.0 (STORY-26): the training review
-with sync_playwright() as p:
+for p in section():
     import datetime as _dt
     d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
     T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
@@ -1921,5 +1966,5 @@ with sync_playwright() as p:
     res('1.9.0 review checks: no script errors', not errs, errs)
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
-json.dump(R, open('out/edge.json', 'w'), indent=1)
+json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
