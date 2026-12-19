@@ -193,6 +193,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.ssr!==undefined){openRounds(+d.ssr);return}
  if(d.wshare){wkShare(d.wshare);return}
  if(b.hasAttribute('data-impok')){wkAdd();return}
+ if(b.hasAttribute('data-impcp')){wkCopy();return}
+ if(b.hasAttribute('data-wpaste')){openPasteW();return}
+ if(b.hasAttribute('data-wpgo')){wkPaste();return}
  if(d.rdd){rdN=Math.max(1,Math.min(8,rdN+ +d.rdd));const el=document.getElementById('rdN');if(el)el.textContent=rdN;return}
  if(b.hasAttribute('data-rdsave')){const n=rdN,i=rdI;sessEdit(it=>{if(it[i]&&it[i].ss)it[i].ss=ssSetN(it[i].ss,n)});closeOv(true);refresh();return}
  if(d.addx!==undefined){openPick('sess');return}

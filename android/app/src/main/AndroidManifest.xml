@@ -18,6 +18,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- a shared workout link (js/sheets.js wkUrl) opens in the app. Android opens it here without asking only once
+                 https://ballbuster3000.github.io/.well-known/assetlinks.json names this app (docs/STORE.md) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ballbuster3000.github.io" android:pathPrefix="/Workout-Menu" />
+            </intent-filter>
         </activity>
 
         <provider
