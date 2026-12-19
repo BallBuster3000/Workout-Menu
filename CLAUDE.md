@@ -10,6 +10,29 @@ A personal workout app for iPhone and Android, used by family and friends. It is
 - Wording: plain, formal, factual, no promotional language, no ranges in values ("30 min", not "20-40 min"). Subtext must tell the user something useful.
 - `PRIVACY.md` and the in-app Privacy and safety page (`vPrivacy`) must say the same thing.
 
+## Where to look
+
+Start at the first place listed for the kind of change, then check the others. `docs/DESIGN.md` opens with a Contents list of its sections. A visible change still follows the whole guide, because rules for one change are often spread over several sections (a call-to-action colour is set by the tokens in §2, the call-to-action rules in 4ab.2 and the contrast rules in §6).
+
+| Change | Read first | Also check |
+|---|---|---|
+| Colour, size, spacing or type | DESIGN.md §2 tokens (`:root` in `css/app.css`) | 4q sizing, §6 contrast, light and dark |
+| A component, row or sheet | §3 atomic design, then the section for that part (4, 4b, 4c, 4l) | §7 adding something new, 4n density |
+| Calls to action | 4ab.2 | §2 accent and coral hues, §6 |
+| Wording, labels, tips | §5 content and voice | 4k plain words, the wording rule above |
+| A page under Account, Settings | 4y, 4g | 4b control slot, 4o confirm before deleting |
+| Weekly plan, suggestions, rest days | 4h, 4j | 4i long-term rules, 4ab.5 |
+| Weights, sets, progression | 4s, 4u (`js/engine.js`) | 4e suggested numbers, `tests/engine_test.js` |
+| During a workout, timer, sharing | 4z, 4aa.1, 4aa.5 | 4c bottom layers |
+| The `state` shape, backups | the data rule above, 4r | `backupObj`, `readBackup`, `tests/backup_compat.py` |
+| Sign-in and sync | 4w (`js/sync.js`) | `mergeRemote`, `tests/sync_native_a11y.py` |
+| Store app only | 4x (`js/native.js`) | docs/STORE.md |
+| Privacy | `PRIVACY.md` and `vPrivacy` together | 4r |
+| Screen sizes | 4f | 320 and 390 wide, every text size (§6) |
+| Tests | Tests below, DESIGN.md §8 | `tests/onb.py` helpers |
+
+A new design topic becomes the next section of 4, before §5 (after 4ac comes 4ad). A rule that refines an existing topic goes into that section. Section numbers never change, because the code cites them. After adding or renaming a section, run `python3 scripts/design_toc.py`. The quick gate fails if the Contents list is out of date or a section is out of order.
+
 ## Releasing
 
 1. Set the new version everywhere with `python3 scripts/set_version.py X.Y.Z` (`APP_VER`, `sw.js` `VERSION`, package.json, README, PRIVACY.md, iOS). Without it, installed phones keep the old files, and the gate fails if they differ.

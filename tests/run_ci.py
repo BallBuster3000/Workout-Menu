@@ -77,6 +77,9 @@ supa_url, supa_key = re.search(r"const SUPA_URL='([^']*)';", cfg), re.search(r"c
 check('sync settings: both set or both empty, an https Supabase URL', bool(supa_url and supa_key) and bool(supa_url.group(1)) == bool(supa_key.group(1)) and (not supa_url.group(1) or re.fullmatch(r'https://[a-z0-9]+\.supabase\.co', supa_url.group(1)) is not None))
 check('sync settings: only the public key, never a secret or service_role key', bool(supa_key) and not supa_key.group(1).startswith('sb_secret_') and 'service_role' not in cfg and (not supa_key.group(1).startswith('eyJ') or '"role":"anon"' in __import__('base64').urlsafe_b64decode(supa_key.group(1).split('.')[1] + '==').decode('utf-8', 'replace')))
 check('no absolute paths that would break on GitHub Pages', not re.search(r'(?:src|href)="/(?!/)', html + code) and not re.search(r'url\(/(?!/)', css))
+# docs/DESIGN.md: the Contents list matches the headings and the sections are in order (CLAUDE.md, Where to look)
+r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'design_toc.py'), '--check'], capture_output=True, text=True)
+check('DESIGN.md Contents is current and its sections are in order', r.returncode == 0, (r.stdout + r.stderr).strip()[-300:])
 r = subprocess.run(['node', os.path.join(TESTS, 'engine_test.js')], capture_output=True, text=True)
 check('progression engine unit tests (tests/engine_test.js)', r.returncode == 0, ' '.join(l for l in r.stdout.splitlines() if l.startswith('FAIL'))[:300] or r.stderr[-300:])
 
