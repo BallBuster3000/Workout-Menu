@@ -23,7 +23,7 @@ Start at the first place listed for the kind of change, then check the others. `
 | A page under Account, Settings | 4y, 4g | 4b control slot, 4o confirm before deleting |
 | Weekly plan, suggestions, rest days | 4h, 4j | 4i long-term rules, 4ab.5 |
 | Weights, sets, progression | 4s, 4u (`js/engine.js`) | 4e suggested numbers, `tests/engine_test.js` |
-| During a workout, timer, sharing | 4z, 4aa.1, 4aa.5 | 4c bottom layers |
+| During a workout, timer, sharing | 4z, 4aa.1, 4aa.5, 4ad | 4c bottom layers |
 | The `state` shape, backups | the data rule above, 4r | `backupObj`, `readBackup`, `tests/backup_compat.py` |
 | Sign-in and sync | 4w (`js/sync.js`) | `mergeRemote`, `tests/sync_native_a11y.py` |
 | Store app only | 4x (`js/native.js`) | docs/STORE.md |
@@ -31,7 +31,7 @@ Start at the first place listed for the kind of change, then check the others. `
 | Screen sizes | 4f | 320 and 390 wide, every text size (§6) |
 | Tests | Tests below, DESIGN.md §8 | `tests/onb.py` helpers |
 
-A new design topic becomes the next section of 4, before §5 (after 4ac comes 4ad). A rule that refines an existing topic goes into that section. Section numbers never change, because the code cites them. After adding or renaming a section, run `python3 scripts/design_toc.py`. The quick gate fails if the Contents list is out of date or a section is out of order.
+A new design topic becomes the next section of 4, before §5 (after 4ad comes 4ae). A rule that refines an existing topic goes into that section. Section numbers never change, because the code cites them. After adding or renaming a section, run `python3 scripts/design_toc.py`. The quick gate fails if the Contents list is out of date or a section is out of order.
 
 ## Releasing
 

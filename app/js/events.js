@@ -178,7 +178,11 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.clk){state.clock=d.clk==='1';persist();refresh();liveTick();return}
  if(d.chk){state.chk=d.chk==='1'?1:0;persist();refresh();return}
  if(d.sdn!==undefined&&active){const i=+d.sdn;active.dn=active.dn||{};const on=!active.dn[i];if(on)active.dn[i]=1;else delete active.dn[i];saveActive();refresh();
-  if(on){const nx=[...document.querySelectorAll('.ssr[data-gi]')].find(e=>+e.dataset.gi>i&&!active.dn[+e.dataset.gi]);if(nx)restAfterSet((nx.querySelector('.ssh')||{firstChild:{textContent:''}}).firstChild.textContent.trim());if(nx){const hh=document.querySelector('.top').offsetHeight;scrollTo({top:Math.max(0,nx.getBoundingClientRect().top+scrollY-hh-8),behavior:'smooth'})}}return}
+  if(on)goNext(document.querySelector('#app .ex .ssr[data-gi="'+i+'"]'));return}
+ if(d.xdn&&active){const k=d.xdn,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),on=!xDone(k,N);active.sd=isObj(active.sd)?active.sd:{};if(on)active.sd[k]=Array(N).fill(1);else delete active.sd[k];saveActive();refresh();
+  if(on)goNext(liveRow(k));else refocus('[data-xdn="'+CSS.escape(k)+'"]');return}
+ if(d.stk&&active){const k=d.stk,si=+d.si,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2]));if(!(si>=0&&si<N))return;const a=sdOf(k).slice(0,N);while(a.length<N)a.push(0);a[si]=a[si]?0:1;active.sd=isObj(active.sd)?active.sd:{};active.sd[k]=a;saveActive();refresh();
+  refocus('[data-stk="'+CSS.escape(k)+'"][data-si="'+si+'"]');if(a[si]){if(xDone(k,N))goNext(liveRow(k));else restAfterSet(x[1]+', set '+(a.indexOf(0)+1)+' of '+N)}return}
  if(d.lvl){state.level=d.lvl;persist();refresh();return}
  if(d.pref){openPref(d.pref);return}
  if(d.prefsave!==undefined){prefSave();return}
