@@ -1314,10 +1314,11 @@ with sync_playwright() as p:
     mob = pg.evaluate("Object.keys(S).find(k=>S[k].g==='mobility')")
     seed(pg, [E('2026-06-08', mob), E('2026-06-10', 'swim')], rd={'2026-06-09': 1}, goal={'main': 'health', 'second': None, 'adj': {}}, goalAt=9, onb=1); go(pg, 'menu')
     if pg.locator('[data-plexp][aria-expanded=false]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(200)
-    ticks = pg.evaluate("""()=>{const v=n=>{const d=document.createElement('i');d.style.background='var('+n+')';document.body.append(d);const c=getComputedStyle(d).backgroundColor;d.remove();return c};const want={w:v('--ok'),s:v('--acc-3'),z:v('--rest')};
-      return [...document.querySelectorAll('#app .pck.on')].map(e=>{const k=['w','s','z'].find(c=>e.classList.contains(c));return [k||'none',k?getComputedStyle(e).backgroundColor===want[k]:false]})}""")
+    ticks = pg.evaluate("""()=>{const v=n=>{const d=document.createElement('i');d.style.background='var('+n+')';document.body.append(d);const c=getComputedStyle(d).backgroundColor;d.remove();return c};const want={w:v('--ok'),s:v('--acc-3'),z:v('--rest')},acc=v('--acc');
+      return [...document.querySelectorAll('#app .pck.on')].map(e=>{const k=['w','s','z','c'].find(c=>e.classList.contains(c)),cs=getComputedStyle(e);return [k||'none',k==='c'?cs.borderTopColor===acc&&cs.backgroundColor==='rgba(0, 0, 0, 0)':k?cs.backgroundColor===want[k]:false]})}""")
     res('week list: every tick is coloured by its kind of day, like the schedule', len(ticks) > 0 and all(ok for _, ok in ticks), ticks)
     res('week list: a mobility-only day has the stretching colour', any(k == 's' for k, _ in ticks), ticks)
+    res('week list: a cardio-only day has the cardio ring (1.9.0)', any(k == 'c' for k, _ in ticks), ticks)
     b.close()
 # onboarding (1.8.1): measurements are part of About you; Start my plan on the last question opens Workouts, with no plan screen
 with sync_playwright() as p:
@@ -1767,6 +1768,34 @@ with sync_playwright() as p:
         res('calendar: cardio is a teal ring, not a new colour', cc[0] and cc[1] == cc[2], cc)
     res('week row: a cardio-only day has the cardio ring and says so', pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=weekStrip();const e=d.querySelector('.wd.c');return !!e&&e.getAttribute('aria-label').includes('cardio')})()"), '')
     res('1.9.0 calendar checks: no script errors', not errs, errs)
+    b.close()
+# 1.9.0 (STORY-28): rest-day suggestions weigh how hard the days were
+with sync_playwright() as p:
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
+    run = lambda effs, sid='full': [E('2026-06-%02d' % (11 - len(effs) + i), sid, eff=f) for i, f in enumerate(effs)]
+    day = lambda: pg.evaluate("(()=>{const d=dayInfo(false);return[d.kind,d.why]})()")
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3); d = day()
+    res('rest: five light days in a row suggest a recovery day, not rest', d[0] == 'easy' and 'recovery day' in d[1] and 'all of them light' in d[1], d)
+    seed(pg, run([1, 1, 1, 1, 1]), onb=1, dv=3); d = day()
+    res('rest: five demanding days in a row still suggest a rest day', d[0] == 'restsug' and '5 days in a row' in d[1], d)
+    seed(pg, run([1, 2, 1, 1, 2, 1]), onb=1, dv=3); d = day()
+    res('rest: six demanding days in a row still mean a full rest day', d[0] == 'rest', d)
+    seed(pg, run([1, 0, 1, 1, 0, 1, 1]), onb=1, dv=3); d = day()
+    res('rest: light days in the run do not count (7 days, 5 demanding: rest suggested)', d[0] == 'restsug', d)
+    seed(pg, run([0, 1, 0, 1, 0, 1]), onb=1, dv=3); d = day()
+    res('rest: a long run of mostly light days gets a recovery day, with the reason', d[0] == 'easy' and 'only 3 of them demanding' in d[1], d)
+    seed(pg, run([None, None, None, None, None, None], 'walk-gentle'), onb=1, dv=3); d = day()
+    gl = pg.evaluate("S['walk-gentle'].lv")
+    res('rest: unrated gentle workouts count as light', gl != 1 or d[0] not in ('rest', 'restsug'), [gl, d])
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3, noEase=True); d = day()
+    res('rest: with easier days turned off, light days bring no suggestion', d[0] == 'normal', d)
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3, noEase=False, soreDays={'2026-06-11': {'a': {'knee_r': 2}, 'u': 1}}); d = day()
+    res('rest: strong pain still always means rest', d[0] == 'rest' and 'Strong pain' in d[1], d)
+    seed(pg, [E('2026-06-10', 'upper-bench', eff=2)], onb=1, dv=3, soreDays={}); main = pg.evaluate("recommend().main")
+    res('rest: after a hard upper day the next pick is not another upper session', pg.evaluate("id=>S[id].g", main) != 'upper', main)
+    rules = pg.evaluate("(()=>{for(const k of ['howrec'])try{const v=view(k);if(v&&v.h&&v.h.includes('Light days'))return true}catch(e){}return false})()")
+    res('rest: How suggestions work explains light days', rules, '')
+    res('1.9.0 rest checks: no script errors', not pg.errs, pg.errs)
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)

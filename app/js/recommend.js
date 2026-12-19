@@ -61,14 +61,22 @@ function overlap(id,RA){if(!RA.size)return 0;const xs=sessEx(id).filter(k=>{cons
 const isEarly=()=>new Date().getHours()<9,isLate=()=>new Date().getHours()>=21;
 function trainDays(){const o={};for(const e of state.hist)if(S[e.s]&&S[e.s].g!=='mobility'&&!String(e.s).startsWith('cd-'))(o[e.d]=o[e.d]||[]).push(e);return o}
 const addD=(ds,n)=>{const x=pday(ds);x.setDate(x.getDate()+n);return ymd(x)};
+/* a light entry: rated Easy, or not rated and done at the gentle level (1), or stretching (DESIGN.md 4ab.5) */
+const lightE=e=>{const s=S[e.s];if(!s||s.g==='mobility'||String(e.s).startsWith('cd-'))return true;const lv=e.lvl!=null?e.lvl:(s.lv||2);return e.eff===0||(e.eff==null&&lv<=1)};
+/* demanding days in a run of days (newest first): days with at least one entry that is not light */
+const demIn=(run,h)=>run.filter(d=>h.some(e=>e.d===d&&!lightE(e))).length;
 function dayInfo(tm){const T=trainDays(),target=tm?addD(ymd(),1):ymd();let streak=0,d=addD(target,-1);while(T[d]){streak++;d=addD(d,-1)}
  const days=Object.keys(T).filter(x=>x<target).sort(),last=days[days.length-1],off=last?dayDiff(last,target)-1:null;
  const hard=x=>(T[x]||[]).some(e=>e.eff===2||(e.eff==null&&(S[e.s].lv||2)>=3)),h3=[1,2,3].filter(n=>hard(addD(target,-n))).length;
+ /* a light day (rated Easy, or not rated and the workout was at the gentle level) does not count toward rest (DESIGN.md 4ab.5) */
+ const light=x=>(T[x]||[]).every(lightE);
+ let dem=0;for(let i=1;i<=streak;i++)if(!light(addD(target,-i)))dem++;
  const A=soreNow(),strong=A.filter(a=>soreSev(a)===2),mod=A.filter(a=>soreSev(a)===1),nm=a=>a.map(k=>SORE[k][0].toLowerCase()).join(' and ');
  let kind='normal',why='';
  if(strong.length){kind='rest';why='Strong pain in your '+nm(strong)+'. Rest, or keep it to gentle movement.'}
- else if(streak>=6){kind='rest';why=streak+' days in a row. Take a full rest day.'}
- else if(streak===5){kind='restsug';why='5 days in a row. A rest day is the best choice.'}
+ else if(dem>=6){kind='rest';why=streak+' days in a row. Take a full rest day.'}
+ else if(dem===5){kind='restsug';why=streak+' days in a row. A rest day is the best choice.'}
+ else if(streak>=5&&!state.noEase){kind='easy';why=streak+' days in a row, '+(dem?'only '+dem+' of them demanding':'all of them light')+'. A recovery day keeps you fresh.'}
  else if(mod.length>=2){kind='restsug';why='Your '+nm(mod)+' are both sore. Rest or recover today.'}
  else if(off!=null&&off>=7){kind='back';why=off+' days off. Start easier and about '+(off>=14?20:10)+'% lighter.'}
  else if(!state.noEase&&streak>=3&&h3>=2){kind='easy';why=streak+' days in a row, '+h3+' of them hard. An easier day helps you recover.'}
@@ -105,8 +113,8 @@ const newBlock=id=>!!S[id]&&(!!S[id].nonew||(S[id].lv||2)>=3||['full','db-full',
 function recommend0(){const h=[...state.hist].filter(e=>!String(e.s).startsWith('cd-')).sort((a,b)=>b.ts-a.ts),today=ymd();
  if(goalOn()){const g=goalPick(h,today);if(g)return g}
  if(state.plan&&state.plan.length){const P=state.plan.filter(id=>S[id]),last=id=>(h.find(x=>x.s===id)||{ts:0}).ts,ord=[...P].sort((a,b)=>last(a)-last(b)||P.indexOf(a)-P.indexOf(b)),trainedToday=!!h.length&&h[0].d===today;
-  const days=[...new Set(h.map(e=>e.d))].sort().reverse();let streak=0;if(days.length&&dayDiff(days[0],today)<=1){let c=days[0];streak=1;for(let i=1;i<days.length;i++){if(dayDiff(days[i],c)===1){streak++;c=days[i]}else break}}
-  let main=ord[0],le=h.find(x=>x.s===ord[0]),why=!h.length?'The first workout in your plan.':le?'Next in your plan. Last done '+dayLc(fmtDay(le.d))+', the longest ago.':'Next in your plan. You have not done it yet.';const easyOne=P.find(id=>S[id].g==='mobility');if(streak>=3&&easyOne&&!state.noEase){main=easyOne;why='You have trained '+streak+' days in a row, so take it easier.'}
+  const days=[...new Set(h.map(e=>e.d))].sort().reverse();let streak=0;if(days.length&&dayDiff(days[0],today)<=1){let c=days[0];streak=1;for(let i=1;i<days.length;i++){if(dayDiff(days[i],c)===1){streak++;c=days[i]}else break}}const dem=demIn(days.slice(0,streak),h);
+  let main=ord[0],le=h.find(x=>x.s===ord[0]),why=!h.length?'The first workout in your plan.':le?'Next in your plan. Last done '+dayLc(fmtDay(le.d))+', the longest ago.':'Next in your plan. You have not done it yet.';const easyOne=P.find(id=>S[id].g==='mobility');if(dem>=3&&easyOne&&!state.noEase){main=easyOne;why='You have trained '+streak+' days in a row, so take it easier.'}
   if(wkDone().length>=target()&&!/in a row/.test(why))why='This week\'s target is done, so this one is a bonus.';
   return{main,why,alt:ord.filter(x=>x!==main).slice(0,2),trainedToday,today:h.filter(e=>e.d===today)}}
  if(state.level==='new'){const R=['starter','walk-gentle','posture','quick10','balance','chair'],last=id=>(h.find(x=>x.s===id)||{ts:0}).ts,ord=[...R].sort((a,b)=>last(a)-last(b));const trainedToday=!!h.length&&h[0].d===today;
@@ -114,6 +122,7 @@ function recommend0(){const h=[...state.hist].filter(e=>!String(e.s).startsWith(
  if(!h.length)return{main:'full',why:'A simple full-body session to start. Suggestions get more specific as you log workouts.',alt:['easy','mobility'],trainedToday:false,today:[]};
  const days=[...new Set(h.map(e=>e.d))].sort().reverse();
  let streak=0;if(days.length&&dayDiff(days[0],today)<=1){let cur=days[0];streak=1;for(let i=1;i<days.length;i++){if(dayDiff(days[i],cur)===1){streak++;cur=days[i]}else break}}
+ const dem=demIn(days.slice(0,streak),h);
  const trainedToday=days[0]===today;
  const since=g=>{const e=h.find(x=>S[x.s]&&(Array.isArray(g)?g.includes(S[x.s].g):S[x.s].g===g));return e?dayDiff(e.d,today):null};
  const due=[];const si=since('intervals'),sm=since('mobility');
@@ -125,6 +134,6 @@ function recommend0(){const h=[...state.hist].filter(e=>!String(e.s).startsWith(
  let main=pick,why;
  if(!lastStr)why='You have not logged a strength day yet.';else why='Last strength day was '+sName(lastStr.s)+', '+(x=>/^(Today|Yesterday)$/.test(x)?x.toLowerCase():x)(fmtDay(lastStr.d))+'.';
  let alt=[(si==null||si>=7)?'intervals':'easy',(sm==null||sm>=7)?'mobility':'core'];
- if(streak>=3&&!state.noEase){alt=['easy',main];main='mobility';why='You have trained '+streak+' days in a row, so take it easier.'}
+ if(dem>=3&&!state.noEase){alt=['easy',main];main='mobility';why='You have trained '+streak+' days in a row, so take it easier.'}
  return{main,why,alt,trainedToday,today:h.filter(e=>e.d===today)}}
 
