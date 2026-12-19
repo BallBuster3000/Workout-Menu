@@ -509,6 +509,12 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr.ssr .ssv{color:var(--mute);font-size:calc(15px*var(--fs))}
 .ex .ckl{align-self:flex-start;font-size:calc(15px*var(--fs));font-weight:600;padding:0;text-align:left}
 .ex .xr.sdn .nm,.ex .xr.sdn .rt{opacity:.45}
+/* done mark and set ticks on single exercises during a workout (DESIGN.md 4ad): one line under the name, wrapping at 320 */
+.ex .xr>.xck{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 0}
+.xck .stk{flex:none;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--mute);background:none;color:var(--mute);font:inherit;font-size:calc(13px*var(--fs));font-weight:600;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.xck .stk svg{display:block}
+.xck .stk[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.ex .xck .ckl{align-self:center;min-height:36px;padding:0 4px 0 0}
 /* drag to reorder (edit mode) */
 .edr.drg{z-index:5;background:var(--grp);box-shadow:0 8px 24px rgba(0,0,0,.22);border-radius:12px;transition:none}
 .edr.drg::before{display:none}

@@ -39,6 +39,7 @@ This guide decides every UI question in the app. When something new is added, it
 - [4aa. Data safety, rest and the moderate additions (1.8.5)](#4aa-data-safety-rest-and-the-moderate-additions-185)
 - [4ab. Library, calls to action, progress and stages (1.9.0)](#4ab-library-calls-to-action-progress-and-stages-190)
 - [4ac. History, large title, set scroll, week list and Why this? (1.7.2)](#4ac-history-large-title-set-scroll-week-list-and-why-this-172)
+- [4ad. Done marks and set ticks on single exercises (EPIC-8)](#4ad-done-marks-and-set-ticks-on-single-exercises-epic-8)
 - [5. Content and voice](#5-content-and-voice)
 - [6. Accessibility checklist](#6-accessibility-checklist)
 - [7. Adding something new](#7-adding-something-new)
@@ -232,7 +233,7 @@ Every exercise row is the same grid, so everything lines up down the page:
 - **Column 2** holds the name, which may wrap. The weight entry or "Last:" line spans columns 2–3 below it.
 - **Column 3** holds the timer button (only if the exercise is timed) and then the sets and reps box. The box is always the right-most item.
 - **Back-to-back header:** a 22 round badge with the number, "Back to back" with the rounds detail under it, and the rounds on the right, lined up with the sets and reps text. The word "Superset" is not used (see 4k).
-- **Mark set done.** During a workout, each back-to-back set has a teal text button under its name, "Mark set done". Tapping it dims that set's rows, changes the button to "Done. Tap to undo" and scrolls to the next set that is not done. It is a convenience only: it logs nothing and changes no target. A switch, "Mark sets done" in Preferences (on by default), removes the buttons.
+- **Mark set done.** During a workout, each back-to-back set has a teal text button under its name, "Mark set done". Tapping it dims that set's rows, changes the button to "Done. Tap to undo" and scrolls to the next set that is not done. It is a convenience only: it logs nothing and changes no target. A switch, "Mark sets done" in Preferences (on by default), removes the buttons. Single exercises have their own done mark and set ticks (4ad).
 - **Reps and weight are labelled.** A weighted exercise box shows the reps with the word "reps" on the first line ("8 reps/side", "10 reps") and the weight on the second line, so the two are never mixed up. Times and distances ("30s", "225m") stay as they are.
 - **Numbers** in column 1 are centred in the column and share the first-line baseline with the name.
 - **Add exercise** is the last row of the grid: a + icon centred in column 1, "Add exercise" on the name line in accent, and the hairline above it starts at the name column like every other exercise hairline.
@@ -618,7 +619,7 @@ Account and every page reached from it look like a phone's settings, so they rea
 ## 4z. During a workout, sharing and calls to action (1.8.3)
 
 1. **Superset rounds.** A back-to-back group shows its rounds as a button ("3 rounds" and a pencil). It opens a Rounds sheet with a stepper (1 to 8) and Save. The change is a change to the workout, like a swap or a reorder: "Reset to original" undoes it. Anything else on the group line (such as "2 min rest") moves under the group's title, so the button holds only the rounds. Each exercise in the group gets that many sets.
-2. **Swap or remove during a workout, for today only.** Swipe an exercise left for Swap and Remove (hold to reorder is off during a workout). The exercise sheet offers the same as "Swap for today" and "Remove for today", for people who do not swipe. A swap shows "Swapped in for today" with Undo swap. A removed exercise leaves the list; a note under it reads "Removed for today: Name Put back". The last exercise cannot be removed. The workout itself does not change; the saved entry records the swap and the removal, and a removed exercise is not counted as done.
+2. **Swap or remove during a workout, for today only.** Swipe an exercise left for Swap and Remove (hold to reorder is off during a workout). The exercise sheet offers the same as "Swap for today" and "Remove for today", for people who do not swipe. A swap shows "Swapped in for today" with Undo swap. A removed exercise leaves the list; a note under it reads "Removed for today: Name Put back". The last exercise cannot be removed. The workout itself does not change; the saved entry records the swap and the removal, and a removed exercise is not counted as done. A swap lasts for that workout only: finishing it clears the day's swaps for that workout, so opening it again shows its own exercises, while the entry and history keep the swapped-in exercise.
 3. **Share workout.** Every workout page, when no workout is running, has a Share workout row. It makes a link holding the workout's name, its exercises with sets and reps (a superset's rounds become sets, "3x10"), and any exercises the person made for it, never anything about the person. The phone's share sheet sends it; without one the link is copied ("Link copied. Paste it in a message."), and if that is refused the link is shown to copy by hand. Opening a link shows "Add this workout?" with the exercises; Add workout saves it as the person's own workout and opens it. The same name gets " (2)". A link that cannot be read says so in plain words. Links are read strictly: known fields only, limited sizes, text shown as text. On a new phone the offer waits until the first questions are done. (Since 1.8.6 the row carries the phone's share icon and links open in the app: 4z.7.)
 4. **Clock and level picker are on by default.** The workout clock and the level picker show unless the person turned them off. At Larger text the level picker takes its own line and its labels use 13px × the text scale, so "Moderate" fits at 320 wide with every system font.
 5. **Sore or in pain is a call to action.** It follows the call-to-action rules in 4ab.2 (safety intent).
@@ -671,6 +672,14 @@ Account and every page reached from it look like a phone's settings, so they rea
 - **One row per day in the week list.** Workouts planned or done on the same day share one row ("Sunday · Cardio + Strength"). A day never appears twice.
 - **"Why this?" says each fact once.** The type count and the favourite note are not repeated by later lines.
 
+## 4ad. Done marks and set ticks on single exercises (EPIC-8)
+
+1. **Every single exercise can be marked done.** During a workout, with "Mark sets done" on, each exercise that is not in a back-to-back group has a teal text button on a line under its name: "Mark done", then "Done. Tap to undo". A done exercise is dimmed like a done back-to-back set (the name and the sets and reps box at 45 %), and the page scrolls to the next exercise or back-to-back set that is not done, its first line just under the top bar. Back-to-back groups keep "Mark set done" per round (4); group members have no marks of their own.
+2. **One tick per set.** An exercise written with several sets ("3×8") shows one round tick per set before "Mark done", numbered 1 to N. A tick is a 36 px circle with a 1.5 px grey ring and the set number; ticked, it fills teal with a check in the colour used on teal (`--on-acc`). Tapping toggles it. Ticking a set that is not the last starts the rest (4aa.5) with "Next: Name, set 2 of 3". When every set is ticked the exercise is done (1), and the rest names the next exercise. Undoing any tick makes it not done. "Mark done" ticks every set; undoing it clears them. An exercise with one set, a time or a distance has "Mark done" only.
+3. **Ticks follow the sets.** The number of ticks is the current set count, so it changes with the reps editor; a set added there starts unticked. Up to 8 ticks; they wrap to a second line rather than squeeze, with 8 px between them and no tap areas overlapping, at 320 wide in light and dark.
+4. **Accessible.** Each tick is named "Set 2 of 3, Squat" and the done button "Mark done, Squat" (or "Done. Tap to undo, Squat"), both with a pressed state. After a tap the same control keeps focus.
+5. **A convenience only.** Marks and ticks log nothing and change no target. They are kept with the workout in progress (`active.sd`, ticks per exercise key), so they survive closing the app, and end with the workout. A workout in progress saved before this change, or with damaged marks, loads with nothing ticked. A swapped-in exercise has its own marks.
+
 ## 5. Content and voice
 
 - **Plain, short, calm:** "Done for today", "Simpler version", "Make it easier".
@@ -700,7 +709,7 @@ Account and every page reached from it look like a phone's settings, so they rea
 3. **Add a missing part properly.** If a new atom is needed, add it to section 3 with its spec, using only tokens from section 2.
 4. **Check both widths.** Look at it at 390px and 320px, in light and dark, scrolled and not.
 5. **Run the regression script** (every page, every sheet, every workout) and fix anything it reports.
-6. **Give a new policy its own place.** A new topic becomes the next section of 4 (after 4ac comes 4ad), placed before section 5; a rule that refines an existing topic is added to that section as a numbered point. Then run `python3 scripts/design_toc.py` to update the Contents. Sections keep their number for good, because the code and tests cite them (for example "DESIGN.md 4w.6").
+6. **Give a new policy its own place.** A new topic becomes the next section of 4 (after 4ad comes 4ae), placed before section 5; a rule that refines an existing topic is added to that section as a numbered point. Then run `python3 scripts/design_toc.py` to update the Contents. Sections keep their number for good, because the code and tests cite them (for example "DESIGN.md 4w.6").
 
 ## 8. Checking a change
 
