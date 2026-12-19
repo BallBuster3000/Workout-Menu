@@ -90,7 +90,7 @@ if '--quick' in sys.argv:
 # Browser checks against a local server. Another copy of the app (a second checkout running its own gate)
 # may already hold the ports; testing against it would check the wrong files, so stop instead.
 import socket
-for port in (PORT, 8766, 8767):
+for port in (PORT, 8767):
     with socket.socket() as sk:
         if sk.connect_ex(('127.0.0.1', port)) == 0:
             print(f'\nRESULT FAILED: port {port} is already in use (another server or test run?). Stop it and run the gate again.')
@@ -104,8 +104,9 @@ try:
         except Exception:
             time.sleep(0.2)
 
-    def run(script, timeout):
-        p = subprocess.run([sys.executable, script], cwd=TESTS, capture_output=True, text=True, timeout=timeout)
+    def run(script, timeout, env=None):
+        p = subprocess.run([sys.executable, script], cwd=TESTS, capture_output=True, text=True, timeout=timeout,
+                           env={**os.environ, **(env or {})})
         # a script that stops part way (an exception) must fail the gate, even if it printed a passing summary first
         return p.stdout + p.stderr + (f'\nEXIT {p.returncode}' if p.returncode else '')
 
@@ -114,24 +115,31 @@ try:
         m = re.findall(r'cases (\d+) fails (\d+)', out)
         return (int(m[-1][0]), int(m[-1][1])) if m and '\nEXIT ' not in out else None
 
-    # The six browser scripts share only the read-only app server, and each has its own ports (8766 edge cases,
-    # 8767 the Supabase stand-in) and output files, so they run at the same time: the gate takes as long as the
-    # slowest script, not the sum of all of them. --serial runs them one by one (slower, for debugging).
+    # The browser scripts share only the read-only app server, and each has its own ports (8767 the Supabase
+    # stand-in; edge cases' update server takes a free one) and output files, so they run at the same time: the gate
+    # takes as long as the slowest script, not the sum of all of them. --serial runs them one by one (for debugging).
+    # edge_cases.py, by far the longest, runs as EDGE_SHARDS processes, each with its share of its blocks (WM_SHARD).
     import concurrent.futures
-    JOBS = [('regression.py', 900), ('edge_cases.py', 1200), ('personas.py', 600), ('sync_native_a11y.py', 600),
-            ('backup_compat.py', 300), ('install_offline_backup.py', 300)]
+    EDGE_SHARDS = 3
+    # (name, script, timeout in s, environment, rough length in s on the CI runner, for the order they start in)
+    JOBS = [('regression.py', 'regression.py', 900, None, 310), ('personas.py', 'personas.py', 600, None, 185),
+            ('sync_native_a11y.py', 'sync_native_a11y.py', 600, None, 110), ('backup_compat.py', 'backup_compat.py', 300, None, 22),
+            ('install_offline_backup.py', 'install_offline_backup.py', 300, None, 12)]
+    JOBS += [(f'edge_cases.py {k + 1}/{EDGE_SHARDS}', 'edge_cases.py', 900, {'WM_SHARD': f'{k}/{EDGE_SHARDS}'}, 620 // EDGE_SHARDS)
+             for k in range(EDGE_SHARDS)]
     # A browser that crashes (SIGSEGV under memory pressure on a small CI runner) is not a test failure:
     # that one script is run again, once. A failed check is never retried.
     CRASH = re.compile(r'signal=SIGSEGV|signal=SIGBUS|Target crashed|Target page, context or browser has been closed')
     def timed(job):
-        t0 = time.time(); o = run(*job)
+        name, script, timeout, env, _ = job
+        t0 = time.time(); o = run(script, timeout, env)
         if CRASH.search(o):
-            print(f'{job[0]}: the browser crashed, running it again once', flush=True); o = run(*job)
+            print(f'{name}: the browser crashed, running it again once', flush=True); o = run(script, timeout, env)
         return o, round(time.time() - t0)
     # at most 3 at a time, and no more than the machine has cores: six browsers at once crashed one on a 4-core runner
     WORKERS = max(1, min(3, os.cpu_count() or 2))
-    # longest first, so the two long scripts start together and the short ones fill in behind
-    JOBS.sort(key=lambda j: -j[1])
+    # longest first, so the long scripts start together and the short ones fill in behind
+    JOBS.sort(key=lambda j: -j[4])
     if '--serial' in sys.argv:
         done = {j[0]: timed(j) for j in JOBS}
     else:
@@ -145,10 +153,13 @@ try:
     check('regression: every page, sheet and workout', bool(m) and m.group(1).strip() == '[]' and '\nEXIT ' not in out,
           (m.group(1)[:600] if m else out[-600:]))
 
-    out = outs['edge_cases.py']
-    s = summary(out)
+    # the shards together are one check: every shard must finish, and their cases add up to the whole file
+    eo = [outs[f'edge_cases.py {k + 1}/{EDGE_SHARDS}'] for k in range(EDGE_SHARDS)]
+    es = [summary(o) for o in eo]
+    s = (sum(x[0] for x in es), sum(x[1] for x in es)) if all(es) else None
     check(f'edge cases ({s[0] if s else "?"})', bool(s) and s[1] == 0 and s[0] >= 250,
-          '\n'.join(l for l in out.splitlines() if l.startswith('FAIL'))[:600] or out[-600:])
+          '\n'.join(l for o in eo for l in o.splitlines() if l.startswith('FAIL'))[:600]
+          or '\n'.join(f'shard {k + 1}: ' + o[-300:] for k, (o, x) in enumerate(zip(eo, es)) if not x)[:600])
 
     out = outs['personas.py']
     check('persona walk-through: five people, every main page, a workout done', 'RESULT ALL PASSED' in out,
