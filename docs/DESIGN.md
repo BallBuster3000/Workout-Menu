@@ -372,7 +372,7 @@ One layout, three widths. Content stays a single reading column; only the column
 
   | Stage | When | What shows |
   |---|---|---|
-  | 0 | No workouts yet | Today's pick with "See other options", "Sore or in pain?" and Browse. No plan row, no ⋯ menus, no rank numbers. |
+  | 0 | No workouts yet | Today's pick with "See other options" and "Sore or in pain?". No plan row, no ⋯ menus, no rank numbers. |
   | 1 | After the 1st workout | The "This week" row and the Done card. |
   | 2 | After the 3rd workout | "Next best" options, ⋯ menus, Progress charts. Before this stage, Progress shows the count tiles and a green tip saying what the charts show and how many workouts are left. |
   | 3 | 6 workouts, or 7 days since the first (at the New level: 10 workouts) | Rank numbers, "Why this?", swap chips, favourites. |
@@ -644,3 +644,7 @@ Account and every page reached from it look like a phone's settings, so they rea
 10. **Areas worked.** Progress shows a plain front and back figure, each area shaded by how often it was worked in the period, darker for more, and names the areas not worked. Power exercises count half for legs, glutes, back and shoulders. Cardio and mobility have no area. The figure is an image with a text alternative listing the areas.
 11. **Monthly backup file (store app).** Data and privacy, "Monthly backup file" (on by default): once a month the full backup is written to the app's Documents folder (Files, On My iPhone, Workout Menu; Documents on Android). The two newest files are kept. Not while signed in, since the account keeps a copy. Per phone, not synced.
 12. **Cardio distance.** The reps or time sheet of a cardio exercise has an optional Distance field, in km, or mi when weights are in lb, during a workout and when editing a past one. Progress lists the last distance and the pace (from the logged time in minutes) for each cardio exercise.
+## 4ab. Library, calls to action, progress and stages (1.9.0)
+
+1. **The Library is the one place to find things.** The Library tab is titled "Library" and its search reads "Search exercises and workouts". With nothing typed and the All chip on, it lists every workout section (Strength, Cardio and the rest) under "Workouts", then the exercises. A query finds workouts by name, and by the name of an exercise they hold ("Includes Face Pull"). Workouts are listed under "Workouts" (before the exercises when a workout's name matches, after them otherwise), and exercises under "Exercises · <area>". The person's own workouts show "Yours"; a hidden workout still shows, marked "Hidden from suggestions". Area chips filter exercises only, so workouts show only with the All chip. The Workouts page has no Browse section at any stage.
+

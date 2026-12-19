@@ -130,11 +130,21 @@ const chipsH=(attr,list,sel,multi)=>list.map(a=>`<button class="chip" type="butt
 let libQ='',libA='All';
 function libFilter(q,a){q=String(q||'').trim().toLowerCase();return libKeys().filter(k=>{const x=exInfo(k)||[],n=String((Array.isArray(x)?x[0]:x.n)||k),ar=String((Array.isArray(x)?x[1]:x.a)||'');return(a==='All'||ar===a)&&(!q||n.toLowerCase().includes(q)||ar.toLowerCase().includes(q))})}
 const exSub=k=>{const[,a,l]=exInfo(k);return[a,LOADN[l]].filter(Boolean).join(' · ')};
-function libList(){const ks=libFilter(libQ,libA);if(!ks.length)return'<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">No exercises match.</span></div></div>';
- return AREAS.concat(['']).map(a=>{const g=ks.filter(k=>exInfo(k)[1]===a).sort((x,y)=>exName(x).localeCompare(exName(y)));if(!g.length)return'';
-  return`<div class="sh">${esc(a||'Other')}</div><div class="grp">`+g.map(k=>`<button class="r" type="button" data-ex="${k}" data-n="${esc(exName(k))}" data-rx="${esc(exInfo(k)[3])}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(exSub(k))}</span></span></button>`).join('')+'</div>'}).join('')}
-function vLib(){let h='<h1 class="lt">Exercise Library</h1>';
- h+=`<div class="search"><input id="libq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises" autocomplete="off" value="${esc(libQ)}" aria-label="Search exercises"><div class="chips" id="libc">${chipsH('data-la',['All'].concat(AREAS),libA)}</div></div>`;
+/* workouts in the Library search (DESIGN.md 4ab.1): by name, or by an exercise they hold; names first */
+function libWk(q){q=String(q||'').trim().toLowerCase();if(!q)return[];const o=[];for(const id in S){if(id.startsWith('cd-'))continue;const s=S[id];let by='';if(String(s.t||'').toLowerCase().includes(q))by='name';else{let ks=[];try{ks=sessEx(id)}catch(e){}const k=ks.find(k=>exName(k).toLowerCase().includes(q));if(k)by=k}if(by)o.push({id,by})}
+ return o.sort((a,b)=>(a.by==='name'?0:1)-(b.by==='name'?0:1)||String(S[a.id].t).localeCompare(String(S[b.id].t)))}
+const libSec=id=>{try{const m=MENU[sUp(id)];return m?m.t:''}catch(e){return''}};
+const libWkRow=({id,by})=>{const s=S[id],sub=[s.cw?'Yours':libSec(id),by!=='name'?'Includes '+exName(by):'',hidden(id)?'Hidden from suggestions':''].filter(Boolean).join(' · ');return`<a class="r go" href="#s-${esc(id)}" data-libwk><span class="m"><span class="t">${esc(s.t)}</span>${sub?`<span class="s">${esc(sub)}</span>`:''}${tagsAt(id,2)}</span></a>`};
+function libList(){const q=String(libQ||'').trim(),ks=libFilter(libQ,libA),wk=libA==='All'?libWk(q):[];
+ /* with nothing typed, every workout section is listed here: the Library is the one place to browse (DESIGN.md 4ab.1) */
+ const secs=!q&&libA==='All'?'<div class="sh">Workouts</div>'+rowsGo(MENU.root.items.filter(x=>x[0].startsWith('m-'))):'';
+ if(!ks.length&&!wk.length)return secs+`<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">${q&&libA==='All'?'No exercises or workouts match.':'No exercises match.'}</span></div></div>`;
+ const wh=wk.length?'<div class="sh">Workouts</div><div class="grp">'+wk.map(libWkRow).join('')+'</div>':'';
+ const ex=AREAS.concat(['']).map(a=>{const g=ks.filter(k=>exInfo(k)[1]===a).sort((x,y)=>exName(x).localeCompare(exName(y)));if(!g.length)return'';
+  return`<div class="sh">${esc(q?'Exercises · '+(a||'Other'):a||'Other')}</div><div class="grp">`+g.map(k=>`<button class="r" type="button" data-ex="${k}" data-n="${esc(exName(k))}" data-rx="${esc(exInfo(k)[3])}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(exSub(k))}</span></span></button>`).join('')+'</div>'}).join('');
+ return secs+(wk.some(w=>w.by==='name')?wh+ex:ex+wh)}
+function vLib(){let h='<h1 class="lt">Library</h1>';
+ h+=`<div class="search"><input id="libq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises and workouts" autocomplete="off" value="${esc(libQ)}" aria-label="Search exercises and workouts"><div class="chips" id="libc">${chipsH('data-la',['All'].concat(AREAS),libA)}</div></div>`;
  h+=`<div class="grp" style="margin-top:12px"><a class="r go" href="#build"><span class="m acc">Create a workout</span></a><button class="r act" type="button" data-newex><span class="m">Add your own exercise</span></button><button class="r act" type="button" data-wpaste><span class="m">Add a shared workout</span></button></div>`;
  return{h:h+`<div id="libl">${libList()}</div>`}}
 
