@@ -352,6 +352,37 @@ function musMap(C,from,label){const mx=Math.max(1e-9,...Object.keys(MUSCLES).map
  const fig=(x,side)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="8.5" fill="var(--track)" stroke="var(--mute)" stroke-width=".6"/><rect x="36.5" y="20" width="7" height="4" fill="var(--track)"/>`+MUS_FIG[side].map(([m,pts,c])=>P(m,pts)+(c?'':P(m,mir(pts)))).join('')+`</g>`;
  return`<svg class="amap" viewBox="0 0 180 156" role="img" aria-label="${esc(label)}">${fig(8,'front')}${fig(92,'back')}<text x="48" y="153" class="ax" text-anchor="middle" style="font-size:7px">Front</text><text x="132" y="153" class="ax" text-anchor="middle" style="font-size:7px">Back</text></svg>`}
 function musTxtList(C){const l=Object.keys(MUSCLES).filter(m=>C.c[m]>0).sort((a,b)=>C.c[b]-C.c[a]);return l.length?l.map(m=>MUSCLES[m]+' '+setsTxt(C.c[m])).join(', '):'None yet'}
+/* the training review (DESIGN.md 4ab.9): after 14 days and 6 workouts, then every 2 weeks. Rule-based and on the phone only.
+   revDue() is the current review's date, or null before the first; revFirst() is when the first one comes */
+const revWk=()=>state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')).sort((a,b)=>a.ts-b.ts);
+function revFirst(){const h=revWk();if(!h.length)return null;const a=addD(h[0].d,14),b=h.length>=6?h[5].d:null;return b?(a>b?a:b):null}
+function revDue(){const f=revFirst(),t=ymd();if(!f||f>t)return null;return addD(f,14*Math.floor(dayDiff(f,t)/14))}
+/* up to 3 findings from the last 14 days, each [sentence, what it is based on, action html] */
+function revFindings(){const t=ymd(),from=addD(t,-13),h=revWk(),rec=h.filter(e=>e.d>=from),out=[];
+ const act=(href,txt,attr)=>attr?`<button class="lnk" type="button" ${attr}>${esc(txt)}</button>`:`<a class="lnk" href="${href}">${esc(txt)}</a>`;
+ /* a workout that felt easy the last 3 times: a harder level, or a related workout when it is already at the top */
+ const ids=[...new Set(rec.map(e=>e.s))].filter(id=>!S[id].cw);
+ for(const id of ids){const l3=h.filter(e=>e.s===id).slice(-3);if(l3.length<3||!l3.every(e=>e.eff===0))continue;const lv=curLv(id),nm=sName(id);
+  if(lv!=null&&lv<3){out.push([`${nm} felt easy the last 3 times. Try it at a harder level.`,'Based on "How hard was it?" for your last 3 sessions.',act('','Make it harder','data-revlv="'+id+'"')]);break}
+  const alt=Object.keys(S).find(x=>x!==id&&!S[x].cw&&!x.startsWith('cd-')&&S[x].g===S[id].g&&(S[x].lv||2)>=3&&!hidden(x)&&eqFits(x,state.ans||{}));
+  if(alt){out.push([`${nm} felt easy the last 3 times. ${sName(alt)} is a harder workout of the same kind.`,'Based on "How hard was it?" for your last 3 sessions.',act('#s-'+alt,'Open '+sName(alt))]);break}}
+ /* muscles below the weekly range for the goal, two weeks running */
+ try{const v=pgVolAll();if(v.low&&v.low.length){const a=v.low.slice(0,2).map(x=>x.toLowerCase()).join(' and ');out.push([`Your ${a} got fewer hard sets than your goal needs, two weeks running.`,'Based on the hard sets logged this week and last week.',act('','Find exercises for '+v.low[0].toLowerCase(),'data-revlib="'+esc(v.low[0])+'"')])}}catch(e){}
+ /* the exercise that moved least, and the one that moved most, over comparable sessions */
+ const ks=[...new Set(rec.flatMap(e=>Object.keys(e.w||{}).filter(k=>e.w[k]>0)))],tr=ks.map(k=>({k,t:trendCh(trendOf(k,addD(t,-41)))})).filter(x=>x.t&&x.t.c.length>=4);
+ const st=tr.filter(x=>x.t.pct<=0).sort((a,b)=>a.t.pct-b.t.pct)[0];
+ if(st)out.push([`${exName(st.k)} has not moved in ${st.t.span}. A swap for a few weeks can restart progress.`,`Based on ${st.t.c.length} comparable sessions.`,act('#p-'+st.k,'See '+exName(st.k))]);
+ /* the weekly plan over the last two full weeks */
+ if(goalOn()){const tg=target(),w0=wkStart(t),wk=[addD(w0,-14),addD(w0,-7)].map(w=>h.filter(e=>e.d>=w&&e.d<addD(w,7)).length),met=wk.filter(n=>n>=tg).length;
+  out.push([met===2?`You kept your weekly plan both of the last 2 weeks.`:`You kept your weekly plan in ${met} of the last 2 weeks.`,`Based on ${wk.join(' and ')} workouts against a plan of ${tg}.`,act('#menu','See this week')])}
+ const up=tr.filter(x=>x.t.pct>0).sort((a,b)=>b.t.pct-a.t.pct)[0];
+ if(up)out.push([`${exName(up.k)}: ${trendTxt(up.t).toLowerCase()}.`,`Based on ${up.t.c.length} comparable sessions.`,act('#p-'+up.k,'See '+exName(up.k))]);
+ if(!out.length)out.push(['Nothing to change: keep going as you are.','Based on the last 2 weeks of workouts.','']);
+ return out.slice(0,3)}
+function reviewH(){const due=revDue();if(!due){const f=revFirst(),h=revWk();return`<div class="sh">Your training review</div><div class="grp"><div class="r"><span class="m"><span class="s" style="margin:0">${f?'Your first review comes on '+esc(fmtDay(f))+'.':'Your first review comes after 2 weeks and 6 workouts'+(h.length?' ('+Math.max(0,6-h.length)+' more to go).':'.')}</span></span></div></div>`}
+ return`<div class="sh">Your training review</div><div class="grp rev" id="review">${revFindings().map(([a,b,c])=>`<div class="r"><span class="m"><span class="t">${esc(a)}</span><span class="s">${esc(b)}</span>${c?`<span class="ra">${c}</span>`:''}</span></div>`).join('')}</div><p class="note" style="margin:8px 16px 0">Made on this phone from your logged workouts. The next one is on ${esc(fmtDay(addD(due,14)))}.</p>`}
+/* the review as a reminder call to action on Workouts (DESIGN.md 4ab.2): × hides it until the next review */
+function reviewCard(){const due=revDue();if(!due||state.revX===due||stage()<2)return'';const n=revFindings().length;return ctaH('remind','review','data-revgo','Your training review',n+' thing'+(n===1?'':'s')+' from the last 2 weeks',['data-revx="'+due+'"','Hide until the next review'])}
 function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="tip1 unl" role="note"><p>Charts of your weights, your weeks and your body records appear here after your 3rd workout. ${n?(3-n)+' more to go.':'Start with today\'s workout on the Workouts tab.'}</p></div>`}}
 const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf(e)!=='Mobility and stretching'||!String(e.s).startsWith('cd-'));
  const days=Math.max(1,dayDiff(from,ymd())+1),act=new Set(wo.map(e=>e.d)).size;
@@ -360,6 +391,7 @@ const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf
  /* tiles say what they count: the period, this week against the plan, and days with a workout (DESIGN.md 4q) */
  const tgt=goalOn()?target():0;
  h+=`<p class="note" style="margin:10px 16px 12px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
+ h+=reviewH();
  h+=`<div class="sh">${byDay?'Workouts per day':'Workouts per week'}</div><div class="grp chart">${weekBars(wo,from,byDay)}<p class="tip" aria-live="polite">Tap a bar for details.</p></div>`;
  const cats=['Strength','Core and functional','Cardio','Mobility and stretching'],cc=cats.map(c=>wo.filter(e=>catOf(e)===c).length),mc=Math.max(1,...cc);
  {const C=musCounts(wo),miss=Object.keys(MUSCLES).filter(m=>!C.c[m]);if(Object.keys(C.c).length)h+=`<div class="sh">Muscles worked</div><div class="grp chart">${musMap(C,from,'Muscles worked since '+fmtDay(from)+', most first: '+musTxtList(C))}<p class="tip" aria-live="polite">Darker is more hard sets. Tap a muscle for details.${miss.length?' Not worked: '+esc(miss.map(m=>MUSCLES[m]).join(', ').toLowerCase())+'.':''}</p></div>`}

@@ -54,6 +54,10 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   if(!was&&cur!=null&&!Array.isArray(cur))active.v[k]=Array(ns).fill(cur);else if(was&&Array.isArray(cur)){const a=cur.filter(x=>x>0);if(a.length)active.v[k]=Math.max(...a);else delete active.v[k]}
   openK=k;saveActive();refresh();return}
  if(d.pr){progR=d.pr;refresh();return}
+ if(d.revgo!==undefined){location.hash='prog';setTimeout(()=>{const r=document.getElementById('review');if(r)r.scrollIntoView({block:'center'})},350);return}
+ if(d.revx){state.revX=d.revx;persist();refresh();return}
+ if(d.revlv){const id=d.revlv,lv=curLv(id);state.lvl=Object.assign({},state.lvl,{[id]:Math.min(3,(lv||S[id].lv||2)+1)});state.showLv=true;persist();location.hash='s-'+id;return}
+ if(d.revlib){libQ='';libA=d.revlib;location.hash='lib';return}
  if(d.exg!==undefined){const g=Object.keys(KINDN).find(x=>KINDN[x]===d.exg)||'';exKind=Object.assign({},exKind,{g});refresh();return}
  if(d.la){libA=d.la;document.querySelectorAll('[data-la]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('libl').innerHTML=libList();chipInView(b);return}
  if(d.pa){pick.a=d.pa;document.querySelectorAll('[data-pa]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('pl').innerHTML=pkRows();return}

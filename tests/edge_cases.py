@@ -1887,6 +1887,39 @@ with sync_playwright() as p:
     res('trends: choosing Upper shows only Upper sessions', pg.locator('.chart').first.locator('.pt').count() == 4 and pg.locator('.chart').first.locator('.pt.lt').count() == 0 and pg.get_attribute('[data-exg="Upper"]', 'aria-pressed') == 'true', '')
     res('1.9.0 trends checks: no script errors', not errs, errs)
     b.close()
+# 1.9.0 (STORY-26): the training review
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    RE = lambda i, s, eff=1, w=None: {'ts': T(i), 'd': D(i), 's': s, 'w': w or {}, 'eff': eff}
+    H = [RE(20, 'lower-squat', w={'squat': 80}), RE(18, 'upper-bench', w={'bench': 60}), RE(16, 'lower-squat', w={'squat': 82}), RE(13, 'upper-bench', 0, {'bench': 60}), RE(11, 'lower-squat', w={'squat': 85}), RE(8, 'upper-bench', 0, {'bench': 60}), RE(6, 'lower-squat', w={'squat': 87}), RE(3, 'upper-bench', 0, {'bench': 60}), RE(1, 'lower-squat', w={'squat': 90})]
+    pre = {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'goal': {'main': 'muscle', 'second': None, 'adj': {}}, 'goalAt': 1, 'ans': {'equips': ['gym']}}
+    b, pg = fresh(p, '#menu', pre=pre); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    reqs = []; pg.on('request', lambda r: reqs.append(r.url) if not r.url.startswith('http://localhost') and not r.url.startswith('data:') else None)
+    res('review: due once 14 days and 6 workouts have passed (the later of the two)', pg.evaluate("revFirst()") == max(D(6), H[5]['d']) and pg.evaluate("revDue()") is not None, pg.evaluate("[revFirst(),revDue()]"))
+    c = pg.locator('#app .cta.cta-remind [data-revgo]')
+    res('review: Workouts shows it as a reminder call to action', c.count() == 1 and 'from the last 2 weeks' in c.inner_text(), c.inner_text() if c.count() else '')
+    c.click(); pg.wait_for_timeout(700)
+    rows = pg.locator('#review .r')
+    res('review: Progress shows at most 3 findings, each with what it is based on', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and all('Based on' in rows.nth(i).inner_text() for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
+    rv = pg.inner_text('#review')
+    res('review: a workout rated Easy 3 times in a row is the first finding, with Make it harder', rows.first.inner_text().startswith('Upper · Bench Focus felt easy the last 3 times') and pg.locator('#review [data-revlv]').count() == 1, rv[:200])
+    res('review: it says it was made on this phone and when the next one comes', 'Made on this phone' in pg.inner_text('#app') and 'next one is on' in pg.inner_text('#app'), '')
+    res('review: nothing is sent off the phone', not reqs, reqs[:3])
+    lv0 = pg.evaluate("curLv('upper-bench')")
+    pg.click('#review [data-revlv]'); pg.wait_for_timeout(400)
+    res('review: Make it harder raises the level by one and opens the workout', pg.evaluate('location.hash') == '#s-upper-bench' and pg.evaluate("curLv('upper-bench')") == min(3, lv0 + 1), [lv0, pg.evaluate("curLv('upper-bench')")])
+    go(pg, 'menu'); pg.click('#app .cta.cta-remind .ctax'); pg.wait_for_timeout(300)
+    res('review: × hides it until the next review', pg.locator('#app [data-revgo]').count() == 0 and pg.evaluate("state.revX===revDue()"), '')
+    pg.evaluate("state.revX=addD(revDue(),-14);persist();refresh()"); pg.wait_for_timeout(200)
+    res('review: a later review shows it again', pg.locator('#app [data-revgo]').count() == 1, '')
+    pg.evaluate("state.hist=state.hist.slice(-4);persist();refresh()"); go(pg, 'prog', 400)
+    t = pg.inner_text('#app')
+    res('review: before the first review, Progress says when it comes', 'Your training review' in t and 'Your first review comes' in t, t[t.find('Your training'):t.find('Your training') + 120] if 'Your training' in t else t[:120])
+    go(pg, 'stages'); res('review: What opens and when lists the review', 'Your training review on Progress' in pg.inner_text('#app'), '')
+    res('1.9.0 review checks: no script errors', not errs, errs)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
