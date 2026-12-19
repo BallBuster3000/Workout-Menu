@@ -81,5 +81,8 @@ function abH(){if(!isNative())return'';const a=abGet();return`<div class="r"><sp
 if(isNative()){const A=capP('App');if(A)A.addListener('backButton',()=>{
  if(!ov.hidden){if(typeof onbLock!=='undefined'&&onbLock)return;closeOv();return}
  if(location.hash&&location.hash!=='#menu'&&location.hash!=='#')history.back();else A.minimizeApp()});
+ /* a shared workout link opened on the phone (js/sheets.js wkFromLink reads it) */
+ const wkOpen=u=>{const m=/#w=([A-Za-z0-9_-]+)/.exec(String(u||''));if(m)location.hash='w='+m[1]};
+ if(A){A.addListener('appUrlOpen',e=>wkOpen(e&&e.url));if(typeof A.getLaunchUrl==='function')A.getLaunchUrl().then(r=>wkOpen(r&&r.url)).catch(()=>{})}
  /* the store app is updated by the store; reminders are rescheduled at each launch and when the app goes to the background */
  remSchedule();setTimeout(()=>autoBackup(),3000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){remSchedule();tmNotifyOn()}else tmNotifyOff()})}

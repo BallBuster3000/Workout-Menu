@@ -216,7 +216,7 @@ with sync_playwright() as p:
     window.Capacitor={isNativePlatform:()=>true,Plugins:{
      LocalNotifications:{getPending:async()=>({notifications:__n.sched.map(n=>({id:n.id}))}),cancel:async o=>{__n.cancel.push(o);__n.sched=[]},
       checkPermissions:async()=>({display:__n.perm==='granted'?'granted':'prompt'}),requestPermissions:async()=>({display:__n.perm}),schedule:async o=>{__n.sched=__n.sched.concat(o.notifications)}},
-     App:{addListener:(e,f)=>{if(e==='backButton')__n.back=f},minimizeApp:()=>{__n.min++}},
+     App:{addListener:(e,f)=>{if(e==='backButton')__n.back=f;if(e==='appUrlOpen')__n.url=f},getLaunchUrl:async()=>({}),minimizeApp:()=>{__n.min++}},
      Filesystem:{writeFile:async o=>{__n.files.push(o);return{uri:'file:///cache/'+o.path}}},
      Share:{share:async o=>{__n.shared.push(o)}},
      Haptics:{impact:o=>{__n.hap=(__n.hap||[]).concat('impact:'+o.style)},notification:o=>{__n.hap=(__n.hap||[]).concat('note:'+o.type)}}}};"""
@@ -265,6 +265,12 @@ with sync_playwright() as p:
     res('Android back then goes back a page', pg.evaluate('location.hash') == '#account', pg.evaluate('location.hash'))
     go(pg, 'menu'); pg.evaluate('__n.back()'); pg.wait_for_timeout(200)
     res('Android back on Workouts leaves the app', pg.evaluate('__n.min') == 1, '')
+    # a shared workout link opened on the phone comes to the store app (DESIGN.md 4z.7)
+    go(pg, 'menu'); sid0 = pg.evaluate("Object.keys(S).find(id=>!S[id].cw)"); lk = pg.evaluate("id=>wkUrl(id)", sid0)
+    pg.evaluate("u=>__n.url({url:u})", lk); pg.wait_for_timeout(700)
+    res('store app: a shared workout link opened on the phone shows Add this workout, with no browser note', pg.locator('#ov [data-impok]').count() == 1 and pg.locator('#ov #imptab').count() == 0 and pg.evaluate('location.hash') == '#menu', pg.evaluate('location.hash'))
+    pg.evaluate('closeOv(true)'); pg.evaluate("__n.url({url:'https://example.com/other'})"); pg.wait_for_timeout(300)
+    res('store app: other links opened in the app change nothing', pg.locator('#ov').is_hidden() and pg.evaluate('location.hash') == '#menu', '')
     # backup through the share sheet
     go(pg, 'data'); pg.click('[data-export]'); pg.wait_for_timeout(300)
     btn = pg.locator('#panel button.btn').first; btn.click(); pg.wait_for_timeout(500)
