@@ -820,3 +820,6 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 .dy.c{color:var(--acc);font-weight:600;background:radial-gradient(closest-side,transparent calc(100% - 2.5px),var(--acc) calc(100% - 2px));background-origin:content-box;background-clip:content-box}
 .legend .dy.c{background:none;border:2px solid var(--acc)}
 .cdm{position:absolute;bottom:2px;left:calc(50% + 7px);width:10px;height:10px;border-radius:50%;background:var(--grp);box-shadow:inset 0 0 0 2px var(--acc),0 0 0 2px var(--grp)}
+/* the first-launch list of what opens and when (DESIGN.md 4ab.6) */
+.tip1.stl>div{flex:1;min-width:0}.tip1.stl p{margin:0}.tip1.stl ul{margin:6px 0 6px;padding-left:18px}.tip1.stl li{margin:2px 0}
+
