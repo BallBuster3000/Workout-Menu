@@ -236,7 +236,8 @@ function vPrivacy(){const c=syncOn();const P=(t,x)=>`<div class="sh">${t}</div><
  P('Health data','Weight, height and soreness are used only to show your own progress and to adjust suggestions. They are never shared or used for advertising.')+
  P('Contact','Questions about this app go to the person who shared it with you. Send feedback, under Account and the ⋯ button, opens your own email app with a message to them. Nothing is sent until you send it from there. The message holds what you write, the app version and the phone type, and nothing else.')+
  `<p class="note">Version ${APP_VER}</p>`}}
-function bodyCard(){const b=bodyDue();if(!b)return'';return`<div class="sh">Weekly check-in</div><div class="grp"><button class="r" type="button" data-bopen><span class="m"><span class="t">Log your weight</span><span class="s">${b.last?'Last: '+esc(bwTxt(b.last.v))+' on '+esc(shortD(b.last.d)):'Start tracking how it changes'}</span></span></button><button class="r act" type="button" data-bnag><span class="m">Not this week</span></button></div>`}
+/* the weekly weight check-in is a reminder call to action (DESIGN.md 4ab.3): tap to log, × until next week */
+function bodyCard(){const b=bodyDue();if(!b)return'';return ctaH('remind','scale','data-bopen','Log your weight',b.last?'Last: '+bwTxt(b.last.v)+' on '+shortD(b.last.d):'Start tracking how it changes',['data-bnag','Not this week'])}
 
 /* ---------- weekly plan & suggestion actions (DESIGN.md §4h) ---------- */
 const hidT=()=>((state.nt||{})[ymd()]||[]);

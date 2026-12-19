@@ -178,7 +178,7 @@ with sync_playwright() as p:
     b, pg = mk(p)
     seed(pg, [E('2026-06-01', 'full')], body={'2026-03-01': {'w': 80, 'u': 1}}, bodyAsk=True)
     go(pg, 'menu'); card = pg.locator('[data-bnag]').count(); t = txt(pg)
-    res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Weekly'):t.find('Weekly') + 120])
+    res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Log your'):t.find('Log your') + 120])
     if card: pg.click('[data-bnag]'); pg.wait_for_timeout(150)
     pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 16, 9, 0))); pg.reload(); pg.wait_for_timeout(250)
     res('"Not this week" hides it for 6 days', pg.locator('[data-bnag]').count() == 0)
@@ -1610,8 +1610,8 @@ with sync_playwright() as p:
     res('icons: General has a cog, distinct from the Settings row on Account', pg.evaluate("(()=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.innerHTML=ICO.gear;return document.querySelector('a[href=\"#settings-general\"] .ri svg').innerHTML===s.innerHTML})()&&ICO.gear!==ICO.sliders&&ICO.gear!==ICO.sun"), '')
     # sore call to action
     go(pg, 'menu')
-    c = pg.locator('#app .sorecta[data-sore]')
-    looks = pg.evaluate("(()=>{const a=document.querySelector('#app .sorecta'),g=document.querySelector('#app .grp');return a&&g?[getComputedStyle(a).backgroundColor,getComputedStyle(g).backgroundColor,getComputedStyle(a).borderTopWidth]:null})()")
+    c = pg.locator('#app .cta.cta-safe [data-sore]')
+    looks = pg.evaluate("(()=>{const a=document.querySelector('#app .cta.cta-safe'),g=document.querySelector('#app .grp');return a&&g?[getComputedStyle(a).backgroundColor,getComputedStyle(g).backgroundColor,getComputedStyle(a).borderTopWidth]:null})()")
     res('sore: Sore or in pain is a call to action that looks different from the cards around it', c.count() == 1 and looks and looks[0] != looks[1] and looks[2] != '0px' and 'spare it' in c.inner_text(), looks)
     c.click(); pg.wait_for_timeout(300)
     res('sore: the call to action still opens the sore question', pg.locator('#ov:not([hidden])').count() == 1, '')
@@ -1694,6 +1694,58 @@ with sync_playwright() as p:
     go(pg, 'data'); res('CSV: Data and privacy offers the spreadsheet export', 'Export sets as a spreadsheet' in pg.inner_text('#app'), '')
     res('1.8.5 history checks: no script errors', not errs, errs)
     b.close()
+# 1.9.0 (EPIC-9, EPIC-10): Library search for workouts, no Browse on Workouts, calls to action
+CONTRAST_JS = """(sel)=>{const px=c=>{const k=document.createElement('canvas');k.width=k.height=1;const x=k.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);return[...x.getImageData(0,0,1,1).data].slice(0,3)};
+ const L=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+ const cr=(a,b)=>{const x=L(a),y=L(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ const card=document.querySelector(sel);if(!card)return null;const bg=px(getComputedStyle(card).backgroundColor);
+ const mix=(fg,bg,o)=>fg.map((v,i)=>Math.round(v*o+bg[i]*(1-o)));
+ const t=e=>{const cs=getComputedStyle(e);return cr(mix(px(cs.color),bg,+cs.opacity),bg)};
+ const q=s=>card.querySelector(s);return{title:t(q('.t')),sub:t(q('.s')),x:q('.ctax')?t(q('.ctax')):99,icon:cr(px(getComputedStyle(q('.sci')).backgroundColor),bg)}}"""
+with sync_playwright() as p:
+    b, pg = fresh(p, '#lib', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'never': ['upper-bench']}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    t = pg.inner_text('#app')
+    res('library: titled Library, searching exercises and workouts', pg.inner_text('h1') == 'Library' and pg.get_attribute('#libq', 'placeholder') == 'Search exercises and workouts', pg.inner_text('h1'))
+    secs = pg.evaluate("MENU.root.items.filter(x=>x[0].startsWith('m-')).every(x=>!!document.querySelector('#libl a[href=\"#'+x[0]+'\"]'))")
+    res('library: with nothing typed, every workout section is listed and opens', secs, t[:200])
+    pg.fill('#libq', 'squat focus'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: a workout is found by name, under Workouts, before exercises', l.startswith('Workouts') and 'Squat Focus' in l, l[:200])
+    pg.fill('#libq', 'face pull'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: a workout is found by an exercise it holds, and a hidden one is marked', 'Includes Face Pull' in l and 'Hidden from suggestions' in l and 'Exercises · ' in l, l[:300])
+    pg.evaluate("state.cw['900']={t:'Zebra Day',sec:'m-strength',items:[['pushup','3x10']],u:Date.now()};regCW();persist();refresh()")
+    pg.fill('#libq', 'zebra'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: the person\'s own workouts are found, marked Yours', 'Zebra Day' in l and 'Yours' in l, l[:200])
+    pg.click('#libl [data-libwk]'); pg.wait_for_timeout(400); opened = pg.evaluate('location.hash')
+    pg.go_back(); pg.wait_for_timeout(400)
+    res('library: a workout result opens the workout, and Back keeps the query', opened == '#s-c-900' and pg.evaluate('location.hash') == '#lib' and pg.input_value('#libq') == 'zebra', [opened, pg.input_value('#libq')])
+    pg.fill('#libq', 'qqqzzz'); pg.wait_for_timeout(150)
+    res('library: no match says so for both', 'No exercises or workouts match.' in pg.inner_text('#libl'), '')
+    pg.fill('#libq', ''); pg.wait_for_timeout(100)
+    for st in [{'showAll': 0}, {'showAll': 1}]:
+        pg.evaluate("s=>{Object.assign(state,s);persist()}", st); go(pg, 'menu')
+        res('workouts: no Browse section (%s)' % ('Show everything' if st['showAll'] else 'stage 0'), 'Browse' not in pg.inner_text('#app') and pg.locator('#app a[href="#m-strength"]').count() == 0, '')
+    res('1.9.0 library checks: no script errors', not errs, errs)
+    b.close()
+    for scheme in ['light', 'dark']:
+        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'bodyAsk': True, 'body': {'2026-01-05': {'w': 80, 'u': 1}}})
+        pg.goto('about:blank'); pg.goto(U + '#menu'); pg.wait_for_timeout(500)
+        t = pg.inner_text('#app')
+        res('check-in (%s): a reminder call to action, not a section' % scheme, pg.locator('#app .cta.cta-remind [data-bopen]').count() == 1 and 'Weekly check-in' not in t and 'Last: 80 kg' in t, t[:200])
+        res('check-in (%s): × is a 44 px button labelled Not this week; the safety one has none' % scheme, pg.get_attribute('.cta-remind .ctax', 'aria-label') == 'Not this week' and pg.evaluate("(()=>{const r=document.querySelector('.cta-remind .ctax').getBoundingClientRect();return r.width>=44&&r.height>=44})()") and pg.locator('.cta-safe .ctax').count() == 0, '')
+        for sel in ['.cta.cta-remind', '.cta.cta-safe']:
+            c = pg.evaluate(CONTRAST_JS, sel)
+            res('call to action %s (%s): text 4.5:1 and icon 3:1 on the card' % (sel, scheme), c and min(c['title'], c['sub'], c['x']) >= 4.5 and c['icon'] >= 3, c)
+        if scheme == 'light':
+            pg.click('.cta-remind .ctab'); pg.wait_for_timeout(300)
+            res('check-in: tapping the call to action opens the weight sheet', pg.locator('#ov:not([hidden])').count() == 1, '')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            pg.evaluate("state.body[ymd()]={w:79,u:1};persist();refresh()"); pg.wait_for_timeout(200)
+            res('check-in: logging a weight removes the call to action', pg.locator('.cta-remind').count() == 0, '')
+            pg.evaluate("delete state.body[ymd()];state.bodyAsk=false;persist();refresh()"); pg.wait_for_timeout(200)
+            res('check-in: the setting still turns it off', pg.locator('.cta-remind').count() == 0, '')
+        res('1.9.0 call-to-action checks (%s): no script errors' % scheme, not errs, errs)
+        b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
