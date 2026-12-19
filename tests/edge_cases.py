@@ -1557,7 +1557,7 @@ with sync_playwright() as p:
     n1 = pg.evaluate("Object.keys(state.cw||{}).length")
     pg.click('#ov [data-impcp]'); pg.wait_for_timeout(300)
     cp = pg.evaluate("window.__cp||''")
-    res('share: Copy link copies the same link, adds nothing and says where to paste it', '#w=' in cp and cp.split('#w=')[1] == url2.split('#w=')[1] and pg.evaluate("Object.keys(state.cw||{}).length") == n1 and 'Library' in pg.inner_text('#toast') and pg.locator('#ov [data-impok]').count() == 0, cp[:60])
+    res('share: Copy link copies the same link, adds nothing and says where to paste it', '#w=' in cp and cp.split('#w=')[1] == url2.split('#w=')[1] and pg.evaluate("Object.keys(state.cw||{}).length") == n1 and 'Library' in pg.inner_text('#toast') and pg.locator('#ov').is_hidden(), cp[:60])
     pg.evaluate("matchMedia=q=>({matches:/standalone/.test(q),addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}})")
     pg.evaluate("u=>{location.hash=u.split('#')[1]}", url2); pg.wait_for_timeout(700)
     res('share: in the app on the home screen the offer has no browser note', pg.locator('#ov [data-impok]').count() == 1 and pg.locator('#ov #imptab, #ov [data-impcp]').count() == 0, '')
