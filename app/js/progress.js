@@ -350,7 +350,7 @@ function musMap(C,from,label){const mx=Math.max(1e-9,...Object.keys(MUSCLES).map
  const mir=pts=>pts.split(' ').map(p=>{const[x,y]=p.split(',');return(80-x)+','+y}).join(' ');
  const P=(m,pts)=>`<polygon points="${pts}" class="mu" data-mus="${m}" data-tip="${esc(musTip(m,C,from))}" fill="${o(m)?'var(--acc)':'var(--track)'}" fill-opacity="${o(m)||1}" stroke="var(--mute)" stroke-width=".6" stroke-linejoin="round"/>`;
  const fig=(x,side)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="8.5" fill="var(--track)" stroke="var(--mute)" stroke-width=".6"/><rect x="36.5" y="20" width="7" height="4" fill="var(--track)"/>`+MUS_FIG[side].map(([m,pts,c])=>P(m,pts)+(c?'':P(m,mir(pts)))).join('')+`</g>`;
- return`<svg class="amap" viewBox="0 0 180 156" role="img" aria-label="${esc(label)}">${fig(8,'front')}${fig(92,'back')}<text x="48" y="153" class="ax" text-anchor="middle" style="font-size:7px">Front</text><text x="132" y="153" class="ax" text-anchor="middle" style="font-size:7px">Back</text></svg>`}
+ return`<svg class="amap" viewBox="0 0 180 146" role="img" aria-label="${esc(label)}">${fig(8,'front')}${fig(92,'back')}</svg><div class="amapl" aria-hidden="true"><span>Front</span><span>Back</span></div>`}
 function musTxtList(C){const l=Object.keys(MUSCLES).filter(m=>C.c[m]>0).sort((a,b)=>C.c[b]-C.c[a]);return l.length?l.map(m=>MUSCLES[m]+' '+setsTxt(C.c[m])).join(', '):'None yet'}
 /* the training review (DESIGN.md 4ab.9): after 14 days and 6 workouts, then every 2 weeks. Rule-based and on the phone only.
    revDue() is the current review's date, or null before the first; revFirst() is when the first one comes */

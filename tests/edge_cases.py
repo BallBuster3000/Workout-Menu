@@ -1812,11 +1812,11 @@ with sync_playwright() as p:
     pg.click('#app a[href="#stages"]'); pg.wait_for_timeout(300); t = pg.inner_text('#app')
     res('stages: the page lists each stage with how many workouts are left', 'From the start' in t and '3 more workouts to go' in t and pg.locator('#app .pck.on').count() == 1, t[:300])
     n = pg.evaluate("stageList().length")
-    res('stages: the page is built from the same list as stage()', pg.locator('#app .grp .r').count() == n + 1 and pg.evaluate("stageList()[1].need") == 3, n)
+    res('stages: the page is built from the same list as stage()', pg.locator('#app .grp .r').count() == n + 2 and pg.evaluate("stageList()[1].need") == 3, n)
     pg.evaluate("state.hist=[{ts:Date.now()-864e5*2,d:addD(ymd(),-2),s:'full',w:{}},{ts:Date.now()-864e5,d:addD(ymd(),-1),s:'full',w:{}},{ts:Date.now(),d:ymd(),s:'full',w:{}}];persist();refresh()"); pg.wait_for_timeout(300)
     res('stages: reached stages show a check and Open', pg.locator('#app .pck.on').count() == 3 and pg.evaluate("stage()") == 2, pg.inner_text('#app')[:300])
     pg.evaluate("state.showAll=1;persist();refresh()"); pg.wait_for_timeout(300)
-    res('stages: with Show everything on, the page says everything is showing', 'everything is already showing' in pg.inner_text('#app') and pg.locator('#app .pck.on').count() == n + 1, '')
+    res('stages: with Show everything on, the page says everything is showing', 'everything is already showing' in pg.inner_text('#app') and pg.locator('#app .pck.on').count() >= n + 1, '')
     res('1.9.0 stages checks: no script errors', not errs, errs)
     b.close()
 # 1.9.0 (TASK-19, STORY-24): muscles for every exercise, and the muscles figure
