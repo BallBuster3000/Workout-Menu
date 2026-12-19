@@ -825,3 +825,5 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 
 /* a tapped muscle on the Muscles worked figure is outlined (DESIGN.md 4ab.7) */
 .amap .mu{cursor:pointer}.amap .mu.sel{stroke:var(--ink);stroke-width:1.4}
+/* lighter sessions on an exercise chart are faint and left out of the change (DESIGN.md 4ab.8) */
+.ch .pt.lt{fill:var(--grp);stroke:var(--acc);stroke-width:1.5;opacity:.7}

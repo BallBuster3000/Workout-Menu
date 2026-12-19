@@ -54,6 +54,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
   if(!was&&cur!=null&&!Array.isArray(cur))active.v[k]=Array(ns).fill(cur);else if(was&&Array.isArray(cur)){const a=cur.filter(x=>x>0);if(a.length)active.v[k]=Math.max(...a);else delete active.v[k]}
   openK=k;saveActive();refresh();return}
  if(d.pr){progR=d.pr;refresh();return}
+ if(d.exg!==undefined){const g=Object.keys(KINDN).find(x=>KINDN[x]===d.exg)||'';exKind=Object.assign({},exKind,{g});refresh();return}
  if(d.la){libA=d.la;document.querySelectorAll('[data-la]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('libl').innerHTML=libList();chipInView(b);return}
  if(d.pa){pick.a=d.pa;document.querySelectorAll('[data-pa]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('pl').innerHTML=pkRows();return}
  if(d.pk&&pick.mode==='dswap'&&active){const orig=pick.at,t=ymd(),o=state.dsw&&state.dsw[t]?state.dsw:{[t]:{}},m=o[t][active.sid]=Object.assign({},o[t][active.sid]);if(d.pk===orig)delete m[orig];else m[orig]=d.pk;state.dsw=o;persist();closeOv(true);refresh();undoToast(d.pk===orig?'Back to '+exName(orig):'Swapped in '+exName(d.pk)+' for today',null);return}

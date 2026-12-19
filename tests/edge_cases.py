@@ -1861,6 +1861,32 @@ with sync_playwright() as p:
         res('muscles figure (%s): region outlines are at least 3:1 on the card' % scheme, c >= 3, c)
         res('1.9.0 muscles checks (%s): no script errors' % scheme, not errs, errs)
         b.close()
+# 1.9.0 (STORY-25): exercise trends compare like with like
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    def RW(i, s, w, reps, eff=1, **kw):
+        e = {'ts': T(i), 'd': D(i), 's': s, 'w': {'csrow': w}, 'ws': {'csrow': [w, w, w]}, 'sets': {'csrow': [[reps, w]] * 3}, 'wm': {'csrow': 'each'}, 'eff': eff}; e.update(kw); return e
+    H = [RW(20, 'upper-incline', 27, 8), RW(13, 'upper-incline', 28, 8), RW(9, 'upper-incline', 29, 8), RW(6, 'upper-incline', 29.5, 8), RW(1, 'full', 20.4, 12, eff=0)]
+    b, pg = fresh(p, '#prog', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'showAll': 1}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    t = pg.inner_text('#app'); row = t[t.find('Chest-Supported'):t.find('Chest-Supported') + 120]
+    res('trends: a lighter session does not turn the row into a drop', 'Strength up' in row and 'down' not in row and '20.4 kg per hand' in row, row)
+    res('trends: the change is estimated strength (weight and reps), compared by medians', pg.evaluate("(()=>{const t=trendCh(trendOf('csrow'));return t&&t.by==='s'&&t.c.length===4})()"), '')
+    res('trends: one light outlier among comparable sessions cannot flip the change', pg.evaluate("trendCh([{e:{d:'2026-01-01'},v:12,s:0},{e:{d:'2026-01-08'},v:12,s:0},{e:{d:'2026-01-15'},v:12,s:0},{e:{d:'2026-01-22'},v:12,s:0},{e:{d:'2026-01-29'},v:10,s:0},{e:{d:'2026-02-05'},v:12,s:0}]).pct") == 0, '')
+    res('trends: real progress still shows (12 to 14 kg is up)', pg.evaluate("trendCh([12,12,14,14,14,14].map((v,i)=>({e:{d:addD('2026-01-01',i*7)},v,s:0}))).pct") > 0, '')
+    res('trends: fewer than 2 comparable sessions says so', pg.evaluate("trendTxt(trendCh([{e:{d:'2026-01-01'},v:12,s:20},{e:{d:'2026-01-08'},v:10,s:15,light:true}]))") == 'Not enough similar sessions yet', '')
+    go(pg, 'p-csrow', 500); t = pg.inner_text('#app')
+    res('trends: the exercise page shows the change as Strength and says what is compared', '+6%' in t and 'Strength' in t and 'comparing your typical recent sessions' in t, t[t.find('Latest'):t.find('Latest') + 200])
+    c = pg.locator('.chart').first
+    res('trends: a lighter session is a hollow point, never marked best', c.locator('.pt.lt').count() == 1 and c.locator('.pt.lt.best').count() == 0, '')
+    c.locator('circle[data-tip]').last.click(); pg.wait_for_timeout(200); tip = c.locator('.tip').inner_text()
+    res('trends: tapping a point shows date, workout, weight × reps and that it was lighter', 'Full Body' in tip and '20.4 × 12' in tip and 'lighter session' in tip, tip)
+    res('trends: kind chips when the exercise was done in more than one kind', pg.locator('[data-exg]').count() == 3 and pg.get_attribute('[data-exg="All"]', 'aria-pressed') == 'true', '')
+    pg.click('[data-exg="Upper"]'); pg.wait_for_timeout(300)
+    res('trends: choosing Upper shows only Upper sessions', pg.locator('.chart').first.locator('.pt').count() == 4 and pg.locator('.chart').first.locator('.pt.lt').count() == 0 and pg.get_attribute('[data-exg="Upper"]', 'aria-pressed') == 'true', '')
+    res('1.9.0 trends checks: no script errors', not errs, errs)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
