@@ -42,7 +42,7 @@ function openPick(mode,at){pick={q:'',a:'All',sel:[],mode:mode||'draft',at};pane
 let sug={areas:[],eq:'gym',n:6},nexRet=null;
 function openSug(err){panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">Suggest exercises</h2><p class="prx">Pick what to train. You can change the list after.</p></div>${X}</div>
 <p class="lbl">Body areas</p><div class="chips wrapc">${chipsH('data-sa',AREAS,sug.areas,1)}</div>
-<p class="lbl">Equipment</p><span class="choice"><button type="button" data-se="gym" aria-pressed="${sug.eq==='gym'}">Gym</button><button type="button" data-se="db" aria-pressed="${sug.eq==='db'}">Dumbbells</button><button type="button" data-se="bw" aria-pressed="${sug.eq==='bw'}">None</button></span>
+<p class="lbl">Main muscles (optional)</p><div class="chips wrapc">${Object.keys(MUSCLES).map(m=>`<button class="chip" type="button" data-nemu="${m}" aria-pressed="${(nex.m||[]).includes(m)}">${MUSCLES[m]}</button>`).join('')}</div> <p class="lbl">Equipment</p><span class="choice"><button type="button" data-se="gym" aria-pressed="${sug.eq==='gym'}">Gym</button><button type="button" data-se="db" aria-pressed="${sug.eq==='db'}">Dumbbells</button><button type="button" data-se="bw" aria-pressed="${sug.eq==='bw'}">None</button></span>
 <p class="lbl">Length</p><span class="choice"><button type="button" data-sn="4" aria-pressed="${sug.n===4}">Short · 4</button><button type="button" data-sn="6" aria-pressed="${sug.n===6}">Normal · 6</button><button type="button" data-sn="8" aria-pressed="${sug.n===8}">Long · 8</button></span>
 ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn" type="button" data-sugo>${draft&&draft.items.length?'Replace list with suggestions':'Suggest exercises'}</button></div>`;showOv()}
 function suggest(){const pools=sug.areas.map(a=>Object.keys(META).filter(k=>META[k][1]===a&&eqOk(META[k][2],sug.eq)));
@@ -253,7 +253,7 @@ function setRx(v){v=oneRx(v);const c=rxCtx;saveW();saveDist(c);if(c.wonly){close
  if(c.he){const e=curEntry();if(e&&v){if(c.x){const x=(e.x||[]).find(y=>y[0]===c.k);if(x)x[2]=v}else{e.rx=e.rx||{};if(v===c.def)delete e.rx[c.k];else e.rx[c.k]=v}entryTouch(e)}closeOv(true);refresh();return}if(c.warm){state.warm=Math.min(60,Math.max(1,parseInt(v)||10));persist()}else if(c.di!=null){draft.items[c.di][1]=v}else{const key=c.sid+'|'+c.k;if(v===c.def)delete state.rxo[key];else state.rxo[key]=v;persist()}closeOv(true);refresh()}
 
 /* new exercise */
-let nex={a:'Legs',l:''};
+let nex={a:'Legs',l:'',m:[]};
 let nexStash=null,nexInit='';
 const nexSnap=()=>{const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};return JSON.stringify([v('nen'),v('ner'),v('nec'),nex.a,nex.l])};
 function userClose(){if(onbLock)return;
@@ -266,7 +266,7 @@ function openNewEx(err,st){const v=id=>{const e=document.getElementById(id);retu
  panel.innerHTML=`<div class="grab"></div><div class="ph"><h2 id="ovt">New exercise</h2>${X}</div>
 <p class="lbl">Name</p><input class="fld2" id="nen" autocomplete="off" placeholder="For example: Sandbag carry" value="${esc(keep.n)}">
 <p class="lbl">Body area</p><div class="chips wrapc">${chipsH('data-nea',AREAS,nex.a)}</div>
-<p class="lbl">Equipment</p><div class="chips wrapc">${LOADS.map(([l,t])=>`<button class="chip" type="button" data-nel="${l}" aria-pressed="${nex.l===l}">${t}</button>`).join('')}</div>
+<p class="lbl">Main muscles (optional)</p><div class="chips wrapc">${Object.keys(MUSCLES).map(m=>`<button class="chip" type="button" data-nemu="${m}" aria-pressed="${(nex.m||[]).includes(m)}">${MUSCLES[m]}</button>`).join('')}</div> <p class="lbl">Equipment</p><div class="chips wrapc">${LOADS.map(([l,t])=>`<button class="chip" type="button" data-nel="${l}" aria-pressed="${nex.l===l}">${t}</button>`).join('')}</div>
 <p class="lbl">Default sets and reps</p><input class="fld2" id="ner" autocomplete="off" value="${esc(keep.r)}" placeholder="3×10 or 3×30s">
 <p class="lbl">Form notes (optional, one per line)</p><textarea class="fld2" id="nec" rows="3">${esc(keep.c)}</textarea>
 ${err?`<p class="err">${esc(err)}</p>`:''}<div class="sheetb"><button class="btn" type="button" data-nesave>Save exercise</button></div>`;showOv();if(!st&&!err)nexInit=nexSnap()}
@@ -288,6 +288,21 @@ let _haK=null,_haA=null,_haV=null;
 const histAsc=()=>{const h=state.hist,k=h.length+':'+(h.length?h[0].ts+':'+h[h.length-1].ts:'');if(_haA!==h||_haK!==k){_haA=h;_haK=k;_haV=[...h].sort((a,b)=>a.ts-b.ts)}return _haV};
 function rangeStart(){const r=RANGES.find(x=>x[0]===curRange());if(!r[2]){const h=histAsc();return h.length?h[0].d:ymd()}const d=new Date();d.setDate(d.getDate()-r[2]+1);return ymd(d)}
 function exSeries(k,from){const o=[];for(const e of histAsc())if(e.w&&e.w[k]>0&&(!from||e.d>=from)){const m=entMode(e,k),cv=v=>v>0?conv(v,m,wmOf(k)):null;o.push({e,v:cv(e.w[k]),sets:e.ws&&e.ws[k]?e.ws[k].map(cv):null})}return o}
+/* exercise trends compare like with like (DESIGN.md 4ab.8). Each session with a weight gets its top weight (v), an estimated
+   one-rep max from its best set of 12 reps or fewer (s, Epley) and a light flag: a deload, a swap, an easier level, a sore day
+   (pgIndex's nc) or rated Easy. Light sessions are drawn faint and left out of the change. g limits it to one kind of workout */
+const KINDN={full:'Full body',lower:'Lower',upper:'Upper',core:'Core',func:'Functional',cond:'Conditioning',cardio:'Cardio',intervals:'Intervals',mobility:'Mobility'};
+function trendOf(k,from,g){const ix={};for(const x of pgIndex()[k]||[])ix[x.ts]=x;const u=wmOf(k);
+ return exSeries(k,from).filter(p=>!g||(S[p.e.s]&&S[p.e.s].g===g)).map(p=>{const x=ix[p.e.ts],m=entMode(p.e,k);let best=0,sets=null;
+  if(x&&x.sets){sets=x.sets.map(([r,w])=>[r,w>0?conv(w,x.mode||m,u):0]);for(const[r,w]of sets)if(w>0&&r>0&&r<=12)best=Math.max(best,w*(1+r/30))}
+  return Object.assign(p,{s:best||0,rs:sets,light:!!((x&&x.nc)||p.e.eff===0||p.e.dl),g:(S[p.e.s]||{}).g||''})})}
+/* the change: the median of the last (up to) 3 comparable sessions against the median of the first (up to) 3, in percent of
+   estimated strength; top weight when no reps were logged. null when fewer than 2 comparable sessions */
+function trendCh(pts){const c=pts.filter(p=>!p.light),by=c.every(p=>p.s>0)?'s':'v';if(c.length<2)return null;const n=Math.min(3,Math.floor(c.length/2)),med=l=>{const v=l.map(p=>p[by]).sort((x,y)=>x-y),h=v.length>>1;return v.length%2?v[h]:(v[h-1]+v[h])/2},a=med(c.slice(0,n)),b=med(c.slice(-n));
+ const days=dayDiff(c[0].e.d,c[c.length-1].e.d),span=days>=14?Math.round(days/7)+' weeks':Math.max(1,days)+' day'+(days===1?'':'s');
+ return{pct:a>0?Math.round((b/a-1)*100):0,by,span,c}}
+const trendTxt=(t,html)=>{if(!t)return'Not enough similar sessions yet';const w=t.by==='s'?'Strength':'Top weight',p=Math.abs(t.pct);
+ return t.pct>0?(html?`<span class="up">${w} up ${p}%</span>`:`${w} up ${p}%`)+' over '+t.span:t.pct<0?`${w} down ${p}% over ${t.span}`:`${w} the same over ${t.span}`};
 const catOf=e=>{const s=S[e.s];if(!s||String(e.s).startsWith('cd-')||s.g==='mobility')return'Mobility and stretching';if(['lower','upper','full'].includes(s.g))return'Strength';if(['cardio','intervals'].includes(s.g))return'Cardio';return'Core and functional'};
 const wkStart=ds=>memo('w'+ds,()=>{const d=pday(ds);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)});
 const shortD=ds=>{const y=ymd().slice(0,4);return memo('s'+ds+y,()=>pday(ds).toLocaleDateString(undefined,{day:'numeric',month:'short',...(ds.slice(0,4)!==y?{year:'numeric'}:{})}))};
@@ -310,22 +325,64 @@ function lineChart(pts,unit,nb){if(!pts.length)return'';const W=chW(),H=170,L=34
  for(const t of[lo,(lo+hi)/2,hi]){const y=Y(t);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="gl"/><text x="${L-6}" y="${y+4}" class="ax" text-anchor="end">${esc(show(t)?fmt(+show(t)):'')}</text>`}
  g+=`<polyline class="ln" pathLength="1000" points="${pts.map(p=>X(p)+','+Y(p.v)).join(' ')}"/>`;
  const best=nb?NaN:Math.max(...vs);
- pts.forEach(p=>{const tip=`${shortD(p.e.d)}: ${p.sets?p.sets.map(v=>v>0?show(v):'–').join(' / '):show(p.v)} ${unit}`;g+=`<circle class="pt${p.v===best?' best':''}" cx="${X(p)}" cy="${Y(p.v)}" r="4"/><circle cx="${X(p)}" cy="${Y(p.v)}" r="14" fill="transparent" data-tip="${esc(tip)}"/>`});
+ pts.forEach(p=>{const tip=p.tip||`${shortD(p.e.d)}: ${p.sets?p.sets.map(v=>v>0?show(v):'–').join(' / '):show(p.v)} ${unit}`;g+=`<circle class="pt${p.v===best&&!p.light?' best':''}${p.light?' lt':''}" cx="${X(p)}" cy="${Y(p.v)}" r="4"/><circle cx="${X(p)}" cy="${Y(p.v)}" r="14" fill="transparent" data-tip="${esc(tip)}"/>`});
  g+=`<text x="${L}" y="${H-6}" class="ax">${esc(shortD(pts[0].e.d))}</text><text x="${W-R}" y="${H-6}" class="ax" text-anchor="end">${esc(shortD(pts[pts.length-1].e.d))}</text>`;
  return`<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Top weight per session">${g}</svg>`}
 function spark(pts){if(pts.length<2)return'';const vs=pts.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),r=hi-lo||1,t0=pts[0].e.ts,sp=pts[pts.length-1].e.ts-t0||1;
  return`<svg class="sp" viewBox="0 0 64 24" aria-hidden="true"><polyline pathLength="100" points="${pts.map(p=>(2+60*(p.e.ts-t0)/sp)+','+(21-18*(p.v-lo)/r)).join(' ')}"/></svg>`}
 const sgn=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
 let progAll=false;
-/* areas worked (DESIGN.md 4aa.10): a plain front and back figure, each area shaded by how much it was worked.
-   w maps an area name (META's second field) to a weight 0..1; Power counts for legs, glutes, back and shoulders */
-const BODY_AREAS=['Shoulders','Chest','Arms','Core','Back','Glutes','Legs'];
-function areaCounts(keys){const c={};const add=(a,v)=>{c[a]=(c[a]||0)+v};for(const k of keys){const a=exInfo(k)[1];if(a==='Power'){add('Legs',.5);add('Glutes',.5);add('Back',.5);add('Shoulders',.5)}else if(BODY_AREAS.includes(a))add(a,1)}return c}
-function areaMap(c,label){const mx=Math.max(1e-9,...BODY_AREAS.map(a=>c[a]||0)),o=a=>(c[a]||0)>0?(.25+.75*(c[a]||0)/mx).toFixed(2):0,
- P=(a,d)=>`<path d="${d}" fill="${o(a)?'var(--acc)':'var(--track)'}" fill-opacity="${o(a)||1}"><title>${a}</title></path>`,
- fig=(x,back)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="9" fill="var(--track)"/>`+P('Shoulders','M22 26h12v10H20zM46 26h12l2 10H46z')+(back?P('Back','M30 26h20v34H30z'):P('Chest','M30 26h20v14H30z')+P('Core','M31 42h18v20H31z'))+P('Arms','M17 38h8l-2 34h-7zM55 38h8l1 34h-7z')+(back?P('Glutes','M30 62h20v14H30z'):'')+P('Legs',back?'M30 78h9l-1 62h-8zM41 78h9v62h-8z':'M30 64h9l-1 76h-8zM41 64h9v76h-8z')+`</g>`;
- return`<svg class="amap" viewBox="0 0 180 142" role="img" aria-label="${esc(label)}">${fig(10,0)}${fig(90,1)}</svg>`}
-function areasTxt(c){const l=BODY_AREAS.filter(a=>c[a]>0).sort((a,b)=>c[b]-c[a]);return l.length?l.join(', '):'None yet'}
+/* muscles worked (DESIGN.md 4ab.7, was 4aa.10): an anatomical front and back outline, one region per muscle in MUSCLES,
+   shaded by hard sets in the period (a main muscle counts each set, a helping one half). Cardio and mobility count for none.
+   Regions are drawn for the left side and mirrored; 'c' marks a centre piece drawn whole. Every region has a --mute outline (3:1 on the card) */
+const MUS_FIG={front:[['traps','34,23 30,27 37,27'],['sdelt','24,28 19,31 17,39 21,42 23,36'],['fdelt','24,28 30,27 31,36 27,40 23,36'],['chest','31,28 39.5,28 39.5,40 34,42 30,37'],['biceps','18,43 24,41 25,56 19,57'],['forearms','17,59 24,58 23,77 17,77'],
+  ['abs','34,43 46,43 45.5,70 34.5,70','c'],['obliques','29,41 33,43 34,70 30,67 28.5,54'],['quads','29,74 37.5,76 37,106 31,109 28,92'],['adductors','37.5,76 39.6,76 39.6,98 37.2,95'],['calves','29.5,115 36.5,115 35.5,140 31,140']],
+ back:[['traps','34,23 46,23 49,29 40,45 31,29','c'],['sdelt','22,29 19,31 17,39 21,42 24,38'],['rdelt','22,29 30.5,29 31,36 24,38'],['upback','31.5,31 39.6,45 39.6,51 31,47'],['lats','30,48 39.6,53 39,65 32,63 29,55'],['triceps','18,43 24,41 25,56 19,57'],['forearms','17,59 24,58 23,77 17,77'],
+  ['lowback','35,65 45,65 45,75 35,75','c'],['glutes','30.5,77 39.6,77 39.6,92 31,92 29,84'],['hams','29.5,94 37.5,94 37,114 31,114'],['adductors','37.5,94 39.6,94 39.6,108 37.5,106'],['calves','29.5,117 36.5,117 36,132 33,141 30.5,132']]};
+function musCounts(es){const ts=new Set(es.map(e=>e.ts)),ix=pgIndex(),c={},by={};
+ for(const k in ix){const a=exInfo(k)[1];if(a==='Cardio'||a==='Mobility')continue;const mu=exMus(k);
+  for(const x of ix[k]){if(!ts.has(x.ts))continue;const n=x.sets?x.sets.length:3,add=(m,v)=>{c[m]=(c[m]||0)+v;(by[m]=by[m]||{})[k]=(by[m][k]||0)+v};
+   mu.main.forEach(m=>add(m,n));mu.help.forEach(m=>add(m,n/2))}}
+ return{c,by}}
+const setsTxt=v=>{const r=Math.round(v*2)/2;return fmt(r)+' hard set'+(r===1?'':'s')};
+function musTip(m,C,from){const v=C.c[m]||0;if(!v)return`${MUSCLES[m]}: not worked since ${fmtDay(from)}.`;const top=Object.entries(C.by[m]||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>exName(k));return`${MUSCLES[m]}: ${setsTxt(v)} since ${fmtDay(from)}. Most from ${top.join(', ')}.`}
+function musMap(C,from,label){const mx=Math.max(1e-9,...Object.keys(MUSCLES).map(m=>C.c[m]||0)),o=m=>(C.c[m]||0)>0?(.25+.75*(C.c[m]||0)/mx).toFixed(2):0;
+ const mir=pts=>pts.split(' ').map(p=>{const[x,y]=p.split(',');return(80-x)+','+y}).join(' ');
+ const P=(m,pts)=>`<polygon points="${pts}" class="mu" data-mus="${m}" data-tip="${esc(musTip(m,C,from))}" fill="${o(m)?'var(--acc)':'var(--track)'}" fill-opacity="${o(m)||1}" stroke="var(--mute)" stroke-width=".6" stroke-linejoin="round"/>`;
+ const fig=(x,side)=>`<g transform="translate(${x} 0)"><circle cx="40" cy="12" r="8.5" fill="var(--track)" stroke="var(--mute)" stroke-width=".6"/><rect x="36.5" y="20" width="7" height="4" fill="var(--track)"/>`+MUS_FIG[side].map(([m,pts,c])=>P(m,pts)+(c?'':P(m,mir(pts)))).join('')+`</g>`;
+ return`<svg class="amap" viewBox="0 0 180 146" role="img" aria-label="${esc(label)}">${fig(8,'front')}${fig(92,'back')}</svg><div class="amapl" aria-hidden="true"><span>Front</span><span>Back</span></div>`}
+function musTxtList(C){const l=Object.keys(MUSCLES).filter(m=>C.c[m]>0).sort((a,b)=>C.c[b]-C.c[a]);return l.length?l.map(m=>MUSCLES[m]+' '+setsTxt(C.c[m])).join(', '):'None yet'}
+/* the training review (DESIGN.md 4ab.9): after 14 days and 6 workouts, then every 2 weeks. Rule-based and on the phone only.
+   revDue() is the current review's date, or null before the first; revFirst() is when the first one comes */
+const revWk=()=>state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')).sort((a,b)=>a.ts-b.ts);
+function revFirst(){const h=revWk();if(!h.length)return null;const a=addD(h[0].d,14),b=h.length>=6?h[5].d:null;return b?(a>b?a:b):null}
+function revDue(){const f=revFirst(),t=ymd();if(!f||f>t)return null;return addD(f,14*Math.floor(dayDiff(f,t)/14))}
+/* up to 3 findings from the last 14 days, each [sentence, what it is based on, action html] */
+function revFindings(){const t=ymd(),from=addD(t,-13),h=revWk(),rec=h.filter(e=>e.d>=from),out=[];
+ const act=(href,txt,attr)=>attr?`<button class="lnk" type="button" ${attr}>${esc(txt)}</button>`:`<a class="lnk" href="${href}">${esc(txt)}</a>`;
+ /* a workout that felt easy the last 3 times: a harder level, or a related workout when it is already at the top */
+ const ids=[...new Set(rec.map(e=>e.s))].filter(id=>!S[id].cw);
+ for(const id of ids){const l3=h.filter(e=>e.s===id).slice(-3);if(l3.length<3||!l3.every(e=>e.eff===0))continue;const lv=curLv(id),nm=sName(id);
+  if(lv!=null&&lv<3){out.push([`${nm} felt easy the last 3 times. Try it at a harder level.`,'Based on "How hard was it?" for your last 3 sessions.',act('','Make it harder','data-revlv="'+id+'"')]);break}
+  const alt=Object.keys(S).find(x=>x!==id&&!S[x].cw&&!x.startsWith('cd-')&&S[x].g===S[id].g&&(S[x].lv||2)>=3&&!hidden(x)&&eqFits(x,state.ans||{}));
+  if(alt){out.push([`${nm} felt easy the last 3 times. ${sName(alt)} is a harder workout of the same kind.`,'Based on "How hard was it?" for your last 3 sessions.',act('#s-'+alt,'Open '+sName(alt))]);break}}
+ /* muscles below the weekly range for the goal, two weeks running */
+ try{const v=pgVolAll();if(v.low&&v.low.length){const a=v.low.slice(0,2).map(x=>x.toLowerCase()).join(' and ');out.push([`Your ${a} got fewer hard sets than your goal needs, two weeks running.`,'Based on the hard sets logged this week and last week.',act('','Find exercises for '+v.low[0].toLowerCase(),'data-revlib="'+esc(v.low[0])+'"')])}}catch(e){}
+ /* the exercise that moved least, and the one that moved most, over comparable sessions */
+ const ks=[...new Set(rec.flatMap(e=>Object.keys(e.w||{}).filter(k=>e.w[k]>0)))],tr=ks.map(k=>({k,t:trendCh(trendOf(k,addD(t,-41)))})).filter(x=>x.t&&x.t.c.length>=4);
+ const st=tr.filter(x=>x.t.pct<=0).sort((a,b)=>a.t.pct-b.t.pct)[0];
+ if(st)out.push([`${exName(st.k)} has not moved in ${st.t.span}. A swap for a few weeks can restart progress.`,`Based on ${st.t.c.length} comparable sessions.`,act('#p-'+st.k,'See '+exName(st.k))]);
+ /* the weekly plan over the last two full weeks */
+ if(goalOn()){const tg=target(),w0=wkStart(t),wk=[addD(w0,-14),addD(w0,-7)].map(w=>h.filter(e=>e.d>=w&&e.d<addD(w,7)).length),met=wk.filter(n=>n>=tg).length;
+  out.push([met===2?`You kept your weekly plan both of the last 2 weeks.`:`You kept your weekly plan in ${met} of the last 2 weeks.`,`Based on ${wk.join(' and ')} workouts against a plan of ${tg}.`,act('#menu','See this week')])}
+ const up=tr.filter(x=>x.t.pct>0).sort((a,b)=>b.t.pct-a.t.pct)[0];
+ if(up)out.push([`${exName(up.k)}: ${trendTxt(up.t).toLowerCase()}.`,`Based on ${up.t.c.length} comparable sessions.`,act('#p-'+up.k,'See '+exName(up.k))]);
+ if(!out.length)out.push(['Nothing to change: keep going as you are.','Based on the last 2 weeks of workouts.','']);
+ return out.slice(0,3)}
+function reviewH(){const due=revDue();if(!due){const f=revFirst(),h=revWk();return`<div class="sh">Your training review</div><div class="grp"><div class="r"><span class="m"><span class="s" style="margin:0">${f?'Your first review comes on '+esc(fmtDay(f))+'.':'Your first review comes after 2 weeks and 6 workouts'+(h.length?' ('+Math.max(0,6-h.length)+' more to go).':'.')}</span></span></div></div>`}
+ return`<div class="sh">Your training review</div><div class="grp rev" id="review">${revFindings().map(([a,b,c])=>`<div class="r"><span class="m"><span class="t">${esc(a)}</span><span class="s">${esc(b)}</span>${c?`<span class="ra">${c}</span>`:''}</span></div>`).join('')}</div><p class="note" style="margin:8px 16px 0">Made on this phone from your logged workouts. The next one is on ${esc(fmtDay(addD(due,14)))}.</p>`}
+/* the review as a reminder call to action on Workouts (DESIGN.md 4ab.2): × hides it until the next review */
+function reviewCard(){const due=revDue();if(!due||state.revX===due||stage()<2)return'';const n=revFindings().length;return ctaH('remind','review','data-revgo','Your training review',n+' thing'+(n===1?'':'s')+' from the last 2 weeks',['data-revx="'+due+'"','Hide until the next review'])}
 function vProg(){if(stage()<2){const n=nWk(),w=state.hist.filter(e=>S[e.s]&&!String(e.s).startsWith('cd-')&&e.d>=wkStart(ymd())).length;return{h:`<h1 class="lt">Progress</h1><div class="tiles"><div class="tile"><b>${n}</b><span>Workouts</span></div><div class="tile"><b>${w}</b><span>This week</span></div></div><div class="tip1 unl" role="note"><p>Charts of your weights, your weeks and your body records appear here after your 3rd workout. ${n?(3-n)+' more to go.':'Start with today\'s workout on the Workouts tab.'}</p></div>`}}
 const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf(e)!=='Mobility and stretching'||!String(e.s).startsWith('cd-'));
  const days=Math.max(1,dayDiff(from,ymd())+1),act=new Set(wo.map(e=>e.d)).size;
@@ -334,13 +391,14 @@ const from=rangeStart(),es=state.hist.filter(e=>e.d>=from),wo=es.filter(e=>catOf
  /* tiles say what they count: the period, this week against the plan, and days with a workout (DESIGN.md 4q) */
  const tgt=goalOn()?target():0;
  h+=`<p class="note" style="margin:10px 16px 12px">Since ${esc(fmtDay(from))}. This week counts from Monday.</p><div class="tiles"><div class="tile"><b>${wo.length}</b><span>Workouts</span></div><div class="tile"><b>${tgt?Math.min(wkNow,99)+' of '+tgt:wkNow}</b><span>${tgt?'This week’s plan':'This week'}</span></div><div class="tile"><b>${act}</b><span>Days you trained</span></div></div>`;
+ h+=reviewH();
  h+=`<div class="sh">${byDay?'Workouts per day':'Workouts per week'}</div><div class="grp chart">${weekBars(wo,from,byDay)}<p class="tip" aria-live="polite">Tap a bar for details.</p></div>`;
  const cats=['Strength','Core and functional','Cardio','Mobility and stretching'],cc=cats.map(c=>wo.filter(e=>catOf(e)===c).length),mc=Math.max(1,...cc);
- {const ac=areaCounts(wo.flatMap(e=>exOfEntry(e))),hit=BODY_AREAS.filter(a=>ac[a]>0),miss=BODY_AREAS.filter(a=>!ac[a]);if(hit.length)h+=`<div class="sh">Areas worked</div><div class="grp chart">${areaMap(ac,'Areas worked since '+fmtDay(from)+': '+areasTxt(ac))}<p class="tip">Darker is worked more often.${miss.length?' Not worked: '+esc(miss.join(', ').toLowerCase())+'.':''}</p></div>`}
+ {const C=musCounts(wo),miss=Object.keys(MUSCLES).filter(m=>!C.c[m]);if(Object.keys(C.c).length)h+=`<div class="sh">Muscles worked</div><div class="grp chart">${musMap(C,from,'Muscles worked since '+fmtDay(from)+', most first: '+musTxtList(C))}<p class="tip" aria-live="polite">Darker is more hard sets. Tap a muscle for details.${miss.length?' Not worked: '+esc(miss.map(m=>MUSCLES[m]).join(', ').toLowerCase())+'.':''}</p></div>`}
  h+=`<div class="sh">Workouts by type</div><div class="grp">${cats.map((c,i)=>`<div class="r mix"><span class="m">${c}</span><span class="mb"><i style="width:${Math.round(100*cc[i]/mc)}%"></i></span><span class="v">${cc[i]}</span></div>`).join('')}</div>`;
  const ks=[...new Set(es.filter(e=>e.w).flatMap(e=>Object.keys(e.w).filter(k=>e.w[k]>0)))];
- const rows=ks.map(k=>{const p=exSeries(k,from);return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);
- const allEx=progAll||rows.length<=8,shown=allEx?rows:rows.slice(0,6);h+=`<div class="sh">Exercises</div>`+(rows.length?`<div class="grp">${shown.map(({k,p,last})=>{const ch=p.length>1?last.v-p[0].v:0;return`<a class="r go" href="#p-${esc(k)}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${show(last.v)} ${state.unit}${wmOf(k)==='each'?' per hand':''} · ${(()=>{if(p.length<2)return esc(fmtDay(last.e.d));const c=+show(ch)||0,a=fmt(Math.abs(c))+' '+state.unit,sd=esc(shortD(p[0].e.d));return c>0?`<span class="up">up ${a}</span> since ${sd}`:c<0?`down ${a} since ${sd}`:`same since ${sd}`})()}</span></span>${spark(p)}</a>`}).join('')}${rows.length<=8?'':progAll?`<button class="r act" type="button" data-progall="0"><span class="m">Show fewer exercises</span></button>`:`<button class="r act" type="button" data-progall><span class="m">Show all exercises</span><span class="v">${rows.length}</span></button>`}</div>`:'<div class="grp"><div class="r"><span class="s" style="margin:0">No weights logged in this period.</span></div></div>');
+ const rows=ks.map(k=>{const p=trendOf(k,from);return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);
+ const allEx=progAll||rows.length<=8,shown=allEx?rows:rows.slice(0,6);h+=`<div class="sh">Exercises</div>`+(rows.length?`<div class="grp">${shown.map(({k,p,last})=>{const t=trendCh(p);return`<a class="r go" href="#p-${esc(k)}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${show(last.v)} ${state.unit}${wmOf(k)==='each'?' per hand':''} · ${p.length<2?esc(fmtDay(last.e.d)):trendTxt(t,1)}</span></span>${spark(t?t.c.map(x=>({e:x.e,v:x[t.by]})):[])}</a>`}).join('')}${rows.length<=8?'':progAll?`<button class="r act" type="button" data-progall="0"><span class="m">Show fewer exercises</span></button>`:`<button class="r act" type="button" data-progall><span class="m">Show all exercises</span><span class="v">${rows.length}</span></button>`}</div>`:'<div class="grp"><div class="r"><span class="s" style="margin:0">No weights logged in this period.</span></div></div>');
  {/* cardio distance and pace (DESIGN.md 4aa.12): pace from the logged time when the time is in minutes */
   const cs=[...new Set(es.filter(e=>e.dist).flatMap(e=>Object.keys(e.dist)))].map(k=>{const p=es.filter(e=>e.dist&&e.dist[k]>0).sort((a,b)=>a.ts-b.ts).map(e=>{const rx=String((e.rx&&e.rx[k])||((pgItem(e,k)||{}).rx)||''),m=rx.match(/(\d+(?:\.\d+)?)\s*min/);return{e,v:e.dist[k],min:m?+m[1]:0}});return{k,p,last:p[p.length-1]}}).filter(x=>x.p.length).sort((a,b)=>b.last.e.ts-a.last.e.ts);
   if(cs.length)h+=`<div class="sh">Cardio distance</div><div class="grp">${cs.map(({k,p,last})=>{const d=+showD(last.v),pace=last.min&&d?last.min/d:0,pm=pace?Math.floor(pace)+':'+String(Math.round((pace%1)*60)).padStart(2,'0'):'';return`<div class="r"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(showD(last.v))} ${dUnit()}${pm?' · '+pm+' per '+dUnit():''} · ${esc(fmtDay(last.e.d))}</span></span>${p.length>1?spark(p):''}</div>`}).join('')}</div>`}
@@ -350,13 +408,18 @@ function vProgEx(k){const r=vProgEx0(k);if(!progOn())return r;const u=state.unit
  if(pts.length>1)x+=`<div class="sh">Estimated 1RM</div><div class="grp chart">${lineChart(pts,u)}<p class="tip" aria-live="polite">From your best set of 12 reps or fewer.</p></div>`;
  if(has)x+=`<div class="sh">Progression</div><div class="grp">${pr.stalls>0?'<div class="r"><span class="m"><span class="t">Stalled recently</span><span class="s">The weight was lowered. Targets build up again from here.</span></span></div>':''}<button class="r act" type="button" data-pgreset="${k}"><span class="m">Restart progression for this exercise</span></button></div><p class="note">Clears targets and stall marks. Your history stays.</p>`;
  r.h+=x;return r}
-function vProgEx0(k){const from=rangeStart(),p=exSeries(k,from),all=exSeries(k),u=state.unit,nx=nextFor(k);
- let h=`<div class="ey">${esc(exInfo(k)[1]||'Exercise')}</div><h1 class="lt">${esc(exName(k))}</h1><p class="sub">Top weight each session${wmOf(k)==='each'?', per hand':''}.</p>`+rangeCtl();
+let exKind={k:null,g:''};
+function vProgEx0(k){if(exKind.k!==k)exKind={k,g:''};const kinds=[...new Set(trendOf(k).map(p=>p.g).filter(g=>KINDN[g]))],g=kinds.includes(exKind.g)?exKind.g:'';
+ const from=rangeStart(),p=trendOf(k,from,g),all=trendOf(k,null,g),u=state.unit,nx=nextFor(k),t=trendCh(p);
+ const rsT=x=>x.rs&&x.rs.some(([,w])=>w>0)?x.rs.map(([r,w])=>w>0?show(w)+' × '+r:r+' reps').join(' / '):x.sets?x.sets.map(v=>v>0?show(v):'–').join(' / '):show(x.v);
+ p.forEach(x=>{x.tip=`${shortD(x.e.d)} · ${sName(x.e.s)}: ${rsT(x)} ${u}${x.light?'. A lighter session, left out of the change.':''}`});
+ let h=`<div class="ey">${esc(exInfo(k)[1]||'Exercise')}</div><h1 class="lt">${esc(exName(k))}</h1><p class="sub">Top weight each session${wmOf(k)==='each'?', per hand':''}. Faint points are lighter sessions.</p>`+rangeCtl();
+ if(kinds.length>1)h+=`<div class="chips" id="exgc" style="margin-top:12px">${chipsH('data-exg',['All'].concat(kinds.map(x=>KINDN[x])),g?KINDN[g]:'All')}</div>`;
  if(nx)h+=`<div class="sh">Next session</div><div class="grp"><div class="r"><span class="m"><span class="t">${esc(rxL(nx.rx))} at ${esc(nxW(nx))}${nx.kind==='up'?' ↑':''}</span><span class="s">${esc(nx.why)}</span></span></div></div>`;
  if(!all.length)return{h:h+'<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">No weights logged yet.</span></div></div>'};
- const best=Math.max(...all.map(x=>x.v)),last=all[all.length-1],ch=p.length>1?p[p.length-1].v-p[0].v:0;
- h+=`<div class="tiles"><div class="tile"><b>${show(last.v)}</b><span>Latest ${u}</span></div><div class="tile"><b>${show(best)}</b><span>Best ${u}</span></div><div class="tile"><b class="${ch>0?'up':''}">${p.length>1?sgn(+show(ch)||0):'–'}</b><span>Change</span></div></div>`;
- h+=p.length?`<div class="sh">Over time</div><div class="grp chart">${lineChart(p,u)}<p class="tip" aria-live="polite">Tap a point for details. The best session is marked.</p></div>`:'<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">Nothing logged in this period.</span></div></div>';
+ const best=Math.max(...all.map(x=>x.v)),last=all[all.length-1];
+ h+=`<div class="tiles"><div class="tile"><b>${show(last.v)}</b><span>Latest ${u}</span></div><div class="tile"><b>${show(best)}</b><span>Best ${u}</span></div><div class="tile"><b class="${t&&t.pct>0?'up':''}">${t?sgn(t.pct)+'%':'–'}</b><span>${t&&t.by==='v'?'Top weight':'Strength'}</span></div></div><p class="note" style="margin:8px 16px 0">${esc(trendTxt(t))}${t?', comparing your typical recent sessions with your typical early ones':''}.</p>`;
+ h+=p.length?`<div class="sh">Over time</div><div class="grp chart">${lineChart(p,u)}<p class="tip" aria-live="polite">Tap a point for details. The best session is marked; faint points are lighter sessions.</p></div>`:'<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">Nothing logged in this period.</span></div></div>';
  h+=`<div class="sh">Sessions</div><div class="grp">${[...all].reverse().slice(0,30).map(x=>`<a class="r go" href="#h-${x.e.ts}"><span class="m"><span class="t">${esc(fmtDay(x.e.d))}</span><span class="s">${esc(sName(x.e.s))}</span></span><span class="v">${x.sets?x.sets.map(v=>v>0?show(v):'–').join(' / '):show(x.v)} ${u}</span></a>`).join('')}</div>`;
  return{h}}
 

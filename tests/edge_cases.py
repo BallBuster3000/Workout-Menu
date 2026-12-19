@@ -178,7 +178,7 @@ with sync_playwright() as p:
     b, pg = mk(p)
     seed(pg, [E('2026-06-01', 'full')], body={'2026-03-01': {'w': 80, 'u': 1}}, bodyAsk=True)
     go(pg, 'menu'); card = pg.locator('[data-bnag]').count(); t = txt(pg)
-    res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Weekly'):t.find('Weekly') + 120])
+    res('body check-in after 3 months shows last weight date', card and 'Last:' in t, t[t.find('Log your'):t.find('Log your') + 120])
     if card: pg.click('[data-bnag]'); pg.wait_for_timeout(150)
     pg.clock.set_system_time(utc(datetime.datetime(2026, 6, 16, 9, 0))); pg.reload(); pg.wait_for_timeout(250)
     res('"Not this week" hides it for 6 days', pg.locator('[data-bnag]').count() == 0)
@@ -1314,10 +1314,11 @@ with sync_playwright() as p:
     mob = pg.evaluate("Object.keys(S).find(k=>S[k].g==='mobility')")
     seed(pg, [E('2026-06-08', mob), E('2026-06-10', 'swim')], rd={'2026-06-09': 1}, goal={'main': 'health', 'second': None, 'adj': {}}, goalAt=9, onb=1); go(pg, 'menu')
     if pg.locator('[data-plexp][aria-expanded=false]').count(): pg.click('[data-plexp]'); pg.wait_for_timeout(200)
-    ticks = pg.evaluate("""()=>{const v=n=>{const d=document.createElement('i');d.style.background='var('+n+')';document.body.append(d);const c=getComputedStyle(d).backgroundColor;d.remove();return c};const want={w:v('--ok'),s:v('--acc-3'),z:v('--rest')};
-      return [...document.querySelectorAll('#app .pck.on')].map(e=>{const k=['w','s','z'].find(c=>e.classList.contains(c));return [k||'none',k?getComputedStyle(e).backgroundColor===want[k]:false]})}""")
+    ticks = pg.evaluate("""()=>{const v=n=>{const d=document.createElement('i');d.style.background='var('+n+')';document.body.append(d);const c=getComputedStyle(d).backgroundColor;d.remove();return c};const want={w:v('--ok'),s:v('--acc-3'),z:v('--rest')},acc=v('--acc');
+      return [...document.querySelectorAll('#app .pck.on')].map(e=>{const k=['w','s','z','c'].find(c=>e.classList.contains(c)),cs=getComputedStyle(e);return [k||'none',k==='c'?cs.borderTopColor===acc&&cs.backgroundColor==='rgba(0, 0, 0, 0)':k?cs.backgroundColor===want[k]:false]})}""")
     res('week list: every tick is coloured by its kind of day, like the schedule', len(ticks) > 0 and all(ok for _, ok in ticks), ticks)
     res('week list: a mobility-only day has the stretching colour', any(k == 's' for k, _ in ticks), ticks)
+    res('week list: a cardio-only day has the cardio ring (1.9.0)', any(k == 'c' for k, _ in ticks), ticks)
     b.close()
 # onboarding (1.8.1): measurements are part of About you; Start my plan on the last question opens Workouts, with no plan screen
 with sync_playwright() as p:
@@ -1610,8 +1611,8 @@ with sync_playwright() as p:
     res('icons: General has a cog, distinct from the Settings row on Account', pg.evaluate("(()=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.innerHTML=ICO.gear;return document.querySelector('a[href=\"#settings-general\"] .ri svg').innerHTML===s.innerHTML})()&&ICO.gear!==ICO.sliders&&ICO.gear!==ICO.sun"), '')
     # sore call to action
     go(pg, 'menu')
-    c = pg.locator('#app .sorecta[data-sore]')
-    looks = pg.evaluate("(()=>{const a=document.querySelector('#app .sorecta'),g=document.querySelector('#app .grp');return a&&g?[getComputedStyle(a).backgroundColor,getComputedStyle(g).backgroundColor,getComputedStyle(a).borderTopWidth]:null})()")
+    c = pg.locator('#app .cta.cta-safe [data-sore]')
+    looks = pg.evaluate("(()=>{const a=document.querySelector('#app .cta.cta-safe'),g=document.querySelector('#app .grp');return a&&g?[getComputedStyle(a).backgroundColor,getComputedStyle(g).backgroundColor,getComputedStyle(a).borderTopWidth]:null})()")
     res('sore: Sore or in pain is a call to action that looks different from the cards around it', c.count() == 1 and looks and looks[0] != looks[1] and looks[2] != '0px' and 'spare it' in c.inner_text(), looks)
     c.click(); pg.wait_for_timeout(300)
     res('sore: the call to action still opens the sore question', pg.locator('#ov:not([hidden])').count() == 1, '')
@@ -1685,7 +1686,7 @@ with sync_playwright() as p:
     pg.evaluate("([cs,ck,h])=>{state.hist=h.concat([{ts:h[2].ts+3600e3,d:h[2].d,s:cs,w:{},done:{},eff:1,dist:{[ck]:5},rx:{[ck]:'30 min'}}]);persist()}", [cs, ck, [{'ts': T(4), 'd': D(4), 's': 'full', 'w': {'squat': 80}, 'done': {}, 'eff': 1, 'note': '=SUM(A1)'}, {'ts': T(3), 'd': D(3), 's': 'full', 'w': {}, 'done': {}, 'eff': 1}, {'ts': T(2), 'd': D(2), 's': 'full', 'w': {}, 'done': {}, 'eff': 2}]])
     pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(500)
     t = pg.inner_text('#app')
-    res('areas worked: Progress shows the figure with a text alternative', 'Areas worked' in t and pg.locator('svg.amap[role=img]').count() == 1 and 'Legs' in (pg.get_attribute('svg.amap', 'aria-label') or ''), t[:200])
+    res('areas worked: Progress shows the muscles figure with a text alternative', 'Muscles worked' in t and pg.locator('svg.amap[role=img]').count() == 1 and 'Quads' in (pg.get_attribute('svg.amap', 'aria-label') or ''), t[:200])
     res('cardio distance: Progress shows distance and pace', 'Cardio distance' in t and '5 km' in t and '6:00 per km' in t, t[t.find('Cardio'):t.find('Cardio') + 120] if 'Cardio' in t else t[:200])
     csv = pg.evaluate('csvRows()').split('\r\n')
     res('CSV: a header row, one row per set, weights in the unit shown', csv[0].startswith('Date,Workout,Exercise,Set,Reps') and any(',80,kg,' in r for r in csv), csv[:3])
@@ -1693,6 +1694,231 @@ with sync_playwright() as p:
     res('CSV: cardio distance has its own column', any(',5,km,' in r for r in csv), [r for r in csv if ',km,' in r][:1])
     go(pg, 'data'); res('CSV: Data and privacy offers the spreadsheet export', 'Export sets as a spreadsheet' in pg.inner_text('#app'), '')
     res('1.8.5 history checks: no script errors', not errs, errs)
+    b.close()
+# 1.9.0 (EPIC-9, EPIC-10): Library search for workouts, no Browse on Workouts, calls to action
+CONTRAST_JS = """(sel)=>{const px=c=>{const k=document.createElement('canvas');k.width=k.height=1;const x=k.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);return[...x.getImageData(0,0,1,1).data].slice(0,3)};
+ const L=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+ const cr=(a,b)=>{const x=L(a),y=L(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ const card=document.querySelector(sel);if(!card)return null;const bg=px(getComputedStyle(card).backgroundColor);
+ const mix=(fg,bg,o)=>fg.map((v,i)=>Math.round(v*o+bg[i]*(1-o)));
+ const t=e=>{const cs=getComputedStyle(e);return cr(mix(px(cs.color),bg,+cs.opacity),bg)};
+ const q=s=>card.querySelector(s);return{title:t(q('.t')),sub:t(q('.s')),x:q('.ctax')?t(q('.ctax')):99,icon:cr(px(getComputedStyle(q('.sci')).backgroundColor),bg)}}"""
+with sync_playwright() as p:
+    b, pg = fresh(p, '#lib', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'never': ['upper-bench']}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    t = pg.inner_text('#app')
+    res('library: titled Library, searching exercises and workouts', pg.inner_text('h1') == 'Library' and pg.get_attribute('#libq', 'placeholder') == 'Search exercises and workouts', pg.inner_text('h1'))
+    secs = pg.evaluate("MENU.root.items.filter(x=>x[0].startsWith('m-')).every(x=>!!document.querySelector('#libl a[href=\"#'+x[0]+'\"]'))")
+    res('library: with nothing typed, every workout section is listed and opens', secs, t[:200])
+    pg.fill('#libq', 'squat focus'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: a workout is found by name, under Workouts, before exercises', l.startswith('Workouts') and 'Squat Focus' in l, l[:200])
+    pg.fill('#libq', 'face pull'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: a workout is found by an exercise it holds, and a hidden one is marked', 'Includes Face Pull' in l and 'Hidden from suggestions' in l and 'Exercises · ' in l, l[:300])
+    pg.evaluate("state.cw['900']={t:'Zebra Day',sec:'m-strength',items:[['pushup','3x10']],u:Date.now()};regCW();persist();refresh()")
+    pg.fill('#libq', 'zebra'); pg.wait_for_timeout(150); l = pg.inner_text('#libl')
+    res('library: the person\'s own workouts are found, marked Yours', 'Zebra Day' in l and 'Yours' in l, l[:200])
+    pg.click('#libl [data-libwk]'); pg.wait_for_timeout(400); opened = pg.evaluate('location.hash')
+    pg.go_back(); pg.wait_for_timeout(400)
+    res('library: a workout result opens the workout, and Back keeps the query', opened == '#s-c-900' and pg.evaluate('location.hash') == '#lib' and pg.input_value('#libq') == 'zebra', [opened, pg.input_value('#libq')])
+    pg.fill('#libq', 'qqqzzz'); pg.wait_for_timeout(150)
+    res('library: no match says so for both', 'No exercises or workouts match.' in pg.inner_text('#libl'), '')
+    pg.fill('#libq', ''); pg.wait_for_timeout(100)
+    for st in [{'showAll': 0}, {'showAll': 1}]:
+        pg.evaluate("s=>{Object.assign(state,s);persist()}", st); go(pg, 'menu')
+        res('workouts: no Browse section (%s)' % ('Show everything' if st['showAll'] else 'stage 0'), 'Browse' not in pg.inner_text('#app') and pg.locator('#app a[href="#m-strength"]').count() == 0, '')
+    res('1.9.0 library checks: no script errors', not errs, errs)
+    b.close()
+    for scheme in ['light', 'dark']:
+        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': [], 'bodyAsk': True, 'body': {'2026-01-05': {'w': 80, 'u': 1}}})
+        pg.goto('about:blank'); pg.goto(U + '#menu'); pg.wait_for_timeout(500)
+        t = pg.inner_text('#app')
+        res('check-in (%s): a reminder call to action, not a section' % scheme, pg.locator('#app .cta.cta-remind [data-bopen]').count() == 1 and 'Weekly check-in' not in t and 'Last: 80 kg' in t, t[:200])
+        res('check-in (%s): × is a 44 px button labelled Not this week; the safety one has none' % scheme, pg.get_attribute('.cta-remind .ctax', 'aria-label') == 'Not this week' and pg.evaluate("(()=>{const r=document.querySelector('.cta-remind .ctax').getBoundingClientRect();return r.width>=44&&r.height>=44})()") and pg.locator('.cta-safe .ctax').count() == 0, '')
+        for sel in ['.cta.cta-remind', '.cta.cta-safe']:
+            c = pg.evaluate(CONTRAST_JS, sel)
+            res('call to action %s (%s): text 4.5:1 and icon 3:1 on the card' % (sel, scheme), c and min(c['title'], c['sub'], c['x']) >= 4.5 and c['icon'] >= 3, c)
+        if scheme == 'light':
+            pg.click('.cta-remind .ctab'); pg.wait_for_timeout(300)
+            res('check-in: tapping the call to action opens the weight sheet', pg.locator('#ov:not([hidden])').count() == 1, '')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            pg.evaluate("state.body[ymd()]={w:79,u:1};persist();refresh()"); pg.wait_for_timeout(200)
+            res('check-in: logging a weight removes the call to action', pg.locator('.cta-remind').count() == 0, '')
+            pg.evaluate("delete state.body[ymd()];state.bodyAsk=false;persist();refresh()"); pg.wait_for_timeout(200)
+            res('check-in: the setting still turns it off', pg.locator('.cta-remind').count() == 0, '')
+        res('1.9.0 call-to-action checks (%s): no script errors' % scheme, not errs, errs)
+        b.close()
+# 1.9.0 (STORY-27): cardio days in the calendar
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i, h=9: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(h)).timestamp() * 1000)
+    H = [{'ts': T(1), 'd': D(1), 's': 'easy', 'w': {}}, {'ts': T(2), 'd': D(2), 's': 'full', 'w': {}}, {'ts': T(2, 18), 'd': D(2), 's': 'walk-brisk', 'w': {}}, {'ts': T(3), 'd': D(3), 's': 'upper-bench', 'w': {}}]
+    b, pg = fresh(p, '#cal', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    cls = lambda i: pg.get_attribute('[data-day="%s"]' % D(i), 'class') or ''
+    same_month = lambda i: D(i)[:7] == d0.isoformat()[:7]
+    if all(same_month(i) for i in (1, 2, 3)):
+        res('calendar: a cardio-only day is its own kind, told apart from a workout day', ' c' in ' ' + cls(1) and ' w' in ' ' + cls(3) and pg.locator('[data-day="%s"] .cdm' % D(3)).count() == 0, [cls(1), cls(3)])
+        res('calendar: a day with a workout and cardio shows both', ' w' in ' ' + cls(2) and pg.locator('[data-day="%s"] .cdm' % D(2)).count() == 1 and 'workout and cardio' in (pg.get_attribute('[data-day="%s"]' % D(2), 'aria-label') or ''), cls(2))
+        t = pg.inner_text('#app')
+        res('calendar: the legend adds Cardio and the month counts cardio days', bool('Cardio\n' in t + '\n' and re.search(r'Cardio days\s+2', t) and re.search(r'Workouts\s+2', t)), t[-220:])
+        pg.click('[data-day="%s"]' % D(2)); pg.wait_for_timeout(300)
+        res('calendar: the day sheet names the day\'s kinds', 'Workout and cardio' in pg.inner_text('#ov .prx'), pg.inner_text('#ov .prx'))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        cc = pg.evaluate("(()=>{const e=document.querySelector('.dy.c'),w=document.querySelector('.dy.w');return[getComputedStyle(e).backgroundImage.includes('gradient'),getComputedStyle(e).color,getComputedStyle(w).backgroundColor]})()")
+        res('calendar: cardio is a teal ring, not a new colour', cc[0] and cc[1] == cc[2], cc)
+    res('week row: a cardio-only day has the cardio ring and says so', pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=weekStrip();const e=d.querySelector('.wd.c');return !!e&&e.getAttribute('aria-label').includes('cardio')})()"), '')
+    res('1.9.0 calendar checks: no script errors', not errs, errs)
+    b.close()
+# 1.9.0 (STORY-28): rest-day suggestions weigh how hard the days were
+with sync_playwright() as p:
+    b, pg = mk(p, t=datetime.datetime(2026, 6, 11, 9, 0))
+    run = lambda effs, sid='full': [E('2026-06-%02d' % (11 - len(effs) + i), sid, eff=f) for i, f in enumerate(effs)]
+    day = lambda: pg.evaluate("(()=>{const d=dayInfo(false);return[d.kind,d.why]})()")
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3); d = day()
+    res('rest: five light days in a row suggest a recovery day, not rest', d[0] == 'easy' and 'recovery day' in d[1] and 'all of them light' in d[1], d)
+    seed(pg, run([1, 1, 1, 1, 1]), onb=1, dv=3); d = day()
+    res('rest: five demanding days in a row still suggest a rest day', d[0] == 'restsug' and '5 days in a row' in d[1], d)
+    seed(pg, run([1, 2, 1, 1, 2, 1]), onb=1, dv=3); d = day()
+    res('rest: six demanding days in a row still mean a full rest day', d[0] == 'rest', d)
+    seed(pg, run([1, 0, 1, 1, 0, 1, 1]), onb=1, dv=3); d = day()
+    res('rest: light days in the run do not count (7 days, 5 demanding: rest suggested)', d[0] == 'restsug', d)
+    seed(pg, run([0, 1, 0, 1, 0, 1]), onb=1, dv=3); d = day()
+    res('rest: a long run of mostly light days gets a recovery day, with the reason', d[0] == 'easy' and 'only 3 of them demanding' in d[1], d)
+    seed(pg, run([None, None, None, None, None, None], 'walk-gentle'), onb=1, dv=3); d = day()
+    gl = pg.evaluate("S['walk-gentle'].lv")
+    res('rest: unrated gentle workouts count as light', gl != 1 or d[0] not in ('rest', 'restsug'), [gl, d])
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3, noEase=True); d = day()
+    res('rest: with easier days turned off, light days bring no suggestion', d[0] == 'normal', d)
+    seed(pg, run([0, 0, 0, 0, 0]), onb=1, dv=3, noEase=False, soreDays={'2026-06-11': {'a': {'knee_r': 2}, 'u': 1}}); d = day()
+    res('rest: strong pain still always means rest', d[0] == 'rest' and 'Strong pain' in d[1], d)
+    seed(pg, [E('2026-06-10', 'upper-bench', eff=2)], onb=1, dv=3, soreDays={}); main = pg.evaluate("recommend().main")
+    res('rest: after a hard upper day the next pick is not another upper session', pg.evaluate("id=>S[id].g", main) != 'upper', main)
+    rules = pg.evaluate("(()=>{for(const k of ['howrec'])try{const v=view(k);if(v&&v.h&&v.h.includes('Light days'))return true}catch(e){}return false})()")
+    res('rest: How suggestions work explains light days', rules, '')
+    res('1.9.0 rest checks: no script errors', not pg.errs, pg.errs)
+    b.close()
+# 1.9.0 (STORY-29): what opens and when
+with sync_playwright() as p:
+    b, pg = fresh(p, '#menu', pre={'onb': 1, 'dv': 3, 'hist': []}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    t1 = pg.locator('#app .tip1.unl.stl')
+    res('stages: before the first workout, Workouts lists every stage once', t1.count() == 1 and all(x in t1.inner_text() for x in ['1st workout', '3rd workout', '6 workouts', 'Settings, General']), t1.inner_text() if t1.count() else '')
+    pg.evaluate("state.level='new';persist();refresh()"); pg.wait_for_timeout(200)
+    res('stages: the list follows the level (10 workouts at New)', '10 workouts' in pg.inner_text('#app .tip1.unl') and 'a week after' not in pg.inner_text('#app .tip1.unl'), '')
+    pg.evaluate("state.level='regular';persist();refresh()"); pg.wait_for_timeout(200)
+    pg.click('#app .tip1.unl [data-tipx]'); pg.wait_for_timeout(400); go(pg, 'lib'); go(pg, 'menu')
+    res('stages: Got it hides the list for good', pg.locator('#app .tip1.stl').count() == 0, '')
+    go(pg, 'settings-general')
+    res('stages: Settings, General has What opens and when', pg.locator('#app a[href="#stages"]').count() == 1, '')
+    pg.click('#app a[href="#stages"]'); pg.wait_for_timeout(300); t = pg.inner_text('#app')
+    res('stages: the page lists each stage with how many workouts are left', 'From the start' in t and '3 more workouts to go' in t and pg.locator('#app .pck.on').count() == 1, t[:300])
+    n = pg.evaluate("stageList().length")
+    res('stages: the page is built from the same list as stage()', pg.locator('#app .grp .r').count() == n + 2 and pg.evaluate("stageList()[1].need") == 3, n)
+    pg.evaluate("state.hist=[{ts:Date.now()-864e5*2,d:addD(ymd(),-2),s:'full',w:{}},{ts:Date.now()-864e5,d:addD(ymd(),-1),s:'full',w:{}},{ts:Date.now(),d:ymd(),s:'full',w:{}}];persist();refresh()"); pg.wait_for_timeout(300)
+    res('stages: reached stages show a check and Open', pg.locator('#app .pck.on').count() == 3 and pg.evaluate("stage()") == 2, pg.inner_text('#app')[:300])
+    pg.evaluate("state.showAll=1;persist();refresh()"); pg.wait_for_timeout(300)
+    res('stages: with Show everything on, the page says everything is showing', 'everything is already showing' in pg.inner_text('#app') and pg.locator('#app .pck.on').count() >= n + 1, '')
+    res('1.9.0 stages checks: no script errors', not errs, errs)
+    b.close()
+# 1.9.0 (TASK-19, STORY-24): muscles for every exercise, and the muscles figure
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    H = [{'ts': T(1), 'd': D(1), 's': 'upper-bench', 'w': {'bench': 60}}, {'ts': T(2), 'd': D(2), 's': 'lower-squat', 'w': {'squat': 80}}]
+    for scheme in ['light', 'dark']:
+        b = p.chromium.launch(args=['--no-sandbox']); pg = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'showAll': 1})
+        pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(600)
+        if scheme == 'light':
+            bad_mus = pg.evaluate("Object.keys(META).filter(k=>{const d=MUSD[k];if(!d)return true;const[a,b]=d.split('|');const all=(a+' '+b).split(' ').filter(Boolean);return !a.trim()||all.some(m=>!MUSCLES[m])})")
+            res('muscles: every built-in exercise has main muscles, all from the list', not bad_mus and pg.evaluate("Object.keys(MUSCLES).length") >= 18, bad_mus[:10])
+            res('muscles: bench press works chest, helped by triceps and front delts', pg.evaluate("JSON.stringify(exMus('bench'))") == '{"main":["chest"],"help":["triceps","fdelt"]}', pg.evaluate("JSON.stringify(exMus('bench'))"))
+            regions = pg.evaluate("[...new Set([...document.querySelectorAll('svg.amap [data-mus]')].map(e=>e.dataset.mus))].sort()")
+            res('muscles figure: a separate region for each of the 18 muscles', regions == sorted(pg.evaluate("Object.keys(MUSCLES)")), regions)
+            lab = pg.get_attribute('svg.amap', 'aria-label') or ''
+            res('muscles figure: the text alternative lists muscles most worked first, with sets', 'most first' in lab and lab.index('Chest') < lab.index('Calves') if 'Calves' in lab else 'Chest' in lab and 'hard sets' in lab, lab[:200])
+            fills = pg.evaluate("(()=>{const f=m=>+document.querySelector('svg.amap [data-mus=\"'+m+'\"]').getAttribute('fill-opacity');return[f('chest'),f('triceps'),f('calves'),document.querySelector('svg.amap [data-mus=\"calves\"]').getAttribute('fill')]})()")
+            res('muscles figure: main muscles shade darker than helping ones; unworked ones are track', fills[0] > 0 and fills[3] == 'var(--track)', fills)
+            t0 = pg.inner_text('svg.amap ~ .tip')
+            res('muscles figure: the note names muscles not worked', 'Not worked:' in t0 and 'Tap a muscle' in t0, t0)
+            pg.click('svg.amap [data-mus="chest"] >> nth=0'); pg.wait_for_timeout(200)
+            tip = pg.inner_text('svg.amap ~ .tip')
+            res('muscles figure: tapping a muscle names it, its sets and the exercises that worked it most', tip.startswith('Chest:') and 'hard set' in tip and 'Bench Press' in tip, tip)
+            pg.evaluate("state.cex['x-77']=['Sandbag Hug','Core','',' 3x10',[],0,Date.now()];state.cex['x-78']=['Neck Thing','Shoulders','','3x10',[],0,Date.now(),['traps']];persist()")
+            res('muscles: a custom exercise without muscles falls back to its area; one with muscles uses them', pg.evaluate("exMus('x-77').main.join()") == 'abs,obliques' and pg.evaluate("exMus('x-78').main.join()") == 'traps', [pg.evaluate("exMus('x-77').main.join()"), pg.evaluate("exMus('x-78').main.join()")])
+            go(pg, 'lib'); pg.click('[data-newex]'); pg.wait_for_timeout(300)
+            res('muscles: Add your own exercise offers main muscles, optional', 'Main muscles (optional)' in pg.inner_text('#ov') and pg.locator('#ov [data-nemu]').count() == 18, '')
+            pg.fill('#nen', 'My Raise'); pg.click('#ov [data-nemu="sdelt"]'); pg.click('#ov [data-nesave]'); pg.wait_for_timeout(300)
+            cx = pg.evaluate("Object.values(state.cex).find(c=>c[0]==='My Raise')")
+            res('muscles: the chosen main muscles are saved with the exercise', cx is not None and cx[7] == ['sdelt'], cx)
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+            pg.evaluate("openEx('dbbench','Dumbbell Bench Press','3x10')"); pg.wait_for_timeout(300)
+            res('muscles: the exercise sheet says Works: main, then the helping muscles', 'Works: Chest. Helped by: Triceps, Front delts.' in pg.inner_text('#ov'), '')
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(200); go(pg, 'prog', 500)
+        c = pg.evaluate("""(()=>{const px=c=>{const k=document.createElement('canvas');k.width=k.height=1;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,1,1);return[...x.getImageData(0,0,1,1).data].slice(0,3)};
+          const L=([r,g,b])=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(g)+.0722*f(b)};
+          const e=document.querySelector('svg.amap [data-mus="calves"]'),card=document.querySelector('svg.amap').closest('.grp');const a=L(px(getComputedStyle(e).stroke)),b=L(px(getComputedStyle(card).backgroundColor));return(Math.max(a,b)+.05)/(Math.min(a,b)+.05)})()""")
+        res('muscles figure (%s): region outlines are at least 3:1 on the card' % scheme, c >= 3, c)
+        res('1.9.0 muscles checks (%s): no script errors' % scheme, not errs, errs)
+        b.close()
+# 1.9.0 (STORY-25): exercise trends compare like with like
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    def RW(i, s, w, reps, eff=1, **kw):
+        e = {'ts': T(i), 'd': D(i), 's': s, 'w': {'csrow': w}, 'ws': {'csrow': [w, w, w]}, 'sets': {'csrow': [[reps, w]] * 3}, 'wm': {'csrow': 'each'}, 'eff': eff}; e.update(kw); return e
+    H = [RW(20, 'upper-incline', 27, 8), RW(13, 'upper-incline', 28, 8), RW(9, 'upper-incline', 29, 8), RW(6, 'upper-incline', 29.5, 8), RW(1, 'full', 20.4, 12, eff=0)]
+    b, pg = fresh(p, '#prog', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'showAll': 1}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    t = pg.inner_text('#app'); row = t[t.find('Chest-Supported'):t.find('Chest-Supported') + 120]
+    res('trends: a lighter session does not turn the row into a drop', 'Strength up' in row and 'down' not in row and '20.4 kg per hand' in row, row)
+    res('trends: the change is estimated strength (weight and reps), compared by medians', pg.evaluate("(()=>{const t=trendCh(trendOf('csrow'));return t&&t.by==='s'&&t.c.length===4})()"), '')
+    res('trends: one light outlier among comparable sessions cannot flip the change', pg.evaluate("trendCh([{e:{d:'2026-01-01'},v:12,s:0},{e:{d:'2026-01-08'},v:12,s:0},{e:{d:'2026-01-15'},v:12,s:0},{e:{d:'2026-01-22'},v:12,s:0},{e:{d:'2026-01-29'},v:10,s:0},{e:{d:'2026-02-05'},v:12,s:0}]).pct") == 0, '')
+    res('trends: real progress still shows (12 to 14 kg is up)', pg.evaluate("trendCh([12,12,14,14,14,14].map((v,i)=>({e:{d:addD('2026-01-01',i*7)},v,s:0}))).pct") > 0, '')
+    res('trends: fewer than 2 comparable sessions says so', pg.evaluate("trendTxt(trendCh([{e:{d:'2026-01-01'},v:12,s:20},{e:{d:'2026-01-08'},v:10,s:15,light:true}]))") == 'Not enough similar sessions yet', '')
+    go(pg, 'p-csrow', 500); t = pg.inner_text('#app')
+    res('trends: the exercise page shows the change as Strength and says what is compared', '+6%' in t and 'Strength' in t and 'comparing your typical recent sessions' in t, t[t.find('Latest'):t.find('Latest') + 200])
+    c = pg.locator('.chart').first
+    res('trends: a lighter session is a hollow point, never marked best', c.locator('.pt.lt').count() == 1 and c.locator('.pt.lt.best').count() == 0, '')
+    c.locator('circle[data-tip]').last.click(); pg.wait_for_timeout(200); tip = c.locator('.tip').inner_text()
+    res('trends: tapping a point shows date, workout, weight × reps and that it was lighter', 'Full Body' in tip and '20.4 × 12' in tip and 'lighter session' in tip, tip)
+    res('trends: kind chips when the exercise was done in more than one kind', pg.locator('[data-exg]').count() == 3 and pg.get_attribute('[data-exg="All"]', 'aria-pressed') == 'true', '')
+    pg.click('[data-exg="Upper"]'); pg.wait_for_timeout(300)
+    res('trends: choosing Upper shows only Upper sessions', pg.locator('.chart').first.locator('.pt').count() == 4 and pg.locator('.chart').first.locator('.pt.lt').count() == 0 and pg.get_attribute('[data-exg="Upper"]', 'aria-pressed') == 'true', '')
+    res('1.9.0 trends checks: no script errors', not errs, errs)
+    b.close()
+# 1.9.0 (STORY-26): the training review
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(9)).timestamp() * 1000)
+    RE = lambda i, s, eff=1, w=None: {'ts': T(i), 'd': D(i), 's': s, 'w': w or {}, 'eff': eff}
+    H = [RE(20, 'lower-squat', w={'squat': 80}), RE(18, 'upper-bench', w={'bench': 60}), RE(16, 'lower-squat', w={'squat': 82}), RE(13, 'upper-bench', 0, {'bench': 60}), RE(11, 'lower-squat', w={'squat': 85}), RE(8, 'upper-bench', 0, {'bench': 60}), RE(6, 'lower-squat', w={'squat': 87}), RE(3, 'upper-bench', 0, {'bench': 60}), RE(1, 'lower-squat', w={'squat': 90})]
+    pre = {'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H, 'goal': {'main': 'muscle', 'second': None, 'adj': {}}, 'goalAt': 1, 'ans': {'equips': ['gym']}}
+    b, pg = fresh(p, '#menu', pre=pre); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    reqs = []; pg.on('request', lambda r: reqs.append(r.url) if not r.url.startswith('http://localhost') and not r.url.startswith('data:') else None)
+    res('review: due once 14 days and 6 workouts have passed (the later of the two)', pg.evaluate("revFirst()") == max(D(6), H[5]['d']) and pg.evaluate("revDue()") is not None, pg.evaluate("[revFirst(),revDue()]"))
+    c = pg.locator('#app .cta.cta-remind [data-revgo]')
+    res('review: Workouts shows it as a reminder call to action', c.count() == 1 and 'from the last 2 weeks' in c.inner_text(), c.inner_text() if c.count() else '')
+    c.click(); pg.wait_for_timeout(700)
+    rows = pg.locator('#review .r')
+    res('review: Progress shows at most 3 findings, each with what it is based on', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and all('Based on' in rows.nth(i).inner_text() for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
+    rv = pg.inner_text('#review')
+    res('review: a workout rated Easy 3 times in a row is the first finding, with Make it harder', rows.first.inner_text().startswith('Upper · Bench Focus felt easy the last 3 times') and pg.locator('#review [data-revlv]').count() == 1, rv[:200])
+    res('review: it says it was made on this phone and when the next one comes', 'Made on this phone' in pg.inner_text('#app') and 'next one is on' in pg.inner_text('#app'), '')
+    res('review: nothing is sent off the phone', not reqs, reqs[:3])
+    lv0 = pg.evaluate("curLv('upper-bench')")
+    pg.click('#review [data-revlv]'); pg.wait_for_timeout(400)
+    res('review: Make it harder raises the level by one and opens the workout', pg.evaluate('location.hash') == '#s-upper-bench' and pg.evaluate("curLv('upper-bench')") == min(3, lv0 + 1), [lv0, pg.evaluate("curLv('upper-bench')")])
+    go(pg, 'menu'); pg.click('#app .cta.cta-remind .ctax'); pg.wait_for_timeout(300)
+    res('review: × hides it until the next review', pg.locator('#app [data-revgo]').count() == 0 and pg.evaluate("state.revX===revDue()"), '')
+    pg.evaluate("state.revX=addD(revDue(),-14);persist();refresh()"); pg.wait_for_timeout(200)
+    res('review: a later review shows it again', pg.locator('#app [data-revgo]').count() == 1, '')
+    pg.evaluate("state.hist=state.hist.slice(-4);persist();refresh()"); go(pg, 'prog', 400)
+    t = pg.inner_text('#app')
+    res('review: before the first review, Progress says when it comes', 'Your training review' in t and 'Your first review comes' in t, t[t.find('Your training'):t.find('Your training') + 120] if 'Your training' in t else t[:120])
+    go(pg, 'stages'); res('review: What opens and when lists the review', 'Your training review on Progress' in pg.inner_text('#app'), '')
+    res('1.9.0 review checks: no script errors', not errs, errs)
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)

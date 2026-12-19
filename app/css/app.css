@@ -793,13 +793,17 @@ h1.lt+p.sub+.grp,h1.lt+p.note+.grp{margin-top:16px!important}
 .subp .panel:not(.fs) .ph h2,.acct .panel:not(.fs) .ph h2{padding:0 48px;min-height:40px;display:flex;align-items:center;justify-content:center}
 .subp .panel:not(.fs) .ph>.x,.acct .panel:not(.fs) .ph>.x{position:relative;z-index:1}
 
-/* Sore or in pain: a call to action on Workouts, in the sore colour (DESIGN.md 4z) */
-.sorecta{display:flex;align-items:center;gap:14px;width:100%;margin-top:24px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--alt) 35%,transparent);border-radius:12px;background:color-mix(in srgb,var(--alt) 10%,var(--grp));color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px}
-.sorecta .sci{width:36px;height:36px;border-radius:50%;background:var(--alt);color:var(--grp);display:grid;place-items:center;flex:none}.sorecta .sci svg{width:20px;height:20px}
-.sorecta .m{display:flex;flex-direction:column;min-width:0;flex:1}.sorecta .t{font-size:calc(17px*var(--fs));font-weight:600}.sorecta .s{font-size:calc(15px*var(--fs));color:var(--ink);opacity:.85}
-.sorecta::after{content:"";width:8px;height:8px;border:solid var(--alt);border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;margin-right:4px}
-.sorecta:active{background:color-mix(in srgb,var(--alt) 18%,var(--grp))}
-@media (hover:hover){.sorecta:hover{background:color-mix(in srgb,var(--alt) 16%,var(--grp))}}
+/* calls to action (DESIGN.md 4ab.2): one card shape, coloured by intent. --c is the intent's hue:
+   cta-safe (sore or pain, coral, never dismissed) and cta-remind (reminders such as the weight check-in, teal) */
+.cta{--c:var(--acc);--on-c:var(--on-acc);display:flex;align-items:stretch;width:100%;margin-top:24px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--grp));color:var(--ink);overflow:hidden}
+.cta.cta-safe{--c:var(--alt);--on-c:var(--grp)}
+.cta .ctab{display:flex;align-items:center;gap:14px;flex:1;min-width:0;padding:14px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:56px}
+.cta .sci{width:36px;height:36px;border-radius:50%;background:var(--c);color:var(--on-c);display:grid;place-items:center;flex:none}.cta .sci svg{width:20px;height:20px}
+.cta .m{display:flex;flex-direction:column;min-width:0;flex:1}.cta .t{font-size:calc(17px*var(--fs));font-weight:600}.cta .s{font-size:calc(15px*var(--fs));color:var(--ink);opacity:.85}
+.cta .ctab::after{content:"";width:8px;height:8px;border:solid var(--c);border-width:2px 2px 0 0;transform:rotate(45deg);flex:none;margin-right:4px}
+.cta .ctax{flex:none;width:44px;min-height:44px;margin-left:-8px;border:0;background:none;color:var(--mute);display:grid;place-items:center;cursor:pointer;padding:0}.cta .ctax svg{width:14px;height:14px}
+.cta .ctab:active,.cta .ctax:active{background:color-mix(in srgb,var(--c) 18%,var(--grp))}
+@media (hover:hover){.cta .ctab:hover,.cta .ctax:hover{background:color-mix(in srgb,var(--c) 16%,var(--grp))}}
 .tip1.unl{margin:16px 0 4px}
 @media (hover:hover) and (pointer:fine){.acct .grp.ic>a.r:hover,.acct .grp.ic>button.r:hover,.subp .grp.ic>a.r:hover,.subp .grp.ic>button.r:hover,.acct .grp.acp>.r:hover{background:var(--hover)}}
 /* the level picker takes its own line when the text is larger, so Moderate fits (DESIGN.md 4z) */
@@ -810,3 +814,19 @@ html[data-fs="2"] .lvr .choice button{padding-left:2px;padding-right:2px}
 html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 /* areas worked figure (DESIGN.md 4aa.10) */
 .amap{display:block;width:100%;max-width:280px;height:auto;margin:8px auto 0}
+/* cardio days (DESIGN.md 4ab.4): a teal ring, not a new colour; a workout day that also had cardio carries a small ring at the bottom right */
+.wd.c i{background:none;border:2px solid var(--acc);color:var(--acc)}
+.pck.on.c{background:none;border:2px solid var(--acc);color:var(--acc)}
+.dy.c{color:var(--acc);font-weight:600;background:radial-gradient(closest-side,transparent calc(100% - 2.5px),var(--acc) calc(100% - 2px));background-origin:content-box;background-clip:content-box}
+.legend .dy.c{background:none;border:2px solid var(--acc)}
+.cdm{position:absolute;bottom:2px;left:calc(50% + 7px);width:10px;height:10px;border-radius:50%;background:var(--grp);box-shadow:inset 0 0 0 2px var(--acc),0 0 0 2px var(--grp)}
+/* the first-launch list of what opens and when (DESIGN.md 4ab.6) */
+.tip1.stl>div{flex:1;min-width:0}.tip1.stl p{margin:0}.tip1.stl ul{margin:6px 0 6px;padding-left:18px}.tip1.stl li{margin:2px 0}
+
+/* a tapped muscle on the Muscles worked figure is outlined (DESIGN.md 4ab.7) */
+.amap .mu{cursor:pointer}.amap .mu.sel{stroke:var(--ink);stroke-width:1.4}
+/* lighter sessions on an exercise chart are faint and left out of the change (DESIGN.md 4ab.8) */
+.ch .pt.lt{fill:var(--grp);stroke:var(--acc);stroke-width:1.5;opacity:.7}
+/* the training review: each finding ends with its one action (DESIGN.md 4ab.9) */
+.rev .ra{margin-top:6px}.rev .ra .lnk{font-weight:600;min-height:32px}
+.amapl{display:flex;justify-content:space-around;max-width:280px;margin:2px auto 0;font-size:calc(13px*var(--fs));color:var(--mute)}
