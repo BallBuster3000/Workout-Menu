@@ -1760,7 +1760,7 @@ with sync_playwright() as p:
         res('calendar: a cardio-only day is its own kind, told apart from a workout day', ' c' in ' ' + cls(1) and ' w' in ' ' + cls(3) and pg.locator('[data-day="%s"] .cdm' % D(3)).count() == 0, [cls(1), cls(3)])
         res('calendar: a day with a workout and cardio shows both', ' w' in ' ' + cls(2) and pg.locator('[data-day="%s"] .cdm' % D(2)).count() == 1 and 'workout and cardio' in (pg.get_attribute('[data-day="%s"]' % D(2), 'aria-label') or ''), cls(2))
         t = pg.inner_text('#app')
-        res('calendar: the legend adds Cardio and the month counts cardio days', 'Cardio\n' in t + '\n' and re.search(r'Cardio days\s+2', t) and re.search(r'Workouts\s+2', t), t[-220:])
+        res('calendar: the legend adds Cardio and the month counts cardio days', bool('Cardio\n' in t + '\n' and re.search(r'Cardio days\s+2', t) and re.search(r'Workouts\s+2', t)), t[-220:])
         pg.click('[data-day="%s"]' % D(2)); pg.wait_for_timeout(300)
         res('calendar: the day sheet names the day\'s kinds', 'Workout and cardio' in pg.inner_text('#ov .prx'), pg.inner_text('#ov .prx'))
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
