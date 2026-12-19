@@ -1746,6 +1746,28 @@ with sync_playwright() as p:
             res('check-in: the setting still turns it off', pg.locator('.cta-remind').count() == 0, '')
         res('1.9.0 call-to-action checks (%s): no script errors' % scheme, not errs, errs)
         b.close()
+# 1.9.0 (STORY-27): cardio days in the calendar
+with sync_playwright() as p:
+    import datetime as _dt
+    d0 = _dt.date.today(); D = lambda i: (d0 - _dt.timedelta(days=i)).isoformat()
+    T = lambda i, h=9: int(_dt.datetime.combine(d0 - _dt.timedelta(days=i), _dt.time(h)).timestamp() * 1000)
+    H = [{'ts': T(1), 'd': D(1), 's': 'easy', 'w': {}}, {'ts': T(2), 'd': D(2), 's': 'full', 'w': {}}, {'ts': T(2, 18), 'd': D(2), 's': 'walk-brisk', 'w': {}}, {'ts': T(3), 'd': D(3), 's': 'upper-bench', 'w': {}}]
+    b, pg = fresh(p, '#cal', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'hist': H}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    cls = lambda i: pg.get_attribute('[data-day="%s"]' % D(i), 'class') or ''
+    same_month = lambda i: D(i)[:7] == d0.isoformat()[:7]
+    if all(same_month(i) for i in (1, 2, 3)):
+        res('calendar: a cardio-only day is its own kind, told apart from a workout day', ' c' in ' ' + cls(1) and ' w' in ' ' + cls(3) and pg.locator('[data-day="%s"] .cdm' % D(3)).count() == 0, [cls(1), cls(3)])
+        res('calendar: a day with a workout and cardio shows both', ' w' in ' ' + cls(2) and pg.locator('[data-day="%s"] .cdm' % D(2)).count() == 1 and 'workout and cardio' in (pg.get_attribute('[data-day="%s"]' % D(2), 'aria-label') or ''), cls(2))
+        t = pg.inner_text('#app')
+        res('calendar: the legend adds Cardio and the month counts cardio days', 'Cardio\n' in t + '\n' and re.search(r'Cardio days\s+2', t) and re.search(r'Workouts\s+2', t), t[-220:])
+        pg.click('[data-day="%s"]' % D(2)); pg.wait_for_timeout(300)
+        res('calendar: the day sheet names the day\'s kinds', 'Workout and cardio' in pg.inner_text('#ov .prx'), pg.inner_text('#ov .prx'))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        cc = pg.evaluate("(()=>{const e=document.querySelector('.dy.c'),w=document.querySelector('.dy.w');return[getComputedStyle(e).backgroundImage.includes('gradient'),getComputedStyle(e).color,getComputedStyle(w).backgroundColor]})()")
+        res('calendar: cardio is a teal ring, not a new colour', cc[0] and cc[1] == cc[2], cc)
+    res('week row: a cardio-only day has the cardio ring and says so', pg.evaluate("(()=>{const d=document.createElement('div');d.innerHTML=weekStrip();const e=d.querySelector('.wd.c');return !!e&&e.getAttribute('aria-label').includes('cardio')})()"), '')
+    res('1.9.0 calendar checks: no script errors', not errs, errs)
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open('out/edge.json', 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
