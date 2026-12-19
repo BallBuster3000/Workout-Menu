@@ -14,6 +14,9 @@ import ast, time
 _K, _N = (int(x) for x in os.environ.get('WM_SHARD', '0/1').split('/'))
 def _plan():
     t = ast.parse(open(os.path.abspath(__file__), encoding='utf-8').read())
+    # a block written the old way would run in every shard, so its cases would count once per shard: refuse it
+    old = [n.lineno for n in t.body if isinstance(n, ast.With) and 'sync_playwright' in ast.unparse(n.items[0].context_expr)]
+    if old: raise SystemExit(f'edge_cases.py: write the block at line(s) {old} as `for p in section():`, not `with sync_playwright() as p:`')
     sizes = [n.end_lineno - n.lineno + 1 for n in t.body
              if isinstance(n, ast.For) and isinstance(n.iter, ast.Call) and getattr(n.iter.func, 'id', '') == 'section']
     load, mine = [0] * _N, set()
@@ -1966,7 +1969,7 @@ for p in section():
     res('1.9.0 review checks: no script errors', not errs, errs)
     b.close()
 # ---------- done marks and set ticks on single exercises; a swap ends with the workout (DESIGN.md 4ad, 4z.2; EPIC-8) ----------
-with sync_playwright() as p:
+for p in section():
     b, pg = mk(p)
     sid = pg.evaluate("Object.keys(S).find(id=>!S[id].cw&&(!canLv(id)||curLv(id)===S[id].lv)&&S[id].items.some(it=>it.ss)&&S[id].items.filter(it=>!it.ss&&setCnt(it[2])>1&&setCnt(it[2])<8).length>=2)")
     pg.goto('about:blank'); pg.goto(U + '#s-' + sid); pg.wait_for_timeout(400)
