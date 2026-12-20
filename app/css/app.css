@@ -565,6 +565,8 @@ body{padding-left:var(--rail)}
 @media (min-width:1024px) and (min-height:560px){
  :root{--rail:248px;--cw:680px}
  .tabs,.tabs[hidden],body.kb .tabs{display:flex}
+ /* the sidebar stays put under an open sheet, dimmed by the backdrop (DESIGN.md 4f) */
+ body.ovon .tabs{visibility:visible}
  .tabs{left:0;right:auto;top:0;bottom:0;width:var(--rail);max-width:none;margin:0;flex-direction:column;justify-content:flex-start;gap:2px;
   padding:20px 12px 20px max(12px,env(safe-area-inset-left));border-radius:0;border:0;border-right:.5px solid var(--sep);box-shadow:none;background:light-dark(rgba(255,255,255,.72),rgba(28,28,30,.72))}
  .tabs::before{content:"Workout Menu";font-size:calc(20px*var(--fs));font-weight:700;letter-spacing:-.01em;color:var(--ink);padding:6px 12px 18px}

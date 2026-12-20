@@ -327,7 +327,7 @@ One layout, three widths. Content stays a single reading column; only the column
 | 1024px and up (iPad landscape, laptops, monitors) | 680px (720px from 1440px) | Left sidebar (`--rail` 248px, 272px from 1440px) with the app name on top | Centred dialog |
 
 - Every fixed element (bottom bar, timer, page-transition layer) starts at `--rail`, never at 0.
-- The sidebar stays visible on every page. During a live workout its other items are dimmed and cannot be tapped, matching the phone, where the tab bar hides.
+- The sidebar stays visible on every page, and under an open sheet or dialog, where the backdrop dims it like the page. (On a phone the tab bar hides under a sheet.) During a live workout its other items are dimmed and cannot be tapped, matching the phone, where the tab bar hides.
 - The sidebar is not a bottom layer: `setDock` ignores it.
 - Charts draw at the column width (`chW()`), so text inside them stays 13px (times the text size) at every width. The first and last date under a bar chart are aligned to the chart's edges so they are never cut off. Never scale a fixed-size SVG chart up.
 - With a mouse, tappable rows get a hover background; focus shows a 2px accent outline.
