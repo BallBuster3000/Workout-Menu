@@ -6,7 +6,7 @@ PICKS = {'What do you want': 'health', 'How active': 'some', 'What can you use':
 def skip_wc(pg):
     """The first screen (sign in or skip, DESIGN.md 4w.12) comes before question 1 when sync is on: skip it."""
     if pg.locator('#ov:not([hidden]) .panel .onbn.wcb').count():
-        pg.click('#ov .panel .onbn.wcb [data-ob="1"]'); pg.wait_for_timeout(150)
+        pg.click('#ov .panel .wci [data-ob="1"]'); pg.wait_for_timeout(150)
 def finish_onb(pg):
     if not pg.locator('#ov:not([hidden]) .panel .onbn').count(): return
     pg.evaluate("()=>{const s=JSON.parse(localStorage.getItem('wm-state')||'{}');s.onb=1;s.dv=s.dv||3;localStorage.setItem('wm-state',JSON.stringify(s))}")
