@@ -1,7 +1,7 @@
 """300-day usage simulation for Workout Menu.
 usage: python3 simulate_300_days.py <persona> <out.json>
 """
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import finish_onb, skip_wc
 import os; os.makedirs('out', exist_ok=True)
 import datetime, json, random, sys, time, re
 from playwright.sync_api import sync_playwright
@@ -103,6 +103,7 @@ with sync_playwright() as p:
         ANS = {'steady': [['strength'], ['new'], ['gym'], ['knees'], ['none'], ['10'], ['3']], 'antoine': [['strength'], ['fit'], ['gym'], ['none'], ['none'], ['45'], ['5']], 'grandma': [['fit'], ['new'], ['none'], ['knees', 'back'], ['arthritis'], ['25'], ['3']]}
         AGE = {'steady': '35', 'antoine': '30', 'grandma': '72'}
         BODY = {'steady': ('180', '80'), 'antoine': ('193', '93'), 'grandma': ('163', '71')}
+        skip_wc(pg)
         if PERSONA in ANS:
             for keys in [['cat']] + ANS[PERSONA]:  # the icon comes first
                 for k in keys:

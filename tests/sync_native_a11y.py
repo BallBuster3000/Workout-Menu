@@ -3,7 +3,7 @@ Sync runs against a small stand-in for Supabase on port 8767 (the same endpoints
 person, readable only with that person's token, writes that name the revision they are based on).
 The store app is a stand-in Capacitor object with the four plugins the app uses.
 Needs the app served on 8765 (run_ci.py does this). Prints PASS/FAIL lines and 'cases N fails M'."""
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb, skip_wc
 import json, os, re, threading, http.server, urllib.parse, itertools
 from playwright.sync_api import sync_playwright
 os.makedirs('out', exist_ok=True)
@@ -153,11 +153,18 @@ with sync_playwright() as p:
 
     # ---- phone B: a new phone signs in from the first questions and gets the history ----
     B = page(b)
-    res('first questions offer sign-in for people who already use the app', B.locator('#panel [data-signin]').count() == 1, B.inner_text('#panel')[:200])
+    t = B.inner_text('#panel')
+    res('first launch with sync on opens the first screen, before question 1 (DESIGN.md 4w.12)', B.locator('#panel .onbn.wcb').count() == 1 and 'Keep your workouts on every device' in t and 'Question 1' not in t, t[:200])
+    res('first screen: Continue with email and Skip for now, and no provider buttons when none is set up', B.locator('#panel [data-signin]').count() == 1 and B.locator('#panel [data-ob="1"]').inner_text() == 'Skip for now' and B.locator('#panel [data-oauth]').count() == 0, t[:200])
+    res('first screen: says to use the same sign-in on each device', 'same sign-in on each device' in t, t[-160:])
+    B.click('#panel [data-ob="1"]'); B.wait_for_timeout(200)
+    res('Skip for now opens question 1, which has a Back button', 'Question 1' in B.inner_text('#panel') and B.locator('#panel [data-ob="-1"]').count() == 1, B.inner_text('#panel')[:80])
+    B.click('#panel [data-ob="-1"]'); B.wait_for_timeout(200)
+    res('Back on question 1 returns to the first screen', B.locator('#panel .onbn.wcb').count() == 1, B.inner_text('#panel')[:80])
     B.click('#panel [data-signin]'); B.wait_for_timeout(200)
-    res('sign-in from the first questions has a way back and no close button', B.locator('[data-sionb]').count() == 1 and B.locator('#panel [data-close]').count() == 0, '')
+    res('sign-in from the first screen has a Back button and no close button', B.locator('[data-sionb]').count() == 1 and B.inner_text('[data-sionb]') == 'Back' and B.locator('#panel [data-close]').count() == 0, '')
     B.click('[data-sionb]'); B.wait_for_timeout(200)
-    res('Back to the questions returns to question 1', 'Question 1' in B.inner_text('#panel'), B.inner_text('#panel')[:80])
+    res('Back returns to the first screen', B.locator('#panel .onbn.wcb').count() == 1, B.inner_text('#panel')[:80])
     sign_in(B, 'pat@example.com')
     res('new phone: after sign-in the first questions close and the history is there', B.locator('#ov').is_hidden() and hist(B) == hist(A) and len(hist(B)) == 2, (hist(B), B.locator('#ov').is_hidden()))
     res('new phone: answers came from the account', B.evaluate('!!state.onb||!!state.ans'), '')
@@ -333,6 +340,13 @@ with sync_playwright() as p:
     DB.smtp_fail = False; A.click('[data-sisend]'); A.wait_for_timeout(500); A.fill('#sicode', '000000'); A.click('[data-siverify]'); A.wait_for_timeout(500)
     m = A.inner_text('#simsg'); res('sign-in: a wrong or old code says so and how to get a new one', 'expired' in m and 'new one' in m, m)
     A.context.close()
+    # 1.11.0: an open device fetches what another device saved, every 30 seconds, without being reopened (DESIGN.md 4w.5)
+    DB.reset(); X = page(b); finish_onb(X); go(X, 'account'); sign_in(X, 'live@example.com'); X.clock.install(); X.reload(); X.wait_for_timeout(1000)
+    Y = page(b); finish_onb(Y); go(Y, 'account'); sign_in(Y, 'live@example.com'); add_workout(Y, 1782000000000); sync(Y)
+    before = 1782000000000 in hist(X)
+    X.clock.fast_forward(31000); X.wait_for_timeout(1500)
+    res('an open device shows a workout saved on another device within 30 seconds', not before and 1782000000000 in hist(X), [before, hist(X)])
+    res('sync every 30 seconds: no script errors', not X.errs and not Y.errs, X.errs + Y.errs); X.context.close(); Y.context.close()
     # a sign-in link (Supabase's default email) signs the web app in
     DB.reset(); DB.users['u9'] = 'link@example.com'; s = DB.session('u9')
     L = page(b); finish_onb(L)
@@ -342,7 +356,7 @@ with sync_playwright() as p:
     res('sign-in link: an expired link says so, and the page still opens', 'did not work' in (L.inner_text('#toast') if L.locator('#toast').count() else '') and L.locator('#app h1').count() == 1, L.url)
     res('sign-in link: no script errors', not L.errs, L.errs); L.context.close()
     # sync from the very start: About you offers it, and a new account comes back to About you with the answers kept
-    DB.reset(); B = page(b)
+    DB.reset(); B = page(b); skip_wc(B)
     for i in range(9):
         if B.locator('#ov .panel [data-oa]').count(): B.click('#ov .panel [data-oa]')
         B.wait_for_timeout(60); B.click('#ov .panel [data-ob="1"]'); B.wait_for_timeout(120)
@@ -355,7 +369,7 @@ with sync_playwright() as p:
     res('About you sign-in: no script errors', not B.errs, B.errs); B.context.close()
     # an existing account signing in from About you skips the rest of the questions
     DB.reset(); C0 = page(b); finish_onb(C0); go(C0, 'account'); sign_in(C0, 'old@example.com'); add_workout(C0, 1781000000000); sync(C0); C0.context.close()
-    C = page(b)
+    C = page(b); skip_wc(C)
     for i in range(9):
         if C.locator('#ov .panel [data-oa]').count(): C.click('#ov .panel [data-oa]')
         C.wait_for_timeout(60); C.click('#ov .panel [data-ob="1"]'); C.wait_for_timeout(120)
