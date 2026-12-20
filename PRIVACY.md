@@ -1,6 +1,6 @@
 # Workout Menu: privacy and safety
 
-Version 1.9.1. This statement matches the "Privacy and safety" page in the app.
+Version 1.9.2. This statement matches the "Privacy and safety" page in the app.
 
 ## Not medical advice
 
@@ -10,7 +10,7 @@ Stop if you feel sharp pain, chest pain or pressure, dizziness, an irregular hea
 
 ## Your data
 
-Your workouts, body records and settings are saved on this device, in the storage that belongs to the app. If you sign in to sync, a copy is also kept in your account on the app's server, private to you, so it appears on your other phones. Signed out, nothing is sent to a server. There is no analytics, no tracking and no advertising. Your first name and profile icon, if you choose them, are saved with them and are part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
+Your workouts, body records and settings are saved on this device, in the storage that belongs to the app. If you sign in to sync, a copy is also kept in your account on the app's server, so it appears on your other phones. Signed out, nothing is sent to a server. There is no analytics, no tracking and no advertising. Your first name and profile icon, if you choose them, are saved with them and are part of your backup file. So are your answers to the first questions, including health conditions, age, menopause and the optional gender. Period dates, if you choose to log them, are saved in the same way. The app loads no code or fonts from other websites.
 
 In a copy of the app built without a sign-in server, this section reads instead:
 
@@ -18,7 +18,7 @@ Your workouts, body records and settings are saved only on this device, in the b
 
 ## Sign-in and sync
 
-Sign-in uses your email address and a code sent to it. There is no password. Your email address and your data are stored by Supabase, the service the app uses for accounts. The app uses them for nothing else. Only you can read your data. Delete my account, under Data and privacy, removes your account and the copy kept with it.
+Sign-in uses your email address and a code sent to it. There is no password. Your email address and your data are stored by Supabase, the service the app uses for accounts. The app uses them for nothing else. Other people who use the app cannot read your data. The person who runs the app can see it on the server and does not share it. Delete my account, under Data and privacy, removes your account and the copy kept with it.
 
 ## Backups and deleting
 
