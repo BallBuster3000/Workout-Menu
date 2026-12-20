@@ -332,6 +332,9 @@ body.ovon .tabs,body.ovon .tabfade,body.ovon .tmm{visibility:hidden}
 .ri{width:28px;height:28px;border-radius:7px;background:var(--neu);color:var(--ink);display:grid;place-items:center;flex:none}
 .ri svg{width:16px;height:16px}
 .grp.ic>.r+.r::before{left:56px}
+/* a folding row in an icon group (Backup files, DESIGN.md 4r): its rows and the row after it keep the group's dividers and height */
+.grp.ic .pld>.r+.r::before{left:56px}.grp.ic>.pld+.r::before{content:"";position:absolute;top:0;left:56px;right:0;border-top:.5px solid var(--sep)}
+.acct .grp.ic>.pld>.r,.subp .grp.ic>.pld>.r{min-height:54px;background:var(--grp)}
 .prof .t{font-size:calc(20px*var(--fs));font-weight:600}
 .stepper.sm{gap:8px}.stepper.sm button{width:32px;height:32px;font-size:calc(20px*var(--fs))}.stepper.sm b{min-width:56px;font-size:calc(15px*var(--fs));font-weight:600}
 .exp{font:calc(13px*var(--fs))/1.4 ui-monospace,Menlo,monospace;margin-top:14px;resize:none}
@@ -459,6 +462,8 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr .rt{gap:8px}
 .onbn .btn+.btn,.sheetb.row .btn+.btn{margin-top:0}
 .onbn .btn{flex:1 1 0;min-height:50px;margin:0}
+/* the first screen stacks its sign-in buttons (DESIGN.md 4w.12) */
+.panel.fs>.onbn.wcb{flex-direction:column}.onbn.wcb .btn{flex:none}
 .fig.wg{padding:14px 10px}
 .wgi{display:block;width:100%;max-height:190px;object-fit:contain;filter:invert(1)}
 .credit{font-size:calc(13px*var(--fs));color:var(--mute);margin:14px 0 0;line-height:1.35}

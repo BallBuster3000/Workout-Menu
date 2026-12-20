@@ -5,6 +5,7 @@
    revision it is based on, so two phones never overwrite each other: the second one merges first. */
 const syncOn=()=>!!(typeof SUPA_URL==='string'&&SUPA_URL&&typeof SUPA_KEY==='string'&&SUPA_KEY);
 let auth=LS.get('wm-auth',null),syncRev=LS.get('wm-rev',0),syncAt=LS.get('wm-syncat',0),syncMsg='',syncBusy=false,syncAgain=false,syncT=null,syncErr=false,syncBig=false;
+const SYNC_EVERY=30000;/* how often the app checks the account while it is on screen */
 const SYNC_MAX=4800000;/* the server refuses a row of 5,000,000 bytes or more (supabase/schema.sql) */
 const signedIn=()=>syncOn()&&!!(auth&&auth.uid&&auth.rt);
 /* Postgres stores jsonb with its keys re-sorted, so the server's copy never matches this phone's as plain text:
@@ -74,13 +75,13 @@ async function syncNow(){if(!signedIn())return false;if(syncBusy){syncAgain=true
  return changed}
 /* show merged data, but never under a sheet, a dialog or a field being typed in */
 function syncRefresh(){const a=document.activeElement;if(!ov.hidden||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;if(typeof refresh==='function')refresh();if(typeof syncUnit==='function')syncUnit();if(typeof remSchedule==='function')remSchedule()}
-if(syncOn()){addEventListener('online',()=>syncSoon(0));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(0);else if(syncT)syncNow()})}
+if(syncOn()){/* while the app is on screen, fetch what another device saved (DESIGN.md 4w.5) */setInterval(()=>{if(signedIn()&&document.visibilityState==='visible'&&!syncBusy&&!syncT&&navigator.onLine!==false)syncNow()},SYNC_EVERY);addEventListener('online',()=>syncSoon(0));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(0);else if(syncT)syncNow()})}
 
 /* the sign-in sheet: email, then the code from the email (DESIGN.md 4w) */
 let siEmail='',siStep=0,siOnb=false,siOnbI=0;
 function signInSheet(msg){const e=siStep===1;panel.innerHTML=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${e?'Enter the code':'Sign in to sync'}</h2><p class="prx">${e?'We sent a code to '+esc(siEmail)+'. It may take a minute to arrive. Check your spam folder if it does not.':'Your workouts and settings are kept on every phone you sign in on. We email you a code. There is no password.'}</p></div>${siOnb?'':X}</div>`+
  (e?`<p class="lbl">Code from the email</p><input class="fld2" id="sicode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-label="Code from the email">`:`<p class="lbl">Email</p><input class="fld2" id="siemail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-label="Email" value="${esc(siEmail)}">`)+
- `<p class="note" id="simsg" role="status"${msg?'':' hidden'}>${esc(msg||'')}</p><div class="sheetb"><button class="btn" type="button" ${e?'data-siverify':'data-sisend'} disabled>${e?'Sign in':'Send code'}</button>${e?'<button class="btn lt2" type="button" data-siback>Use another email</button>':siOnb?'<button class="btn lt2" type="button" data-sionb>Back to the questions</button>':''}</div>`;
+ `<p class="note" id="simsg" role="status"${msg?'':' hidden'}>${esc(msg||'')}</p><div class="sheetb"><button class="btn" type="button" ${e?'data-siverify':'data-sisend'} disabled>${e?'Sign in':'Send code'}</button>${e?'<button class="btn lt2" type="button" data-siback>Use another email</button>':siOnb?'<button class="btn lt2" type="button" data-sionb>'+(siOnbI<0?'Back':'Back to the questions')+'</button>':''}</div>`;
  showOv();const f=document.getElementById(e?'sicode':'siemail'),b=panel.querySelector(e?'[data-siverify]':'[data-sisend]');const ok=()=>{b.disabled=e?!/^\d{6,10}$/.test(f.value.replace(/\s/g,'')):!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.value.trim())};f.addEventListener('input',ok);f.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!b.disabled)b.click()});ok()}
 function siNote(t){const n=document.getElementById('simsg');if(n){n.textContent=t;n.hidden=!t}}
 async function siSend(){const f=document.getElementById('siemail'),b=panel.querySelector('[data-sisend]');if(!f||!b)return;siEmail=f.value.trim().toLowerCase();b.disabled=true;siNote('Sending');
@@ -92,7 +93,7 @@ async function siVerify(){const f=document.getElementById('sicode'),b=panel.quer
  siStep=0;const fromOnb=siOnb;siOnb=false;onbLock=false;closeOv(true);undoToast('Signed in. Syncing your data',null);await syncNow();
  siAfter(fromOnb)}
 /* after signing in: an account with data skips the questions; a new one goes back to the question it left, answers kept */
-function siAfter(fromOnb){if(fromOnb&&firstRun()){onbA=onbA||{};if(!onbA.unit)onbA.unit=state.unit||guessUnit();openOnb(siOnbI)}else{if(fromOnb||onbLock){onbLock=false;closeOv(true);location.hash='#menu'}refresh()}footSync()}
+function siAfter(fromOnb){if(fromOnb&&firstRun()){onbA=onbA||{};if(!onbA.unit)onbA.unit=state.unit||guessUnit();openOnb(Math.max(0,siOnbI))}else{if(fromOnb||onbLock){onbLock=false;closeOv(true);location.hash='#menu'}refresh()}footSync()}
 /* a sign-in link (Supabase's default email) lands here as #access_token=… ; read it before the first page is drawn */
 function siFromLink(){const h=location.hash.slice(1);if(!syncOn()||!/(^|&)(access_token|error_description)=/.test(h))return false;const q=new URLSearchParams(h);
  try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){location.hash=''}

@@ -1,5 +1,5 @@
 """Targeted edge cases. Prints JSON list of results."""
-import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb, finish_real
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from onb import finish_onb, finish_real, skip_wc
 import os; os.makedirs('out', exist_ok=True)
 import datetime, json, re
 from playwright.sync_api import sync_playwright
@@ -283,7 +283,7 @@ for p in section():
     b.close()
 
 # first-run onboarding (whatever the first hash) and upgrades
-def fresh(p, hash_='', pre=None, w=390, h=844):
+def fresh(p, hash_='', pre=None, w=390, h=844, wc=False):
     b = launch(p); pg = b.new_context(viewport={'width': w, 'height': h}).new_page()
     if pre is not None:
         pg.goto(U); pg.evaluate("s=>localStorage.setItem('wm-state',JSON.stringify(s))", pre)
@@ -291,7 +291,9 @@ def fresh(p, hash_='', pre=None, w=390, h=844):
     # a hash-only change is a same-page navigation, so load the page afresh to make the app read the seeded state
     # (not a reload: a reload opens Workouts by design)
     if pre is not None and hash_: pg.goto('about:blank'); pg.goto(U + hash_)
-    pg.wait_for_timeout(500); return b, pg
+    pg.wait_for_timeout(500)
+    if not wc: skip_wc(pg)
+    return b, pg
 def asked(pg): return pg.locator('#ov:not([hidden]) [data-oa]').count() > 0
 for p in section():
     for hh in ['', '#menu', '#account', '#history', '#cal']:
@@ -1015,7 +1017,9 @@ for p in section():
 for p in section():
     b, pg = fresh(p, '#data', {'dv': 3, 'onb': 1, 'ans': {'goal': 'fit'}, 'hist': [E('2026-06-01', 'full')]})
     pg.click('[data-reset]'); pg.wait_for_timeout(200); pg.click('[data-resetok]'); pg.wait_for_timeout(500)
-    res('delete all data opens the first questions, full screen', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0 and not state(pg).get('onb'), '')
+    res('delete all data opens the first screen again, full screen (sync is on and nobody is signed in: DESIGN.md 4w.12)', pg.locator('#ov:not([hidden]) .panel.fs .onbn.wcb').count() > 0 and not state(pg).get('onb'), '')
+    skip_wc(pg)
+    res('delete all data: Skip for now opens question 1', pg.locator('#ov:not([hidden]) .panel.fs [data-oa]').count() > 0, '')
     b.close()
 
 for p in section():
@@ -1626,7 +1630,7 @@ for p in section():
     # a brand-new phone: the offer waits for the first questions
     b = launch(p); pg = b.new_context(viewport={'width': 390, 'height': 844}).new_page(); pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
     pg.goto(url.replace(url.split('#')[0], U)); pg.wait_for_timeout(800)
-    first = pg.locator('#ov [data-impok]').count() == 0 and pg.locator('#ov [data-oa], #ov .onb, #ov [data-onext]').count() > 0
+    first = pg.locator('#ov [data-impok]').count() == 0 and pg.locator('#ov [data-oa], #ov .onb, #ov [data-onext], #ov .onbn').count() > 0
     finish_real(pg); pg.wait_for_timeout(900)
     res('share: on a new phone the workout is offered after the first questions', first and pg.locator('#ov [data-impok]').count() == 1, first)
     res('share: no script errors on a new phone', not pg.errs, pg.errs)
@@ -2145,6 +2149,36 @@ for p in section():
     pg.goto('about:blank'); pg.goto(U + '#cal'); pg.wait_for_timeout(400); pg.click('.cells .dy.today'); pg.wait_for_timeout(350)
     xb = pg.evaluate("(()=>{const x=document.querySelector('#panel [data-close]');const r=x.getBoundingClientRect();return[r.width,r.height]})()")
     res('sheets: a tablet dialog, which cannot be dragged, keeps its close button', xb[0] >= 32 and xb[1] >= 32, xb)
+    b.close()
+import urllib.parse
+for p in section():
+    # 1.11.0: the first screen offers sign-in before question 1 (DESIGN.md 4w.12); js/config.js names a server, so sync is on here
+    for (w, h) in [(320, 568), (390, 844), (844, 390)]:
+        b, pg = fresh(p, '#menu', None, w, h, wc=True)
+        box = pg.locator('#ov .panel').bounding_box(); bs = [x.bounding_box() for x in pg.locator('#ov .panel .onbn.wcb .btn').all()]
+        res(f'first screen {w}x{h}: full screen, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
+            and len(bs) == 2 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
+        b.close()
+    b, pg = fresh(p, '', None, 390, 844, wc=True); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.mouse.click(5, 5); pg.wait_for_timeout(200)
+    res('first screen: Escape and a tap outside do not close it', pg.locator('#ov:not([hidden]) .onbn.wcb').count() == 1, '')
+    pg.evaluate("SUPA_OAUTH.push('google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
+    names = pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts()
+    res('first screen: a provider listed in SUPA_OAUTH gets its own button, above email', names == ['Continue with Google', 'Continue with Microsoft', 'Continue with email', 'Skip for now'], names)
+    went = []
+    pg.route('**/auth/v1/authorize**', lambda r: (went.append(r.request.url), r.fulfill(status=200, content_type='text/html', body='<p>stand-in</p>')))
+    pg.click('#ov [data-oauth="google"]'); pg.wait_for_timeout(600)
+    res('first screen: Continue with Google goes to the sign-in page with a way back to the app', len(went) == 1 and 'provider=google' in went[0] and 'redirect_to=' + urllib.parse.quote('http://localhost:8765/index.html', safe='') in went[0], went)
+    pg.go_back(); pg.wait_for_timeout(600)
+    pg.evaluate("window.Capacitor={isNativePlatform:()=>true};SUPA_OAUTH.push('google');openOnb(-1)"); pg.wait_for_timeout(200)
+    res('first screen: the store app shows no provider buttons', pg.locator('#ov [data-oauth]').count() == 0 and pg.locator('#ov [data-signin]').count() == 1, pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts())
+    res('first screen: no script errors', not errs, errs)
+    b.close()
+    # the answers still start from question 1 after Skip, and Back from question 1 returns here
+    b, pg = fresh(p, '', None, 390, 844, wc=True)
+    pg.click('#ov .panel .onbn.wcb [data-ob="1"]'); pg.wait_for_timeout(200); q1 = q1_open(pg)
+    pg.click('#ov .panel [data-ob="-1"]'); pg.wait_for_timeout(200)
+    res('first screen: Skip for now opens question 1, and Back returns to the first screen', q1 and pg.locator('#ov .panel .onbn.wcb').count() == 1, pg.inner_text('#ov .panel')[:80])
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)

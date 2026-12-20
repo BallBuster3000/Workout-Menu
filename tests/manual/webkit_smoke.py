@@ -1,6 +1,7 @@
 """Onboarding flow and main pages in WebKit (Safari's engine) and Chromium. Run by hand:
 python3 -m playwright install webkit, serve the repo on 8765, then python3 webkit_smoke.py from tests/.
 Prints PASS/FAIL per engine and 'cases N fails M'."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))); from onb import skip_wc
 import re
 from playwright.sync_api import sync_playwright
 U = 'http://localhost:8765/index.html'
@@ -16,7 +17,7 @@ with sync_playwright() as p:
         for (w, h) in [(320, 568), (390, 844), (844, 390)]:
             pg = br.new_context(viewport={'width': w, 'height': h}).new_page(); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
-            pg.goto(U + '#account'); pg.evaluate('localStorage.clear()'); pg.goto(U + '#account'); pg.wait_for_timeout(700)
+            pg.goto(U + '#account'); pg.evaluate('localStorage.clear()'); pg.goto(U + '#account'); pg.wait_for_timeout(700); skip_wc(pg)
             t = pg.inner_text('#ov .panel') if pg.locator('#ov:not([hidden]) .panel').count() else ''
             res(f'{name} {w}x{h}: question 1 opens full screen on a deep link, with no Skip or close', 'Question 1 of 10' in t and pg.locator('#ov .panel [data-onbskip], #ov .panel [data-close]').count() == 0, t[:60])
             for i in range(9):

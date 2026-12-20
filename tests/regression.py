@@ -165,6 +165,9 @@ with sync_playwright() as p:
             if r['bad']: issues.append((f'{tag} {vw}x{vh}: action buttons not reachable',r['bad']))
             return r['n']
         q.goto(U);q.evaluate("localStorage.clear()");q.reload();q.wait_for_timeout(600)
+        if q.locator('#ov:not([hidden]) .onbn.wcb').count():  # the first screen: sign in or skip
+            if not btn_check('first screen'): issues.append((f'first screen {vw}x{vh}: no action buttons'))
+            q.click('#ov .panel .onbn.wcb [data-ob="1"]');q.wait_for_timeout(150)
         for i in range(10):  # onboarding questions
             if not btn_check(f'onboarding question {i+1}'): issues.append((f'onboarding question {i+1} {vw}x{vh}: no action buttons'))
             if q.locator('#ov .panel [data-oa]').count():q.click('#ov .panel [data-oa]')
