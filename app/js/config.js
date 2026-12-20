@@ -6,5 +6,5 @@ const APP_VER='1.11.2';
    row level security in supabase/schema.sql is what keeps each person's data to themselves. */
 const SUPA_URL='https://hmxxkyaymysjthprpbju.supabase.co';
 /* Sign-in providers offered on the first screen besides email, once each is set up in Supabase (STORE.md, step 10): 'google', 'azure' (Microsoft). Empty: email only. */
-const SUPA_OAUTH=[];
+const SUPA_OAUTH=['google'];
 const SUPA_KEY='sb_publishable_egIG2xi2pD-IqhPkXsZJrQ_bByORZyR';
