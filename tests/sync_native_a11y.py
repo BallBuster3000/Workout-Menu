@@ -15,10 +15,10 @@ def res(name, ok, detail=''):
 
 # ---------- a stand-in for Supabase auth and the app_state table ----------
 class DB:
-    users = {}; rows = {}; at = {}; rt = {}; n = itertools.count(1); down = False; refuse_refresh = False; codes = []; writes = 0; refuse_email = False
+    users = {}; rows = {}; at = {}; rt = {}; n = itertools.count(1); down = False; refuse_refresh = False; codes = []; writes = 0; refuse_email = False; smtp_fail = False
     @classmethod
     def reset(c):
-        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes, c.refuse_email = {}, {}, {}, {}, False, False, [], 0, False
+        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes, c.refuse_email, c.smtp_fail = {}, {}, {}, {}, False, False, [], 0, False, False
     @classmethod
     def session(c, uid):
         k = next(c.n); a, r = f'at-{uid}-{k}', f'rt-{uid}-{k}'; c.at[a] = uid; c.rt[r] = uid
@@ -49,6 +49,8 @@ class SBH(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path; b = self.body() if method in ('POST', 'PATCH') else None
         if p == '/auth/v1/otp' and method == 'POST':
             # Supabase's built-in sender only mails members of the project's organisation
+            # a custom email sender whose mail provider refuses its login (Gmail 535)
+            if DB.smtp_fail: return self.out(500, dict(code=500, error_code='unexpected_failure', msg='Error sending confirmation email'))
             if DB.refuse_email: return self.out(400, dict(code=400, error_code='email_address_not_authorized', msg=f'Email address "{b["email"]}" cannot be used as it is not authorized'))
             DB.codes.append(b['email']); return self.out(200, {})
         if p == '/auth/v1/verify' and method == 'POST':
@@ -323,7 +325,10 @@ with sync_playwright() as p:
     A.fill('#siemail', 'friend@example.com'); A.click('[data-sisend]'); A.wait_for_timeout(500)
     m = A.inner_text('#simsg')
     res('sign-in: an address Supabase will not mail says the email sender needs setting up, not "check your connection"', 'email sender' in m and 'connection' not in m, m)
-    DB.refuse_email = False; A.click('[data-sisend]'); A.wait_for_timeout(500); A.fill('#sicode', '000000'); A.click('[data-siverify]'); A.wait_for_timeout(500)
+    DB.refuse_email = False; DB.smtp_fail = True; A.click('[data-sisend]'); A.wait_for_timeout(500)
+    m = A.inner_text('#simsg')
+    res('sign-in: the email sender failing on the server says so and to try later, not "check the email address"', 'email service' in m and 'later' in m and 'Check the email address' not in m, m)
+    DB.smtp_fail = False; A.click('[data-sisend]'); A.wait_for_timeout(500); A.fill('#sicode', '000000'); A.click('[data-siverify]'); A.wait_for_timeout(500)
     m = A.inner_text('#simsg'); res('sign-in: a wrong or old code says so and how to get a new one', 'expired' in m and 'new one' in m, m)
     A.context.close()
     # a sign-in link (Supabase's default email) signs the web app in
