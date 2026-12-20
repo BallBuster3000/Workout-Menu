@@ -18,7 +18,7 @@ class DB:
     users = {}; rows = {}; at = {}; rt = {}; n = itertools.count(1); down = False; refuse_refresh = False; codes = []; writes = 0; refuse_email = False; smtp_fail = False
     @classmethod
     def reset(c):
-        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes, c.refuse_email, c.smtp_fail = {}, {}, {}, {}, False, False, [], 0, False, False
+        c.users, c.rows, c.at, c.rt, c.down, c.refuse_refresh, c.codes, c.writes, c.refuse_email, c.smtp_fail = {}, {}, {}, {}, False, False, [], 0, False, False; c.meta = {}
     @classmethod
     def session(c, uid):
         k = next(c.n); a, r = f'at-{uid}-{k}', f'rt-{uid}-{k}'; c.at[a] = uid; c.rt[r] = uid
@@ -64,7 +64,7 @@ class SBH(http.server.BaseHTTPRequestHandler):
         if p == '/auth/v1/logout': return self.out(204)
         uid = self.uid()
         if p == '/auth/v1/user' and method == 'GET':
-            return self.out(200, dict(id=uid, email=DB.users[uid])) if uid in DB.users else self.out(401, dict(msg='invalid JWT'))
+            return self.out(200, dict(id=uid, email=DB.users[uid], user_metadata=DB.meta.get(uid, {}))) if uid in DB.users else self.out(401, dict(msg='invalid JWT'))
         if not uid or uid not in DB.users: return self.out(401, dict(message='JWT expired'))
         if p == '/rest/v1/rpc/delete_my_account':
             DB.users.pop(uid, None); DB.rows.pop(uid, None); return self.out(204)
@@ -155,7 +155,9 @@ with sync_playwright() as p:
     B = page(b)
     t = B.inner_text('#panel')
     res('first launch with sync on opens the first screen, before question 1 (DESIGN.md 4w.12)', B.locator('#panel .onbn.wcb').count() == 1 and 'Keep your workouts on every device' in t and 'Question 1' not in t, t[:200])
-    res('first screen: Continue with email and Skip for now, and no provider buttons when none is set up', B.locator('#panel [data-signin]').count() == 1 and B.locator('#panel [data-ob="1"]').inner_text() == 'Skip for now' and B.locator('#panel [data-oauth]').count() == 0, t[:200])
+    res('first screen: Continue with email and Skip for now, and no provider buttons when the config names none', B.locator('#panel [data-signin]').count() == 1 and B.locator('#panel [data-ob="1"]').inner_text() == 'Skip for now' and B.locator('#panel [data-oauth]').count() == 0, t[:200])
+    res('js/config.js offers Google sign-in (set up in Supabase, STORE.md step 10)', "const SUPA_OAUTH=['google'];" in open('../app/js/config.js').read(), '')
+    res('privacy says Google confirms who you are and gives the app your email, in the app and in PRIVACY.md', all('Google confirms who you are and gives the app your email address and name' in open(f).read() for f in ('../PRIVACY.md', '../app/js/views.js')), '')
     res('first screen: says to use the same sign-in on each device', 'same sign-in on each device' in t, t[-160:])
     B.click('#panel [data-ob="1"]'); B.wait_for_timeout(200)
     res('Skip for now opens question 1, which has a Back button', 'Question 1' in B.inner_text('#panel') and B.locator('#panel [data-ob="-1"]').count() == 1, B.inner_text('#panel')[:80])
@@ -363,6 +365,26 @@ with sync_playwright() as p:
     L.goto('about:blank'); L.goto(U + '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'); L.wait_for_timeout(800)
     res('sign-in link: an expired link says so, and the page still opens', 'did not work' in (L.inner_text('#toast') if L.locator('#toast').count() else '') and L.locator('#app h1').count() == 1, L.url)
     res('sign-in link: no script errors', not L.errs, L.errs); L.context.close()
+    # Continue with Google: the first name Google gives fills an empty Name, never one typed or synced (DESIGN.md 4w.13)
+    def google_back(pg, uid):
+        t = DB.session(uid); pg.goto('about:blank')
+        pg.goto(U + f"#access_token={t['access_token']}&refresh_token={t['refresh_token']}&expires_in=3600&token_type=bearer"); pg.wait_for_timeout(1500)
+    DB.reset(); DB.users['g1'] = 'sam@example.com'; DB.meta['g1'] = {'given_name': 'Sam', 'full_name': 'Sam Lee', 'name': 'Sam Lee'}
+    G = page(b); finish_onb(G); G.evaluate("delete state.name;persist()"); google_back(G, 'g1')
+    sync(G)
+    res('Google sign-in fills an empty Name with the first name, and it syncs', G.evaluate('state.name') == 'Sam' and (DB.rows.get('g1', {}).get('data') or {}).get('name') == 'Sam', [G.evaluate('state.name'), DB.rows.get('g1', {}).get('data', {}).get('name')])
+    G.context.close()
+    DB.reset(); DB.users['g2'] = 'alex@example.com'; DB.meta['g2'] = {'full_name': '  Alex   Morgan '}
+    G = page(b); finish_onb(G); G.evaluate("delete state.name;persist()"); google_back(G, 'g2')
+    res('Google sign-in without given_name takes the first word of the full name', G.evaluate('state.name') == 'Alex', G.evaluate('state.name')); G.context.close()
+    DB.reset(); DB.users['g3'] = 'kim@example.com'; DB.meta['g3'] = {'given_name': 'Kimberly'}
+    G = page(b); finish_onb(G); G.evaluate("state.name='Kim';persist()"); google_back(G, 'g3')
+    res('Google sign-in keeps a name already typed on this phone', G.evaluate('state.name') == 'Kim', G.evaluate('state.name')); G.context.close()
+    DB.reset(); P0 = page(b); finish_onb(P0); P0.evaluate("state.name='Pat';persist()"); go(P0, 'account'); sign_in(P0, 'pat@example.com'); sync(P0); P0.context.close()
+    gid = next(k for k, v in DB.users.items() if v == 'pat@example.com'); DB.meta[gid] = {'given_name': 'Patricia'}
+    G = page(b); finish_onb(G); G.evaluate("delete state.name;persist()"); google_back(G, gid)
+    res('Google sign-in keeps the name the account already has from another device', G.evaluate('state.name') == 'Pat', G.evaluate('state.name'))
+    res('Google name: no script errors', not G.errs, G.errs); G.context.close()
     # About you no longer offers sign-in: the first screen does (DESIGN.md 4w.9)
     DB.reset(); B = page(b); skip_wc(B)
     for i in range(9):

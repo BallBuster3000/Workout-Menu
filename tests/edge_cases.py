@@ -2156,13 +2156,13 @@ for p in section():
     for (w, h) in [(320, 568), (390, 844), (844, 390)]:
         b, pg = fresh(p, '#menu', None, w, h, wc=True)
         box = pg.locator('#ov .panel').bounding_box(); bs = [x.bounding_box() for x in pg.locator('#ov .panel .onbn.wcb .btn').all()]
-        res(f'first screen {w}x{h}: full screen, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
-            and len(bs) == 2 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
+        res(f'first screen {w}x{h}: full screen, Continue with Google, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
+            and len(bs) == 3 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
         b.close()
     b, pg = fresh(p, '', None, 390, 844, wc=True); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.mouse.click(5, 5); pg.wait_for_timeout(200)
     res('first screen: Escape and a tap outside do not close it', pg.locator('#ov:not([hidden]) .onbn.wcb').count() == 1, '')
-    pg.evaluate("SUPA_OAUTH.push('google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
+    pg.evaluate("SUPA_OAUTH.splice(0,9,'google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
     names = pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts()
     res('first screen: a provider listed in SUPA_OAUTH gets its own button, above email', names == ['Continue with Google', 'Continue with Microsoft', 'Continue with email', 'Skip for now'], names)
     went = []
@@ -2170,7 +2170,7 @@ for p in section():
     pg.click('#ov [data-oauth="google"]'); pg.wait_for_timeout(600)
     res('first screen: Continue with Google goes to the sign-in page with a way back to the app', len(went) == 1 and 'provider=google' in went[0] and 'redirect_to=' + urllib.parse.quote('http://localhost:8765/index.html', safe='') in went[0], went)
     pg.go_back(); pg.wait_for_timeout(600)
-    pg.evaluate("window.Capacitor={isNativePlatform:()=>true};SUPA_OAUTH.push('google');openOnb(-1)"); pg.wait_for_timeout(200)
+    pg.evaluate("window.Capacitor={isNativePlatform:()=>true};openOnb(-1)"); pg.wait_for_timeout(200)
     res('first screen: the store app shows no provider buttons', pg.locator('#ov [data-oauth]').count() == 0 and pg.locator('#ov [data-signin]').count() == 1, pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts())
     res('first screen: no script errors', not errs, errs)
     b.close()
