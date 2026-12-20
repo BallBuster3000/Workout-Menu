@@ -1,7 +1,7 @@
 {
   "name": "workout-menu",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Workout Menu as a store app for iPhone and Android. The web app (app/) needs no build; see docs/STORE.md.",
   "scripts": {
     "web": "node scripts/copy-web.mjs",
