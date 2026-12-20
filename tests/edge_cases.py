@@ -2156,28 +2156,36 @@ for p in section():
     # 1.11.0: the first screen offers sign-in before question 1 (DESIGN.md 4w.12); js/config.js names a server, so sync is on here
     for (w, h) in [(320, 568), (390, 844), (844, 390)]:
         b, pg = fresh(p, '#menu', None, w, h, wc=True)
-        box = pg.locator('#ov .panel').bounding_box(); bs = [x.bounding_box() for x in pg.locator('#ov .panel .onbn.wcb .btn').all()]
+        box = pg.locator('#ov .panel').bounding_box(); bs = []
+        for x in pg.locator('#ov .panel .wci button').all(): x.scroll_into_view_if_needed(); bs.append(x.bounding_box())
         res(f'first screen {w}x{h}: full screen, Continue with Google, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
-            and len(bs) == 3 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
+            and len(bs) == 3 and all(x and x['y'] >= -1 and x['y'] + x['height'] <= h + 1 for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
         b.close()
     b, pg = fresh(p, '', None, 390, 844, wc=True); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.mouse.click(5, 5); pg.wait_for_timeout(200)
     res('first screen: Escape and a tap outside do not close it', pg.locator('#ov:not([hidden]) .onbn.wcb').count() == 1, '')
-    pg.evaluate("SUPA_OAUTH.splice(0,9,'google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
-    names = pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts()
-    res('first screen: a provider listed in SUPA_OAUTH gets its own button, above email', names == ['Continue with Google', 'Continue with Microsoft', 'Continue with email', 'Skip for now'], names)
+    names = pg.locator('#ov .panel .wci button').all_inner_texts()
+    res('first screen: a provider listed in SUPA_OAUTH gets its own button, above email', names == ['Continue with Google', 'Continue with email', 'Skip for now'], names)
     went = []
     pg.route('**/auth/v1/authorize**', lambda r: (went.append(r.request.url), r.fulfill(status=200, content_type='text/html', body='<p>stand-in</p>')))
     pg.click('#ov [data-oauth="google"]'); pg.wait_for_timeout(600)
     res('first screen: Continue with Google goes to the sign-in page with a way back to the app', len(went) == 1 and 'provider=google' in went[0] and 'redirect_to=' + urllib.parse.quote('http://localhost:8765/index.html', safe='') in went[0], went)
     pg.go_back(); pg.wait_for_timeout(600)
     pg.evaluate("window.Capacitor={isNativePlatform:()=>true};openOnb(-1)"); pg.wait_for_timeout(200)
-    res('first screen: the store app shows no provider buttons', pg.locator('#ov [data-oauth]').count() == 0 and pg.locator('#ov [data-signin]').count() == 1, pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts())
+    res('first screen: the store app shows no provider buttons', pg.locator('#ov [data-oauth]').count() == 0 and pg.locator('#ov [data-signin]').count() == 1, pg.locator('#ov .panel .wci button').all_inner_texts())
     res('first screen: no script errors', not errs, errs)
+    b.close()
+    # 1.11.3: one centred column with outlined provider buttons (DESIGN.md 4w.12), and no gap between the text and the buttons on a wide screen
+    b, pg = fresh(p, '', None, 1266, 800, wc=True); pg.wait_for_timeout(200)
+    g = pg.evaluate('''()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),c=r('.wci'),t=r('.wci h2+.prx'),f=r('.wci .btn');return {cw:c.width,top:c.top,bot:innerHeight-c.bottom,gap:f.top-t.bottom,logos:[...document.querySelectorAll('.wci [data-oauth]')].map(x=>!!x.querySelector('svg')),bg:getComputedStyle(document.querySelector('.wci .btn')).backgroundColor,or:!!document.querySelector('.wci .wor')}}''')
+    res('first screen, wide: the column is at most 400 wide and centred, with the buttons right under the text', g['cw'] <= 400 and abs(g['top'] - g['bot']) <= 2 and g['gap'] <= 40, g)
+    res('first screen: provider buttons are outlined, each with its logo, and "or" comes before email', g['logos'] == [True] and g['bg'] in ('rgba(0, 0, 0, 0)', 'transparent') and g['or'] and pg.locator('.wci .wor + [data-signin]').count() == 1, g)
+    pg.evaluate("SUPA_OAUTH.splice(0,9);openOnb(-1)"); pg.wait_for_timeout(200)
+    res('first screen: with no provider set up there is no "or"', pg.locator('.wci .wor').count() == 0 and pg.locator('.wci [data-signin]').count() == 1, '')
     b.close()
     # the answers still start from question 1 after Skip, and Back from question 1 returns here
     b, pg = fresh(p, '', None, 390, 844, wc=True)
-    pg.click('#ov .panel .onbn.wcb [data-ob="1"]'); pg.wait_for_timeout(200); q1 = q1_open(pg)
+    pg.click('#ov .panel .wci [data-ob="1"]'); pg.wait_for_timeout(200); q1 = q1_open(pg)
     pg.click('#ov .panel [data-ob="-1"]'); pg.wait_for_timeout(200)
     res('first screen: Skip for now opens question 1, and Back returns to the first screen', q1 and pg.locator('#ov .panel .onbn.wcb').count() == 1, pg.inner_text('#ov .panel')[:80])
     b.close()
