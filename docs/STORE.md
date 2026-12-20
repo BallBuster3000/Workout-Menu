@@ -18,7 +18,7 @@ About 20 minutes. Works on a phone; a computer is easier for step 3 (pasting the
 **Step 3. Create the table.** Side menu, SQL Editor, New query (or +). Paste all of `supabase/schema.sql`, then Run. If it warns about a destructive operation (the `drop policy` lines, which only matter when the file is run a second time), confirm. Expected result: "Success. No rows returned". Check: Table Editor lists `app_state`, with "RLS enabled".
 
 **Step 4. Sign-in settings.** Side menu, Authentication.
-- Sign In / Providers: Email is on; "Allow new users to sign up" is on; "Confirm email" is on. Note the "Email OTP Expiration" (3600 seconds is one hour). The "Email OTP Length" can stay as it is; the app takes 6 to 10 digits.
+- Sign In / Providers: Email is on; "Allow new users to sign up" is on; "Confirm email" is on. Note the "Email OTP Expiration" (3600 seconds is one hour). Set "Email OTP Length" to 6, the length the email (step 6) is laid out for; the app takes 6 to 10 digits.
 - URL Configuration: Site URL `https://ballbuster3000.github.io/Workout-Menu/`. Save.
 
 **Step 5. Your own email sender.** Supabase only lets you edit the email templates (step 6) once a custom sender is set up, and its built-in sender only delivers a few emails an hour to members of your Supabase organization. A Gmail account works without owning a domain:
@@ -28,10 +28,9 @@ About 20 minutes. Works on a phone; a computer is easier for step 3 (pasting the
 Other providers (Brevo, Resend, Postmark) work the same way with their own host and password; Resend needs a domain of your own.
 
 **Step 6. Make the emails send a code.** Authentication, Emails, Templates (editable once step 5 is done); tap Source to edit the body. The app asks for the code from the email, so the email must show it.
-- "Magic link": Subject `Your Workout Menu code`. Body:
-  `<h2>Your Workout Menu code</h2><p>Enter this code in the app: <strong>{{ .Token }}</strong></p><p>It expires in one hour. If you did not ask for it, ignore this email.</p>`
-  Save.
+- "Magic link": Subject `Your Workout Menu code: {{ .Token }}` (the code in the subject shows in the phone's notification, and Gmail and iOS offer to copy or fill it in). Body: all of `supabase/email/code.html`. Save.
 - "Confirm signup" (sent the first time someone signs in): the same subject and body. Save.
+The email shows only the code, not a sign-in link: a link opens the browser, which is not where the installed app keeps its data. If the one-hour expiry in step 4 changes, change "one hour" in the email to match.
 
 **Step 7. Copy the two values the app needs.** Side menu, Project Settings.
 - API Keys: copy the **publishable** key (starts `sb_publishable_`). If the page only shows legacy keys, copy the `anon` `public` key (starts `eyJ`).
