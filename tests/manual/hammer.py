@@ -60,6 +60,8 @@ def monkey(pg, rnd, steps, tag):
                 pg.evaluate("h=>location.hash=h", rnd.choice(PAGES + ['s-' + rnd.choice(pg.evaluate('Object.keys(S)'))])); pg.wait_for_timeout(60)
             elif a < .11:
                 pg.go_back(timeout=2000) if rnd.random() < .7 else pg.go_forward(timeout=2000); pg.wait_for_timeout(60)
+                # Back from the first page leaves the app, as on a phone: come back rather than test the empty page
+                if not pg.url.startswith(U): pg.go_forward(timeout=2000); pg.wait_for_timeout(60)
             elif a < .22:
                 ins = pg.locator('#app input:visible, #ov .panel input:visible, #ov .panel textarea:visible, #app textarea:visible')
                 n = ins.count()
