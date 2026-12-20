@@ -148,6 +148,8 @@ with sync_playwright() as p:
     res('backup reminder is not shown while signed in', not A.evaluate('backupDue()'), '')
     go(A, 'privacy'); t = txt(A)
     res('sync on: privacy names the sign-in, the server and deleting the account', 'Sign-in and sync' in t and 'Supabase' in t and 'Delete my account' in t, '')
+    owner = 'The person who runs the app can see it on the server and does not share it.'
+    res('sync on: privacy says who can see the data on the server, in the app and in PRIVACY.md', owner in t and owner in open('../PRIVACY.md').read() and 'Only you can read' not in t and 'private to you' not in t, '')
 
     # ---- phone B: a new phone signs in from the first questions and gets the history ----
     B = page(b)
