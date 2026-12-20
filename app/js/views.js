@@ -508,7 +508,8 @@ const hHash=x=>'#'+(x||'');
 const hUrl=h=>location.href.split('#')[0]+h;
 /* a traversal the app makes itself must not draw a page: its hashchange (matched by URL, for half a second) is skipped */
 function hQuiet(u){hSkipU.add(u);setTimeout(()=>hSkipU.delete(u),500)}
-function hChain(id){if(ROOTS.includes(id))return[id];if(navStack.length)return navStack.concat(id);const c=[id];let p=PARENT(id),d=0;while(p!=null&&d<8){c.unshift(p);if(ROOTS.includes(p))break;p=PARENT(p);d++}return c}
+/* at most the last 20 steps: browsers keep only 50 entries, and a rewind past what they kept lands short */
+function hChain(id){if(ROOTS.includes(id))return[id];if(navStack.length)return navStack.concat(id).slice(-20);const c=[id];let p=PARENT(id),d=0;while(p!=null&&d<8){c.unshift(p);if(ROOTS.includes(p))break;p=PARENT(p);d++}return c}
 /* where the current entry sits: an entry of ours keeps its place (i) and the chain behind it; a new entry from a link or a
    tab has no state yet and sits one past the last entry synced. The first j entries that already match the wanted chain C
    stay; the app goes back to entry j (or to C's last page when it is already behind) and writes the rest. It never goes
@@ -520,7 +521,7 @@ function hSync(id){try{if(hPend){hPend.again=1;return}const C=hChain(id),hs=hist
  if(j<C.length&&j===pos){history.replaceState(st(j),'',hHash(C[j]));for(let x=j+1;x<C.length;x++)history.pushState(st(x),'',hHash(C[x]));hCur={c:C,i:C.length-1};return}
  const back=Math.min(j===C.length?pos-(j-1):pos-j,pos,history.length-1);
  if(back<=0){history.replaceState(st(C.length-1),'',hHash(id));hCur={c:C,i:C.length-1};return}
- hPend={from:location.href,land:behind.slice(0,pos-back+1)};clearTimeout(hWd);hWd=setTimeout(()=>{if(!hPend)return;hPend=null;try{history.replaceState({wm:1,c:[cur],i:0},'',hHash(cur));hCur={c:[cur],i:0}}catch(e){}},600);setTimeout(()=>{try{history.go(-back)}catch(e){hPend=null}},0)}catch(e){hPend=null}}
+ hPend={from:location.href,land:behind.slice(0,pos-back+1)};clearTimeout(hWd);hWd=setTimeout(()=>{if(!hPend)return;hPend=null;try{history.replaceState({wm:1,c:[cur],i:0},'',hHash(cur));hCur={c:[cur],i:0}}catch(e){}},1500);setTimeout(()=>{try{history.go(-back)}catch(e){hPend=null}},0)}catch(e){hPend=null}}
 /* a stale entry left ahead by a tab change is not on the breadcrumb: a forward (or back) swipe onto it returns at once */
 
 const hPre=(x,y)=>x.length<=y.length&&x.every((v,j)=>v===y[j]);
