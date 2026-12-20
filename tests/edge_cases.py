@@ -2146,6 +2146,7 @@ for p in section():
     pg.evaluate("closeOv(true)")
     b.close()
     b, pg = mk(p, w=820, h=1100)
+    pg.wait_for_timeout(300)  # let the app finish lining up its history before leaving it: a step back still in flight would cut into the next goto
     pg.goto('about:blank'); pg.goto(U + '#cal'); pg.wait_for_timeout(400); pg.click('.cells .dy.today'); pg.wait_for_timeout(350)
     xb = pg.evaluate("(()=>{const x=document.querySelector('#panel [data-close]');const r=x.getBoundingClientRect();return[r.width,r.height]})()")
     res('sheets: a tablet dialog, which cannot be dragged, keeps its close button', xb[0] >= 32 and xb[1] >= 32, xb)
