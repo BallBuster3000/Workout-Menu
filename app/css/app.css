@@ -822,22 +822,22 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 /* calendar days (DESIGN.md 4q, 4ab.4): a 40 wide, 50 tall tap area. The date sits in a 32 circle at the top, filled teal only
    for today. Under it, one 10 px mark per kind of day, each its own shape so colour is never the only signal; sore is a coral
    dot at the date's top right. The month totals under the card use the same marks and are the key */
-.cells{gap:4px 0}
-.cells>span{height:50px}
-.cells .dy{width:40px;height:50px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:2px 0 0;background:none;color:var(--ink);font-weight:400;box-shadow:none;outline:0}
+.cells{gap:2px 0}
+.cells>span{height:46px}
+.cells .dy{width:40px;height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:2px 0 0;background:none;color:var(--ink);font-weight:400;box-shadow:none;outline:0}
 .cells .dy:focus-visible{outline:2px solid var(--acc);outline-offset:0}
 .cells .dy .dn{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none}
 .cells .dy .dn{text-box:trim-both cap alphabetic}
 .cells .dy.today .dn{background:var(--acc);color:var(--on-acc);font-weight:600}
 .cells .dy.fut{color:var(--faint);cursor:default}
-.cells .dy .srd{top:-2px;left:auto;right:-4px}
-.kms{display:flex;gap:3px;height:10px;align-items:center}
-.km{display:block;flex:none;width:10px;height:10px;border-radius:50%;box-sizing:border-box}
+/* every mark is the same 8 px box in one centred row under the date, like event dots in a phone calendar; only the shape changes */
+.kms{display:flex;gap:3px;height:8px;align-items:center;justify-content:center}
+.km{display:block;flex:none;width:8px;height:8px;border-radius:50%;box-sizing:border-box}
 .km.w{background:var(--acc)}
-.km.c{border:2px solid var(--acc)}
+.km.c{border:1.5px solid var(--acc)}
 .km.s{border:1.5px solid var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
-.km.z{width:14px;height:5px;border-radius:3px;background:var(--rest)}
+.km.z{width:10px;height:4px;border-radius:2px;background:var(--rest)}
 .km.so{background:var(--alt)}
 #app.enter .cells .km{animation:dotin .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*12ms)}
 .calk .kk{display:grid;place-items:center;width:22px;flex:none;margin-right:10px}
-.calk .km.c{border-width:2px}
+.calk .km{width:10px;height:10px}.calk .km.c{border-width:2px}.calk .km.z{width:14px;height:5px;border-radius:3px}
