@@ -127,7 +127,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.slv){state.showLv=d.slv==='1';persist();refresh();return}
  if(b.hasAttribute('data-bopen')){openBody();return}
  if(d.bed){openBody(d.bed);return}
- if(b.hasAttribute('data-bsave')){state.body=state.body||{};let o=bodyRead(),nd=(document.getElementById('bd')||{}).value||bodyDate;if(!Object.keys(o).length){document.getElementById('berr').hidden=false;return}if(nd!==bodyDate&&state.body[bodyDate])state.body[bodyDate]={del:1,u:Date.now()};const pr=state.body[nd];if(pr&&!pr.del&&nd!==bodyDate)o=Object.assign({},pr,o);bodySave(nd,o);if(state.bodyAsk==null){state.bodyAsk=true;state.bodyAt=Date.now()}persist();closeOv();refresh();return}
+ if(b.hasAttribute('data-bsave')){state.body=state.body||{};if(bodyHints())return;let o=bodyRead(),nd=(document.getElementById('bd')||{}).value||bodyDate;if(!Object.keys(o).length){document.getElementById('berr').hidden=false;return}if(nd!==bodyDate&&state.body[bodyDate])state.body[bodyDate]={del:1,u:Date.now()};const pr=state.body[nd];if(pr&&!pr.del&&nd!==bodyDate)o=Object.assign({},pr,o);bodySave(nd,o);if(state.bodyAsk==null){state.bodyAsk=true;state.bodyAt=Date.now()}persist();closeOv();refresh();return}
  if(b.hasAttribute('data-bdel')){confirmBox('Delete this entry?','The measurements for '+dayLc(fmtDay(bodyDate))+' will be deleted. This cannot be undone.','Delete entry','data-bdelok');return}
  if(b.hasAttribute('data-bdelok')){state.body=state.body||{};state.body[bodyDate]={del:1,u:Date.now()};persist();closeOv();refresh();undoToast('Deleted the measurements',null);return}
  if(b.hasAttribute('data-bnag')){state.bodyNag=ymd();persist();refresh();return}
@@ -163,7 +163,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.dlno!==undefined){state.dlNo=ymd();persist();refresh();return}
  if(d.pgreset){confirmBox('Restart progression?','Targets for '+exName(d.pgreset)+' start again from your next workout. Your history stays.','Restart','data-pgresetok="'+d.pgreset+'"','Cancel',null,true);return}
  if(d.pgresetok){state.pgReset=Object.assign({},state.pgReset,{[d.pgresetok]:addD(ymd(),1)});persist();closeOv(true);refresh();return}
- if(d.hu){const o=bodyRead(),g=panel.querySelector('.bodyf');if(g){const w=document.getElementById('bw'),wv=w?w.value:'';state.hcm=d.hu==='cm';persist();const tmp=document.createElement('div');tmp.innerHTML=bodyFields({w:0},o.h||0);g.replaceWith(tmp.firstElementChild);const w2=document.getElementById('bw');if(w2)w2.value=wv}return}
+ if(d.hu){const o=bodyRead(),g=panel.querySelector('.bodyf');if(g){const w=document.getElementById('bw'),wv=w?w.value:'';state.hcm=d.hu==='cm';persist();const tmp=document.createElement('div');tmp.innerHTML=bodyFields({w:0},o.h||0);g.replaceWith(tmp.firstElementChild);const w2=document.getElementById('bw');if(w2)w2.value=wv;bodyHints()}return}
  if(d.pert!==undefined){state.per=state.per||{log:[]};state.per.on=d.pert==='1';persist();refresh();return}
  if(d.perlen!==undefined){state.per=state.per||{log:[]};state.per.len=Math.min(10,Math.max(2,perLen()+ +d.d));persist();refresh();return}
  if(d.per!==undefined){openPer();return}
@@ -287,7 +287,7 @@ const SQ={plq:v=>{plQ=v;const e=document.getElementById('pll');if(e)e.innerHTML=
 const sqLast={};
 ['keyup','compositionend','change','search'].forEach(t=>document.addEventListener(t,ev=>{const el=ev.target,f=el&&SQ[el.id];if(!f||sqLast[el.id]===el.value)return;sqLast[el.id]=el.value;f(el.value)}));
 document.addEventListener('input',ev=>{const el=ev.target;if(el&&SQ[el.id])sqLast[el.id]=el.value},true);
-document.addEventListener('input',ev=>{if(ev.target.id==='oname')onbA.name=ev.target.value;if(onbLock&&!prefQ&&ev.target.closest&&ev.target.closest('.bodyf'))onbA.body=bodyRead();if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;{const nb=panel.querySelector('.onbn [data-ob="1"]');if(nb&&onbLock&&!prefQ)nb.textContent=onbI===onbList().length-1?'Start my plan':'Next'}const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
+document.addEventListener('input',ev=>{if(['bw','bh','bhf','bhi'].includes(ev.target.id)){bodyClean(ev.target);bodyHints()}if(ev.target.id==='oname')onbA.name=ev.target.value;if(onbLock&&!prefQ&&ev.target.closest&&ev.target.closest('.bodyf'))onbA.body=bodyRead();if(ev.target.id==='oage'){const n=parseInt(ev.target.value,10);if(n>=13&&n<=99)onbA.age=n;else delete onbA.age;{const nb=panel.querySelector('.onbn [data-ob="1"]');if(nb&&onbLock&&!prefQ)nb.textContent=onbI===onbList().length-1?'Start my plan':'Next'}const nt=document.getElementById('oagen');if(nt)nt.hidden=!ageBad(ev.target.value)}});
 function syncUnit(){document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===state.unit))}
 let sw=null;const W=88;
 const closeAll=ex=>document.querySelectorAll('.swc.open').forEach(c=>{if(c!==ex){c.classList.remove('open');c.style.transform=''}});
