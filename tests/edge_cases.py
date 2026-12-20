@@ -2180,6 +2180,18 @@ for p in section():
     pg.click('#ov .panel [data-ob="-1"]'); pg.wait_for_timeout(200)
     res('first screen: Skip for now opens question 1, and Back returns to the first screen', q1 and pg.locator('#ov .panel .onbn.wcb').count() == 1, pg.inner_text('#ov .panel')[:80])
     b.close()
+for p in section():
+    # 1.11.2: one-line settings rows are one height whatever control they hold, and beside the sidebar the top bar clears the window edge (DESIGN.md 4b, 4f)
+    pre = {'dv': 3, 'onb': 1, 'unit': 'kg', 'tips': {'x': 1}, 'ans': {'goal': 'fit', 'age': 33}}
+    for (w, h) in [(390, 844), (1266, 800)]:
+        for fs in (0, 2):
+            b, pg = fresh(p, '#settings-general', dict(pre, fs=fs), w, h)
+            hs = pg.evaluate("""()=>Object.fromEntries([...document.querySelectorAll('#app .grp>.r')].filter(r=>!r.querySelector('.s')&&!r.querySelector('.choice>:nth-child(3)')).map(r=>[r.innerText.split('\\n')[0],Math.round(r.getBoundingClientRect().height)]))""")
+            res(f'Settings, General {w} text size {fs}: one-line rows with and without a control are one height', len(hs) >= 2 and len(set(hs.values())) == 1, hs)
+            if w > 1024 and fs == 0:
+                bk = pg.locator('.top .back.bc').bounding_box(); tt = pg.locator('#ttl').bounding_box()
+                res('beside the sidebar: the back button clears the window edge and the title is level with it', bk['y'] >= 12 and abs((bk['y'] + bk['height'] / 2) - (tt['y'] + tt['height'] / 2)) <= 2, [bk, tt])
+            b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

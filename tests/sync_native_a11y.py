@@ -363,27 +363,14 @@ with sync_playwright() as p:
     L.goto('about:blank'); L.goto(U + '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'); L.wait_for_timeout(800)
     res('sign-in link: an expired link says so, and the page still opens', 'did not work' in (L.inner_text('#toast') if L.locator('#toast').count() else '') and L.locator('#app h1').count() == 1, L.url)
     res('sign-in link: no script errors', not L.errs, L.errs); L.context.close()
-    # sync from the very start: About you offers it, and a new account comes back to About you with the answers kept
+    # About you no longer offers sign-in: the first screen does (DESIGN.md 4w.9)
     DB.reset(); B = page(b); skip_wc(B)
     for i in range(9):
         if B.locator('#ov .panel [data-oa]').count(): B.click('#ov .panel [data-oa]')
         B.wait_for_timeout(60); B.click('#ov .panel [data-ob="1"]'); B.wait_for_timeout(120)
-    res('About you: offers Sign in to sync', B.locator('#ov .panel [data-signin]').count() == 1, B.inner_text('#ov h2'))
-    B.fill('#oname', 'Kim'); B.fill('#oage', '34'); B.wait_for_timeout(100)
-    sign_in(B, 'new@example.com')
-    res('About you: after signing in a new account, the questions resume at About you with the answers kept', 'About you' in B.inner_text('#ov h2') and B.input_value('#oname') == 'Kim' and B.input_value('#oage') == '34', B.inner_text('#ov h2'))
-    B.click('#ov .panel [data-ob="1"]'); B.wait_for_timeout(600); sync(B)
-    res('About you: Start my plan after signing in saves the plan and syncs it', B.evaluate('!!state.onb && signedIn()') and (DB.rows.get(next(iter(DB.rows), ''), {}).get('data') or {}).get('onb') == 1, list(DB.rows))
-    res('About you sign-in: no script errors', not B.errs, B.errs); B.context.close()
-    # an existing account signing in from About you skips the rest of the questions
+    res('About you: no Sign in to sync, because the first screen offers it', 'About you' in B.inner_text('#ov h2') and B.locator('#ov .panel [data-signin]').count() == 0 and 'Sync, optional' not in B.inner_text('#ov .panel'), B.inner_text('#ov h2'))
+    res('About you: no script errors', not B.errs, B.errs); B.context.close()
     DB.reset(); C0 = page(b); finish_onb(C0); go(C0, 'account'); sign_in(C0, 'old@example.com'); add_workout(C0, 1781000000000); sync(C0); C0.context.close()
-    C = page(b); skip_wc(C)
-    for i in range(9):
-        if C.locator('#ov .panel [data-oa]').count(): C.click('#ov .panel [data-oa]')
-        C.wait_for_timeout(60); C.click('#ov .panel [data-ob="1"]'); C.wait_for_timeout(120)
-    sign_in(C, 'old@example.com')
-    res('About you: signing in to an account with data closes the questions and opens Workouts', C.locator('#ov:not([hidden]) .onbn').count() == 0 and 1781000000000 in hist(C), [C.url, hist(C)])
-    C.context.close()
     # a phone that used Delete all before ever signing in must not wipe the account it then signs in to
     D = page(b); finish_onb(D); D.evaluate("state.rsAt=Date.now();state.gone=[];persist()"); go(D, 'account'); sign_in(D, 'old@example.com'); sync(D)
     res('Delete all before signing in: the account keeps its workouts, on the server and on this phone', 1781000000000 in hist(D) and 1781000000000 in [e['ts'] for e in DB.rows[next(iter(DB.rows))]['data']['hist']], [hist(D), D.evaluate('state.rsAt')])
