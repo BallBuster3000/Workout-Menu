@@ -662,7 +662,7 @@ h1.lt+.grp.calg{margin-top:16px}
 .calg{padding:16px 8px 12px}
 .calh{display:flex;align-items:center;justify-content:space-between;margin:0 8px 12px}
 .calh b{font-size:calc(17px*var(--fs));font-weight:600}
-.calnav{display:flex;align-items:center;gap:10px;flex:none}.calm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1 1 auto;margin-right:12px}.calm .calt{padding:6px 0 0;text-align:left}
+.calnav{display:flex;align-items:center;gap:10px;flex:none}.calm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1 1 auto;margin-right:12px}.calm .calt{padding:6px 0 0;text-align:left}.calm .calt:disabled{visibility:hidden}
 /* calendar days: every state stays inside the same 40px circle */
 /* segmented controls: one look; trailing only when the row has no description */
 .choice{border:0;outline:0}
