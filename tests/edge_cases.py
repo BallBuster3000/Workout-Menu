@@ -2157,13 +2157,13 @@ for p in section():
     for (w, h) in [(320, 568), (390, 844), (844, 390)]:
         b, pg = fresh(p, '#menu', None, w, h, wc=True)
         box = pg.locator('#ov .panel').bounding_box(); bs = [x.bounding_box() for x in pg.locator('#ov .panel .onbn.wcb .btn').all()]
-        res(f'first screen {w}x{h}: full screen, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
-            and len(bs) == 2 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
+        res(f'first screen {w}x{h}: full screen, Continue with Google, Continue with email and Skip for now in view, no close', pg.locator('#ov .panel .onbn.wcb').count() == 1 and box['width'] >= w - 1 and box['height'] >= h - 1
+            and len(bs) == 3 and all(x and x['y'] >= 0 and x['y'] + x['height'] <= h for x in bs) and pg.locator('#ov .panel [data-close]').count() == 0, f'{box} {bs}')
         b.close()
     b, pg = fresh(p, '', None, 390, 844, wc=True); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); pg.mouse.click(5, 5); pg.wait_for_timeout(200)
     res('first screen: Escape and a tap outside do not close it', pg.locator('#ov:not([hidden]) .onbn.wcb').count() == 1, '')
-    pg.evaluate("SUPA_OAUTH.push('google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
+    pg.evaluate("SUPA_OAUTH.splice(0,9,'google','azure');openOnb(-1)"); pg.wait_for_timeout(200)
     names = pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts()
     res('first screen: a provider listed in SUPA_OAUTH gets its own button, above email', names == ['Continue with Google', 'Continue with Microsoft', 'Continue with email', 'Skip for now'], names)
     went = []
@@ -2171,7 +2171,7 @@ for p in section():
     pg.click('#ov [data-oauth="google"]'); pg.wait_for_timeout(600)
     res('first screen: Continue with Google goes to the sign-in page with a way back to the app', len(went) == 1 and 'provider=google' in went[0] and 'redirect_to=' + urllib.parse.quote('http://localhost:8765/index.html', safe='') in went[0], went)
     pg.go_back(); pg.wait_for_timeout(600)
-    pg.evaluate("window.Capacitor={isNativePlatform:()=>true};SUPA_OAUTH.push('google');openOnb(-1)"); pg.wait_for_timeout(200)
+    pg.evaluate("window.Capacitor={isNativePlatform:()=>true};openOnb(-1)"); pg.wait_for_timeout(200)
     res('first screen: the store app shows no provider buttons', pg.locator('#ov [data-oauth]').count() == 0 and pg.locator('#ov [data-signin]').count() == 1, pg.locator('#ov .panel .onbn.wcb .btn').all_inner_texts())
     res('first screen: no script errors', not errs, errs)
     b.close()
@@ -2181,6 +2181,18 @@ for p in section():
     pg.click('#ov .panel [data-ob="-1"]'); pg.wait_for_timeout(200)
     res('first screen: Skip for now opens question 1, and Back returns to the first screen', q1 and pg.locator('#ov .panel .onbn.wcb').count() == 1, pg.inner_text('#ov .panel')[:80])
     b.close()
+for p in section():
+    # 1.11.2: one-line settings rows are one height whatever control they hold, and beside the sidebar the top bar clears the window edge (DESIGN.md 4b, 4f)
+    pre = {'dv': 3, 'onb': 1, 'unit': 'kg', 'tips': {'x': 1}, 'ans': {'goal': 'fit', 'age': 33}}
+    for (w, h) in [(390, 844), (1266, 800)]:
+        for fs in (0, 2):
+            b, pg = fresh(p, '#settings-general', dict(pre, fs=fs), w, h)
+            hs = pg.evaluate("""()=>Object.fromEntries([...document.querySelectorAll('#app .grp>.r')].filter(r=>!r.querySelector('.s')&&!r.querySelector('.choice>:nth-child(3)')).map(r=>[r.innerText.split('\\n')[0],Math.round(r.getBoundingClientRect().height)]))""")
+            res(f'Settings, General {w} text size {fs}: one-line rows with and without a control are one height', len(hs) >= 2 and len(set(hs.values())) == 1, hs)
+            if w > 1024 and fs == 0:
+                bk = pg.locator('.top .back.bc').bounding_box(); tt = pg.locator('#ttl').bounding_box()
+                res('beside the sidebar: the back button clears the window edge and the title is level with it', bk['y'] >= 12 and abs((bk['y'] + bk['height'] / 2) - (tt['y'] + tt['height'] / 2)) <= 2, [bk, tt])
+            b.close()
 for p in section():
     # 1.11.3: on a first visit the menu was drawn by js/events.js and painted before js/boot.js opened the first
     # questions, so a new user saw the menu for a moment. js/boot.js is held back here, as on a slow first download.

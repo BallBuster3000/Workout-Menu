@@ -574,6 +574,8 @@ body{padding-left:var(--rail)}
  .tabs.lock a:not(.on){opacity:.4;pointer-events:none}
  .tabfade,.tabfade[hidden]{display:none}
  #app{padding-bottom:120px}
+ /* the top bar starts level with the rail's title, not against the window edge (DESIGN.md 4f) */
+ .top .wrap{padding-top:16px}#ttl{top:calc(50% + 8px)}.top.tin+#stage{margin-top:-66px}
 }
 @media (min-width:1440px){:root{--rail:272px;--cw:720px}}
 @media (hover:hover) and (pointer:fine){
@@ -674,6 +676,8 @@ h1.lt+.grp.calg{margin-top:16px}
 .grp>.r:has(>.m>.s):has(>.choice){flex-wrap:wrap;row-gap:10px}
 .grp>.r:has(>.m>.s):has(>.choice)>.m{flex:1 1 100%}
 .grp>.r:has(>.m>.s):has(>.choice)>.choice{width:100%;flex:1 1 100%}
+/* DESIGN.md 4b: a control beside a one-line label keeps the row at its 50 height, so rows with a segmented control, switch or stepper match plain rows */
+.grp>.r>.choice,.grp>.r>.sw,.grp>.r>.stepper.sm{margin-block:-6px}.grp>.r:has(>.choice>:nth-child(3))>.choice,.grp>.r:has(>.m>.s):has(>.choice)>.choice{margin-block:0}
 /* list rows: one-line descriptions in summary cards */
 .grp>.r:has(>.pck)>.m,.grp>[data-pladd]>.m{min-width:0}
 .grp>.r:has(>.pck) .s,.grp>[data-pladd] .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}

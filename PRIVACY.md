@@ -18,7 +18,7 @@ Your workouts, body records and settings are saved only on this device, in the b
 
 ## Sign-in and sync
 
-Sign-in uses your email address and a code sent to it. There is no password. Your email address and your data are stored by Supabase, the service the app uses for accounts. The app uses them for nothing else. Other people who use the app cannot read your data. The person who runs the app can see it on the server and does not share it. Delete my account, under Data and privacy, removes your account and the copy kept with it.
+Sign-in uses your email address and a code sent to it. There is no password. On the web app you can also continue with Google: Google confirms who you are and gives the app your email address and name. If you have not entered a first name, the app fills it in from Google; you can change or remove it. Your Google profile picture is not used. Your email address and your data are stored by Supabase, the service the app uses for accounts. The app uses them for nothing else. Other people who use the app cannot read your data. The person who runs the app can see it on the server and does not share it. Delete my account, under Data and privacy, removes your account and the copy kept with it.
 
 ## Backups and deleting
 
