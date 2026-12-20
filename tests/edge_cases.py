@@ -2193,6 +2193,20 @@ for p in section():
                 bk = pg.locator('.top .back.bc').bounding_box(); tt = pg.locator('#ttl').bounding_box()
                 res('beside the sidebar: the back button clears the window edge and the title is level with it', bk['y'] >= 12 and abs((bk['y'] + bk['height'] / 2) - (tt['y'] + tt['height'] / 2)) <= 2, [bk, tt])
             b.close()
+for p in section():
+    # 1.11.3: on a first visit the menu was drawn by js/events.js and painted before js/boot.js opened the first
+    # questions, so a new user saw the menu for a moment. js/boot.js is held back here, as on a slow first download.
+    b = launch(p); ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page()
+    def _slow(r):
+        time.sleep(0.3); r.continue_()
+    pg.route('**/js/boot.js', _slow)
+    pg.add_init_script("""window.__fr=[];(function f(){const a=document.getElementById('app'),o=document.getElementById('ov');
+      if(a&&o)window.__fr.push([!!a.querySelector('.skel'),o.hidden]);if(window.__fr.length<400)requestAnimationFrame(f)})()""")
+    pg.goto(U); pg.wait_for_timeout(1500)
+    fr = pg.evaluate('window.__fr'); shown = [x for x in fr if not x[0] and x[1]]
+    res('first visit: the menu is never painted before the first questions', fr and not shown and pg.locator('#ov:not([hidden]) .panel.fs').count() == 1,
+        f'{len(shown)} of {len(fr)} frames showed the page without the questions')
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

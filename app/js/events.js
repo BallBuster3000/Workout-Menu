@@ -308,5 +308,4 @@ addEventListener('scroll',onScr,{passive:true});
 document.addEventListener('focusin',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))document.body.classList.add('kb')});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))document.body.classList.remove('kb')},60));
 {const nv=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(nv&&(nv.type==='reload'||nv.type==='back_forward')&&location.hash&&location.hash!=='#menu')history.replaceState(history.state,'','#menu')}
-syncUnit();route();
 
