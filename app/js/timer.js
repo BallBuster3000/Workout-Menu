@@ -7,7 +7,7 @@ let tmAsk=null;
 /* the rest between weighted sets (DESIGN.md 4aa.5): marking a set done starts this countdown; call it with the next set's name */
 const restW=()=>typeof state.restW==='number'&&state.restW>=15&&state.restW<=600?state.restW:90;
 function restAfterSet(next){if(state.autoRest===0)return;restNow(next)}
-/* the Rest button starts it by hand, whatever the automatic-rest setting; a running exercise timer is left alone */
+/* starts the rest countdown after a set (restAfterSet); a running exercise timer is left alone */
 function restNow(next){if(tm&&!tm.done&&!tm.o.restOnly)return;if(tm)tmClose();startTimer({n:'Rest',restOnly:1,rest:restW(),sets:1,sec:0,next});tm.mini=true;tmShow()}
 function startTimer(o){const steps=o.restOnly?[{p:'rest',set:1,side:1}]:[{p:'ready',d:5}],sides=o.each?2:1;
  if(!o.restOnly)for(let s=1;s<=o.sets;s++)for(let sd=1;sd<=sides;sd++){steps.push({p:'work',d:o.sec,set:s,side:sd});if(!(s===o.sets&&sd===sides))steps.push({p:'rest',set:s,side:sd})}
