@@ -2258,6 +2258,18 @@ for p in section():
     fr = pg.evaluate('window.__fr'); shown = [x for x in fr if not x[0] and x[1]]
     res('first visit: the menu is never painted before the first questions', fr and not shown and pg.locator('#ov:not([hidden]) .panel.fs').count() == 1,
         f'{len(shown)} of {len(fr)} frames showed the page without the questions')
+# 1.11.3: on a wide screen the sidebar stays visible while a sheet is open (DESIGN.md 4f)
+for p in section():
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}, w=1440, h=900); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('#more'); pg.wait_for_timeout(300)
+    vis = pg.evaluate("(()=>{const t=document.getElementById('tabs'),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return {ov:document.body.classList.contains('ovon'),v:cs.visibility,d:cs.display,w:r.width}})()")
+    res('wide screen, ⋯ More open: the sidebar stays visible', vis['ov'] and vis['v'] == 'visible' and vis['d'] != 'none' and vis['w'] > 200, vis)
+    top = pg.evaluate("(()=>{const a=document.querySelector('#tabs a');const r=a.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).id})()")
+    res('wide screen, ⋯ More open: the backdrop covers the sidebar, so it cannot be tapped', top == 'ov', top)
+    b.close()
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('#more'); pg.wait_for_timeout(300)
+    res('phone, ⋯ More open: the tab bar is still covered', pg.evaluate("getComputedStyle(document.getElementById('tabs')).visibility") == 'hidden', '')
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
