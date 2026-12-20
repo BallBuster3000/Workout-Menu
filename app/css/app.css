@@ -499,15 +499,18 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr.ssr .ssv{color:var(--mute);font-size:calc(15px*var(--fs))}
 .ex .xr.sdn .nm,.ex .xr.sdn .rt{opacity:.45}
 /* set progress during a workout (DESIGN.md 4ad): one line under the name, never wrapping: the set button on the left, Undo after it, Rest on the right */
-.ex .xr>.xck{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 0;min-width:0}
-.ex .ssh .xck{display:flex;align-items:center;gap:4px;margin:6px 0 0;font-weight:400}
+.ex .xr>.xck{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 4px;margin:6px 0 0;min-width:0}
+.ex .ssh .xck{display:flex;align-items:center;gap:12px 4px;margin:6px 0 0;font-weight:400}
 .xck .sdb{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px 0 9px;border-radius:18px;border:0;background:var(--acc-1);color:var(--acc);font:inherit;font-size:calc(15px*var(--fs));font-weight:600;white-space:nowrap;cursor:pointer}
 .xck .sdb::after{content:"";position:absolute;inset:-4px 0}
 .xck .sdb svg{display:block;flex:none}
 .xck .sdb.on{background:var(--acc);color:var(--on-acc);cursor:default}
-.xck .sdu{flex:none;min-height:36px;padding:0 6px;font-size:calc(15px*var(--fs));font-weight:600}
+.ex .xck .sdu{flex:none;width:32px;height:32px;padding:0;margin:0 0 0 4px;background:var(--neu);color:var(--acc);position:relative}
+.ex .xck .sdu::after{content:"";position:absolute;inset:-6px}
+.ex .xck .sdu svg{display:block}
 .ex .xck .rsb{flex:none;margin:0 0 0 auto;width:32px;height:32px;padding:0;background:var(--neu);color:var(--acc);position:relative}
-.ex .xck .rsb::after{content:"";position:absolute;inset:-6px}
+/* Rest is the last item on its line: its 44 px tap area reaches right into the card padding, so it never meets Undo's */
+.ex .xck .rsb::after{content:"";position:absolute;inset:-6px -12px -6px 0}
 .xck .rsb svg{display:block}
 @media (max-width:359px){.xck .sdb{padding:0 10px 0 8px;gap:4px}}
 /* drag to reorder (edit mode) */

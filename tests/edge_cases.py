@@ -2092,6 +2092,7 @@ for p in section():
         pg.evaluate("t=>{state.theme=t;persist();applyTheme()}", th)
         pg.goto('about:blank'); pg.goto(U + '#s-' + sid); pg.wait_for_timeout(400); pg.click('#start'); pg.wait_for_timeout(400)
         pg.evaluate("k=>{state.rxo[curSid+'|'+k]='12x10';persist();refresh()}", k); pg.wait_for_timeout(200)
+        if th == 'dark': pg.add_style_tag(content='body,button{font-family:Verdana,"DejaVu Sans",sans-serif!important}')  # a wide font, as on Linux
         seen = []
         for i in range(12):
             seen.append(row(k).locator('.sdb').inner_text().strip()); row(k).locator('.sdb').click(); pg.wait_for_timeout(80)
