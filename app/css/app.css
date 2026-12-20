@@ -459,6 +459,8 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr .rt{gap:8px}
 .onbn .btn+.btn,.sheetb.row .btn+.btn{margin-top:0}
 .onbn .btn{flex:1 1 0;min-height:50px;margin:0}
+/* the first screen stacks its sign-in buttons (DESIGN.md 4w.12) */
+.panel.fs>.onbn.wcb{flex-direction:column}.onbn.wcb .btn{flex:none}
 .fig.wg{padding:14px 10px}
 .wgi{display:block;width:100%;max-height:190px;object-fit:contain;filter:invert(1)}
 .credit{font-size:calc(13px*var(--fs));color:var(--mute);margin:14px 0 0;line-height:1.35}

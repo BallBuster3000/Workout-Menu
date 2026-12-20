@@ -46,6 +46,12 @@ The publishable key is meant to be public; row level security is what protects t
 
 **Step 9. Check it.** On your phone: Account, Sign in to sync, your email, Send code, enter the code. Data and privacy should say "Synced today at …". In Supabase, Table Editor, `app_state` now has one row, and Authentication, Users lists your email. Then sign in on a second phone with the same email and check that your workouts appear.
 
+**Step 10. Sign in with Google or Microsoft (optional).** The first screen shows a button for each provider named in `SUPA_OAUTH` in `app/js/config.js` (web app only). Set a provider up before naming it:
+- Google: in Google Cloud Console, create an OAuth client (type Web application) with the redirect URI that Supabase shows under Authentication, Sign In / Providers, Google; paste the client ID and secret there and turn Google on.
+- Microsoft: in Microsoft Entra, App registrations, register an app for personal and work accounts with the redirect URI that Supabase shows under Azure; paste the application ID and a client secret there and turn Azure on.
+- Authentication, URL Configuration: add `https://ballbuster3000.github.io/Workout-Menu/` to the Redirect URLs.
+- Then set `const SUPA_OAUTH=['google','azure'];`, add a sentence to `PRIVACY.md` and the in-app Privacy and safety page saying that the chosen company confirms the person's identity and gives the app their email address, and release.
+
 **If something goes wrong.**
 - No email arrives: check spam; Authentication, Logs (or Logs, Auth) shows the send error; before step 6 only your own address works.
 - "That code did not work": the email shows a link instead of a code (step 5), or the code expired.
