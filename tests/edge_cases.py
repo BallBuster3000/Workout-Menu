@@ -2283,6 +2283,14 @@ for p in section():
     pg.click('#more'); pg.wait_for_timeout(300)
     res('phone, ⋯ More open: the tab bar is still covered', pg.evaluate("getComputedStyle(document.getElementById('tabs')).visibility") == 'hidden', '')
     b.close()
+for p in section():
+    # 1.12.0: a prescription with an enormous count ("99999999999x", typed for a new exercise) made finishing throw, so the workout was never saved
+    b, pg = mk(p)
+    r = pg.evaluate("""()=>{const sid='full',x=S[sid].items.flatMap(i=>i.ss?i.items:[i]).find(i=>i[3]);state.rxo[sid+'|'+x[0]]='99999999999x';persist();
+      active={sid,v:{},ps:{},cd:null,start:Date.now()-600000,lvl:curLv(sid)};saveActive();const n0=state.hist.length;let err='';
+      try{finishActive()}catch(e){err=e.message}return {err,saved:state.hist.length-n0}}""")
+    res('a prescription with an enormous count: the workout still finishes and is saved', not r['err'] and r['saved'] == 1 and not pg.errs, (r, pg.errs))
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
