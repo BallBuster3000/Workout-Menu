@@ -160,7 +160,7 @@ with sync_playwright() as p:
         rec = dict(day=d, date=ds, act={k: v for k, v in a.items() if k != 'extra'}, extra=a['extra'])
         pg.clock.set_system_time(day.replace(hour=a['hour'], minute=rng.randint(0, 50)))
         t0 = time.time()
-        pg.goto(U + '#menu'); pg.reload()
+        pg.goto(U + '#menu'); pg.wait_for_timeout(300); pg.reload()
         pg.wait_for_timeout(150)
         rec['load_ms'] = round((time.time() - t0) * 1000)
         close_ov()
@@ -176,7 +176,7 @@ with sync_playwright() as p:
                 pg.click('#cancel', timeout=2000); pg.click('[data-cancelok]', timeout=2000); pg.wait_for_timeout(150)
             except Exception as e:
                 finding(d, 'ux', 'could not cancel stale workout: ' + str(e)[:120])
-            pg.goto(U + '#menu'); pg.reload(); pg.wait_for_timeout(120)
+            pg.goto(U + '#menu'); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(120)
         scan(d, 'menu')
         t = text()
         rec['hero'] = pg.locator('#app .hero h2').first.inner_text() if pg.locator('#app .hero h2').count() else None
