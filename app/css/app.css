@@ -834,7 +834,7 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 .kms{display:flex;gap:3px;height:8px;align-items:center;justify-content:center}
 .km{display:block;flex:none;width:8px;height:8px;border-radius:50%;box-sizing:border-box}
 .km.w{background:var(--acc)}
-.km.c{border:1.5px solid var(--acc)}
+.km.c{border:2px solid var(--acc)}
 .km.s{border:1.5px solid var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
 .km.z{width:10px;height:4px;border-radius:2px;background:var(--rest)}
 .km.so{background:var(--alt)}
