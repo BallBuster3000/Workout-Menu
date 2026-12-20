@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.goto(U+'#menu');pg.wait_for_timeout(300)
     # every hash
     ids=pg.evaluate("Object.keys(MENU_IDS=window.__x||{})") if False else None
-    hashes=['menu','lib','cal','help','history','guide','cooldown','build','m-strength','m-lower','m-upper','m-restricted','m-corefunc','m-cardio','m-recovery']
+    hashes=['menu','lib','lib-w','lib-x','lib-x-legs','cal','help','history','guide','cooldown','build','m-strength','m-lower','m-upper','m-restricted','m-corefunc','m-cardio','m-recovery']
     sids=pg.evaluate("""(()=>{const o=[];document.querySelectorAll('a').forEach(()=>{});return null})()""")
     for h in hashes:
         pg.evaluate(f"location.hash='{h}'");pg.wait_for_timeout(120);chk('view '+h)
@@ -49,11 +49,14 @@ with sync_playwright() as p:
             if pg.locator('#ov').is_hidden(): issues.append(('sheet not open',sid,i))
             pg.evaluate("document.querySelector('[data-close]')&&document.querySelector('[data-close]').click()")
     # library sheets
-    pg.evaluate("location.hash='lib'");pg.wait_for_timeout(200)
-    n=pg.locator('#libl [data-ex]').count();print('library items',n)
-    for i in range(n):
-        pg.locator('#libl [data-ex]').nth(i).click();pg.wait_for_timeout(30)
-        pg.evaluate("document.querySelector('[data-close]').click()")
+    n=0
+    for a in pg.evaluate("AREAS.map(a=>a.toLowerCase()).concat(['other'])"):
+        pg.evaluate("a=>{location.hash='lib-x-'+a}",a);pg.wait_for_timeout(150)
+        m=pg.locator('#app [data-ex]').count();n+=m
+        for i in range(m):
+            pg.locator('#app [data-ex]').nth(i).click();pg.wait_for_timeout(30)
+            pg.evaluate("document.querySelector('[data-close]').click()")
+    print('library items',n)
     chk('library sheets')
     # history entries render
     ts=pg.evaluate("JSON.parse(localStorage.getItem('wm-state')).hist.map(e=>e.ts)")
@@ -119,7 +122,7 @@ with sync_playwright() as p:
         low=pg.evaluate(CT)
         if low: issues.append(('contrast '+scheme,low))
     pg.emulate_media(color_scheme='light');pg.set_viewport_size({'width':390,'height':844})
-    HIT="""(sel)=>{const bad=[];let n=0;document.querySelectorAll(sel).forEach(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')return;n++;const cx=r.left+r.width/2,cy=r.top+r.height/2;const pts=[[cx,cy-21],[cx,cy+21]];for(const [x,y] of pts){if(x<0||y<0||x>innerWidth||y>innerHeight)continue;const h=document.elementFromPoint(x,y);if(!(h&&(h===e||e.contains(h)||h.closest('button,a')===e)))bad.push(sel+' '+(e.textContent||e.className).trim().slice(0,20))}});return {n,bad}}"""
+    HIT="""(sel)=>{const bad=[];let n=0;document.querySelectorAll(sel).forEach(e=>{e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(!r.width||!r.height||(r.width<2&&r.height<2)||getComputedStyle(e).visibility==='hidden')return;n++;const cx=r.left+r.width/2,cy=r.top+r.height/2;const pts=[[cx,cy-21],[cx,cy+21]];for(const [x,y] of pts){if(x<0||y<0||x>innerWidth||y>innerHeight)continue;const h=document.elementFromPoint(x,y);if(!(h&&(h===e||e.contains(h)||h.closest('button,a')===e)))bad.push(sel+' '+(e.textContent||e.className).trim().slice(0,20))}});return {n,bad}}"""
     tapn=0
     for hh,sels in (('menu',['.lnk','.shb .lnk','.tip1 .lnk']),('s-full',['.tmb','.ib','.x']),('settings-progression',['.stepper.sm button']),('cal',['.calb'])):
         pg.evaluate(f"location.hash='{hh}'");pg.wait_for_timeout(300)

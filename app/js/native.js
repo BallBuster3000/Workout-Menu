@@ -77,10 +77,10 @@ async function autoBackup(force){const FS=capP('Filesystem');if(!FS)return false
 const abWhere=()=>window.Capacitor&&typeof Capacitor.getPlatform==='function'&&Capacitor.getPlatform()==='android'?'in the Documents folder':'in Files, in the Workout Menu folder';
 function abH(){if(!isNative())return'';const a=abGet();return`<div class="r"><span class="m"><span class="t">Monthly backup file</span><span class="s">${!a.on?'Off':signedIn()?'Not needed while signed in: your account keeps a copy':a.at?'Last saved '+esc(shortD(ymd(new Date(a.at))))+', '+abWhere():'Saved once a month '+abWhere()}</span></span><button type="button" class="sw" role="switch" aria-checked="${a.on}" data-abk="${a.on?0:1}" aria-label="Monthly backup file"></button></div>`}
 
-/* ---------- Android back button: close the sheet, else go back a page, else leave the app ---------- */
+/* ---------- Android back button: close the sheet, else go up the breadcrumb, else to Workouts, else leave the app ---------- */
 if(isNative()){const A=capP('App');if(A)A.addListener('backButton',()=>{
  if(!ov.hidden){if(typeof onbLock!=='undefined'&&onbLock)return;closeOv();return}
- if(location.hash&&location.hash!=='#menu'&&location.hash!=='#')history.back();else A.minimizeApp()});
+ const p=active?null:backTo(cur);if(p!=null)location.hash=p;else if(cur&&cur!=='menu')location.hash='menu';else A.minimizeApp()});
  /* a shared workout link opened on the phone (js/sheets.js wkFromLink reads it) */
  const wkOpen=u=>{const m=/#w=([A-Za-z0-9_-]+)/.exec(String(u||''));if(m)location.hash='w='+m[1]};
  if(A){A.addListener('appUrlOpen',e=>wkOpen(e&&e.url));if(typeof A.getLaunchUrl==='function')A.getLaunchUrl().then(r=>wkOpen(r&&r.url)).catch(()=>{})}

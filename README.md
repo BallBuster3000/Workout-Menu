@@ -2,7 +2,7 @@
 
 A personal workout app for iPhone and Android. Pick a session by how you feel, log your sets and see your progress. It works offline and keeps data on the phone; signing in is optional and syncs it to your account.
 
-Version 1.9.2. Live at **https://ballbuster3000.github.io/Workout-Menu/**
+Version 1.10.0. Live at **https://ballbuster3000.github.io/Workout-Menu/**
 
 - **Plain web app.** HTML, CSS and JavaScript with no framework and no build step.
 - **Two ways to install.** Add it to the home screen from the web, or install the store app, which wraps the same files with Capacitor.

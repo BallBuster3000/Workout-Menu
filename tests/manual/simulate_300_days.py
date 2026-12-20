@@ -160,7 +160,7 @@ with sync_playwright() as p:
         rec = dict(day=d, date=ds, act={k: v for k, v in a.items() if k != 'extra'}, extra=a['extra'])
         pg.clock.set_system_time(day.replace(hour=a['hour'], minute=rng.randint(0, 50)))
         t0 = time.time()
-        pg.goto(U + '#menu'); pg.reload()
+        pg.goto(U + '#menu'); pg.wait_for_timeout(300); pg.reload()
         pg.wait_for_timeout(150)
         rec['load_ms'] = round((time.time() - t0) * 1000)
         close_ov()
@@ -176,7 +176,7 @@ with sync_playwright() as p:
                 pg.click('#cancel', timeout=2000); pg.click('[data-cancelok]', timeout=2000); pg.wait_for_timeout(150)
             except Exception as e:
                 finding(d, 'ux', 'could not cancel stale workout: ' + str(e)[:120])
-            pg.goto(U + '#menu'); pg.reload(); pg.wait_for_timeout(120)
+            pg.goto(U + '#menu'); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(120)
         scan(d, 'menu')
         t = text()
         rec['hero'] = pg.locator('#app .hero h2').first.inner_text() if pg.locator('#app .hero h2').count() else None
@@ -324,6 +324,19 @@ with sync_playwright() as p:
                         prog.setdefault(key, []).append(v)
                     pg.click('[data-rxsave]') if pg.locator('[data-rxsave]').count() else close_ov()
                     pg.wait_for_timeout(50)
+                # finish sets in order with the set button, sometimes undo one or start a rest by hand (DESIGN.md 4ad)
+                for _ in range(rng.randint(0, 12)):
+                    sb = pg.locator('#app [data-xset]')
+                    if not sb.count(): break
+                    pick_i = rng.randrange(sb.count()); lk = sb.nth(pick_i).get_attribute('data-xset')
+                    before = pg.evaluate("k=>{const x=liveOne(k);const N=setCnt(rxOf(curSid,k,x[2]));return[sdN(k,N),N]}", lk)
+                    sb.nth(pick_i).click(); pg.wait_for_timeout(40)
+                    after = pg.evaluate("k=>{const x=liveOne(k);const N=setCnt(rxOf(curSid,k,x[2]));return sdN(k,N)}", lk)
+                    if after != before[0] + 1: finding(d, 'error', f'set button on {lk} went from {before[0]} to {after} of {before[1]}')
+                    r = rng.random()
+                    if r < .1 and pg.locator('#app [data-xund]').count(): pg.locator('#app [data-xund]').first.click(); pg.wait_for_timeout(40)
+                    elif r < .2 and pg.locator('#app [data-xrest]').count(): pg.locator('#app [data-xrest]').first.click(); pg.wait_for_timeout(40)
+                scan(d, 'sets marked ' + sid)
                 if a['abandon'] and k == n_sess - 1:
                     rec['abandoned'] = sid; break
                 cur = datetime.datetime.fromtimestamp(pg.evaluate('Date.now()') / 1000, datetime.timezone.utc).replace(tzinfo=None)
@@ -333,6 +346,7 @@ with sync_playwright() as p:
                     finding(d, 'ux', 'finish dialog missing'); continue
                 ef = a['effort']
                 pg.click(f'[data-finv="{ef if ef is not None else "x"}"]'); pg.wait_for_timeout(150)
+                if pg.evaluate("!!tm") or not pg.locator('#tmm').is_hidden(): finding(d, 'error', 'a timer is still running after the workout finished')
                 done.append(sid)
                 scan(d, 'after finish')
             except Exception as e:
@@ -341,7 +355,7 @@ with sync_playwright() as p:
         # periodic heavy page checks
         if d % 10 == 9 or d == DAYS - 1:
             perf = {}
-            for h in ['menu', 'prog', 'history', 'cal', 'account', 'settings', 'body', 'sore', 'howrec', 'recs', 'lib']:
+            for h in ['menu', 'prog', 'history', 'cal', 'account', 'settings', 'body', 'sore', 'howrec', 'recs', 'lib', 'lib-w', 'lib-x', 'lib-x-legs']:
                 try:
                     perf[h] = round(nav(h)); pg.wait_for_timeout(40); scan(d, h)
                 except Exception as e:
