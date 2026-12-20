@@ -1304,7 +1304,11 @@ for p in section():
     # progress and history wording
     go(pg, 'data'); pg.click('[data-seedyes]'); pg.wait_for_timeout(400)
     go(pg, 'prog'); t = txt(pg)
-    res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Days you trained' in t and 'Since ' in t, t[:200])
+    res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Workouts' in t and 'This week' in t and 'Since ' in t, t[:200])
+    res('progress: two tiles, no near-duplicate Days you trained', pg.locator('#app > .tiles .tile, #app .tiles .tile').count() == 2 and 'Days you trained' not in t, pg.locator('#app .tiles .tile').all_inner_texts())
+    shs = pg.locator('#app .sh').all_inner_texts()
+    res('progress: kinds of workout are one line in the chart card, not a section', 'Workouts by type' not in shs and pg.locator('#app .chart .chk').count() == 1 and 'strength' in pg.inner_text('#app .chart .chk'), shs)
+    res('progress: cards in order, review, workouts, exercises, then muscles (DESIGN.md 4ab.10)', [x for x in shs if x in ('Your training review', 'Workouts per day', 'Workouts per week', 'Exercises', 'Muscles worked')][:1] == ['Your training review'] and shs.index('Exercises') < shs.index('Muscles worked') and any(x.startswith('Workouts per') for x in shs[:shs.index('Exercises')]), shs)
     go(pg, 'history')
     hs = pg.locator('#app .sh').all_inner_texts()
     ex0 = [x.get_attribute('aria-expanded') for x in pg.locator('#app .hmo').all()]
@@ -1940,7 +1944,7 @@ for p in section():
             fills = pg.evaluate("(()=>{const f=m=>+document.querySelector('svg.amap [data-mus=\"'+m+'\"]').getAttribute('fill-opacity');return[f('chest'),f('triceps'),f('calves'),document.querySelector('svg.amap [data-mus=\"calves\"]').getAttribute('fill')]})()")
             res('muscles figure: main muscles shade darker than helping ones; unworked ones are track', fills[0] > 0 and fills[3] == 'var(--track)', fills)
             t0 = pg.inner_text('svg.amap ~ .tip')
-            res('muscles figure: the note names muscles not worked', 'Not worked:' in t0 and 'Tap a muscle' in t0, t0)
+            res('muscles figure: the note is one short line, saying grey is not worked', 'grey is not worked' in t0 and 'Tap a muscle' in t0 and 'Not worked:' not in t0, t0)
             pg.click('svg.amap [data-mus="chest"] >> nth=0'); pg.wait_for_timeout(200)
             tip = pg.inner_text('svg.amap ~ .tip')
             res('muscles figure: tapping a muscle names it, its sets and the exercises that worked it most', tip.startswith('Chest:') and 'hard set' in tip and 'Bench Press' in tip, tip)
@@ -2002,10 +2006,10 @@ for p in section():
     res('review: Workouts shows it as a reminder call to action', c.count() == 1 and 'from the last 2 weeks' in c.inner_text(), c.inner_text() if c.count() else '')
     c.click(); pg.wait_for_timeout(700)
     rows = pg.locator('#review .r')
-    res('review: Progress shows at most 3 findings, each with what it is based on', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and all('Based on' in rows.nth(i).inner_text() for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
+    res('review: Progress shows at most 3 findings, each one tappable row with its action and no inline link', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and pg.locator('#review .r.go').count() == rows.count() and pg.locator('#review .lnk').count() == 0 and all(len(rows.nth(i).locator('.s').all()) == 1 for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
     rv = pg.inner_text('#review')
     res('review: a workout rated Easy 3 times in a row is the first finding, with Make it harder', rows.first.inner_text().startswith('Upper · Bench Focus felt easy the last 3 times') and pg.locator('#review [data-revlv]').count() == 1, rv[:200])
-    res('review: it says it was made on this phone and when the next one comes', 'Made on this phone' in pg.inner_text('#app') and 'next one is on' in pg.inner_text('#app'), '')
+    res('review: it says it was made on this phone and when the next one comes', 'made on this phone' in pg.inner_text('#app') and 'Next review: ' in pg.inner_text('#app'), '')
     res('review: nothing is sent off the phone', not reqs, reqs[:3])
     lv0 = pg.evaluate("curLv('upper-bench')")
     pg.click('#review [data-revlv]'); pg.wait_for_timeout(400)
@@ -2019,6 +2023,13 @@ for p in section():
     res('review: before the first review, Progress says when it comes', 'Your training review' in t and 'Your first review comes' in t, t[t.find('Your training'):t.find('Your training') + 120] if 'Your training' in t else t[:120])
     go(pg, 'stages'); res('review: What opens and when lists the review', 'Your training review on Progress' in pg.inner_text('#app'), '')
     res('1.9.0 review checks: no script errors', not errs, errs)
+    b.close()
+# Progress at 320 with a year of history: the five periods must not run into each other (DESIGN.md §2 Text size, 4f)
+for p in section():
+    b, pg = fresh(p, '#prog', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'showAll': 1}, w=320)
+    pg.evaluate("seedHistory();persist()"); pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(500)
+    ov = pg.evaluate("[...document.querySelectorAll('.pr .choice button')].map(e=>[e.textContent,e.scrollWidth-e.clientWidth])")
+    res('progress at 320: five periods each fit their button', len(ov) == 5 and all(d <= 0 for _, d in ov), ov)
     b.close()
 # ---------- set button on single exercises, rest button, timer on ending; a swap ends with the workout (DESIGN.md 4ad, 4aa.5, 4z.2) ----------
 for p in section():
