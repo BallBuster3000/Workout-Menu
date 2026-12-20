@@ -44,7 +44,7 @@ def check(pg, where):
 def new(p, w=390, h=844, tz='Europe/London', pre=None, real=True):
     b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': h}, timezone_id=tz)
     pg = ctx.new_page(); pg.errs = []
-    pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    pg.on('pageerror', lambda e: pg.errs.append((str(e) + ' @ ' + ' < '.join(l.strip() for l in (e.stack or '').split('\n')[1:4]))[:300]))
     pg.on('dialog', lambda d: d.dismiss())
     pg.goto(U); pg.evaluate('localStorage.clear()')
     if pre is not None: pg.evaluate("s=>localStorage.setItem('wm-state',s)", pre)
