@@ -131,15 +131,12 @@ const sdN=(k,N)=>Math.min(N,sdOf(k).slice(0,N).filter(Boolean).length);
 const xDone=(k,N)=>sdN(k,N)>=N;
 const TICK='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const UNDOI='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const RESTI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-/* the rest button: starts the rest countdown without finishing a set; timed exercises have their own play button */
-const restBtn=(k,n)=>`<button class="tmb rsb" type="button" data-xrest="${k}" data-n="${esc(n)}" aria-label="Start rest timer, ${restTxt(restW())}">${RESTI}</button>`;
-/* one line under the name: Finish set 2 of 4 (or Mark done), Undo for the last finished set, and Rest on the right */
-function xckH(k,n,rx,timed){const N=setCnt(rx),d=sdN(k,N),dn=d>=N,ck=chkOn();
+/* one line under the name: Finish set 2 of 4 (or Mark done) and Undo for the last finished set. No timer button: only timed exercises have one (their play button, 4b) */
+function xckH(k,n,rx){const N=setCnt(rx),d=sdN(k,N),dn=d>=N,ck=chkOn();
  const main=!ck?'':dn?`<button class="sdb on" type="button" aria-pressed="true" aria-disabled="true" aria-label="Done, ${esc(n)}">${TICK}<span>Done</span></button>`:`<button class="sdb" type="button" data-xset="${k}" aria-pressed="false" aria-label="${N>1?'Finish set '+(d+1)+' of '+N:'Mark done'}, ${esc(n)}">${TICK}<span>${N>1?'Set '+(d+1)+' of '+N:'Mark done'}</span></button>`;
  const und=ck&&d>0?`<button class="tmb sdu" type="button" data-xund="${k}" aria-label="Undo ${N>1?'set '+d:'done'}, ${esc(n)}">${UNDOI}</button>`:'';
- const rs=timed?'':restBtn(k,n);if(!main&&!rs)return'';
- return `<div class="xck">${main}${und}${rs}</div>`}
+ if(!main)return'';
+ return `<div class="xck">${main}${und}</div>`}
 /* the single exercise k in today's live workout, its row, and the next exercise or back-to-back set not done after a row */
 const liveOne=k=>active&&itemsOf(active.sid,curLv(active.sid)).find(it=>!it.ss&&it[0]===k);
 const liveRow=k=>document.querySelector('#app .ex .xr[data-lk="'+CSS.escape(k)+'"]:not(.ind)');
@@ -147,7 +144,7 @@ function refocus(sel){const b=document.querySelector('#app '+sel);if(b)b.focus({
 function goNext(el){if(!el)return;const all=[...document.querySelectorAll('#app .ex .ssr[data-gi],#app .ex .xr[data-lk]:not(.ind)')],nx=all.slice(all.indexOf(el)+1).find(e=>e.classList.contains('ssr')?!(active.dn&&active.dn[+e.dataset.gi]):!e.classList.contains('sdn'));if(!nx)return;
  restAfterSet(nx.classList.contains('ssr')?(nx.querySelector('.ssh')||{firstChild:{textContent:''}}).firstChild.textContent.trim():(nx.querySelector('.nm>span')||{textContent:''}).textContent);const hh=document.querySelector('.top').offsetHeight;scrollTo({top:Math.max(0,nx.getBoundingClientRect().top+scrollY-hh-8),behavior:'smooth'})}
 function exRow(x,on,ind,no,ssh){const[k,n,rx0,ld]=x,rx=rxOf(curSid,k,rx0,ssh),t=timedOf(rx,n,ssh),m=wmOf(k),lv=lastIn(k),ls=lastSetsIn(k),mk=pgMark(k,rx0,ssh);
- const w=wtOf(x,on,ssh),ck=on&&!ind?xckH(k,n,rx,!!t):'',xd=on&&!ind&&chkOn()&&xDone(k,setCnt(rx));
+ const w=wtOf(x,on,ssh),ck=on&&!ind?xckH(k,n,rx):'',xd=on&&!ind&&chkOn()&&xDone(k,setCnt(rx));
  return `<div class="r xr${ind?' ind':''}${xd?' sdn':''}"><span class="n">${ind?'':no}</span><button class="nm" type="button" data-ex="${k}" data-n="${esc(n)}" data-rx="${esc(rx)}"><span>${esc(n)}</span>${exLoad(k)>=.6?`<small class="sorex">⚠ Loads your ${esc(soreTxt())}</small>`:""}${x[5]?`<small class="swd">Swapped in for today</small>`:""}</button><span class="rt">${t?`<button class="tmb" type="button" aria-label="Timer for ${esc(n)}" data-tm="${k}" data-n="${esc(n)}" data-rx="${esc(rx)}" data-ssh="${esc(ssh||'')}">${PLAY}</button>`:''}${ld?(()=>{const[wt,wc,wf]=wTxt(k,rx,1);return`<button class="v rxb rxw" type="button" data-rxe="${k}" data-n="${esc(n)}" data-def="${esc(sugRx(k,rx0,ssh))}" data-rx0="${esc(rx0)}" data-ld="1" data-ssh="${esc(ssh||'')}" aria-label="Change sets, reps and weight for ${esc(n)}${wf&&wf!==wt?'. Weight per set: '+esc(wf.replace(/\//g,', ')):''}"><span class="rwa"><b>${esc(repsLbl(rx))}${pgMkH(mk)}</b><small class="${wc.trim()}">${esc(wt)}</small></span>${PEN}</button>`})():`<button class="v rxb" type="button" data-rxe="${k}" data-n="${esc(n)}" data-def="${esc(sugRx(k,rx0,ssh))}" data-rx0="${esc(rx0)}" aria-label="Change sets and reps for ${esc(n)}${mk?mk==='up'?'. Target is up from last time':'. Target is down from last time':''}">${esc(fx(rx))}${pgMkH(mk)}${PEN}</button>`}</span>${ck}${swapLine(x)}</div>`}
 function swapLine(x){const k=x[0];if(x[5])return`<div class="swl"><button class="lnk" type="button" data-dsundo="${x[5]}">Undo swap (was ${esc(exName(x[5]))})</button></div>`;if(exLoad(k)<.6)return'';const b=bestSwap(k,sessEx(curSid));return b?`<div class="swl"><button class="swb" type="button" data-dswap="${k}" data-to="${b}">⇄ Swap for ${esc(exName(b))}</button></div>`:`<div class="swl"><span class="s">No easy swap. Go light or skip it today.</span></div>`}
 

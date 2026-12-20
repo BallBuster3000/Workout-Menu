@@ -508,10 +508,6 @@ body.tmon #app{padding-bottom:230px}
 .ex .xck .sdu{flex:none;width:32px;height:32px;padding:0;margin:0 0 0 4px;background:var(--neu);color:var(--acc);position:relative}
 .ex .xck .sdu::after{content:"";position:absolute;inset:-6px}
 .ex .xck .sdu svg{display:block}
-.ex .xck .rsb{flex:none;margin:0 0 0 auto;width:32px;height:32px;padding:0;background:var(--neu);color:var(--acc);position:relative}
-/* Rest is the last item on its line: its 44 px tap area reaches right into the card padding, so it never meets Undo's */
-.ex .xck .rsb::after{content:"";position:absolute;inset:-6px -12px -6px 0}
-.xck .rsb svg{display:block}
 @media (max-width:359px){.xck .sdb{padding:0 10px 0 8px;gap:4px}}
 /* drag to reorder (edit mode) */
 .edr.drg{z-index:5;background:var(--grp);box-shadow:0 8px 24px rgba(0,0,0,.22);border-radius:12px;transition:none}

@@ -335,7 +335,6 @@ with sync_playwright() as p:
                     if after != before[0] + 1: finding(d, 'error', f'set button on {lk} went from {before[0]} to {after} of {before[1]}')
                     r = rng.random()
                     if r < .1 and pg.locator('#app [data-xund]').count(): pg.locator('#app [data-xund]').first.click(); pg.wait_for_timeout(40)
-                    elif r < .2 and pg.locator('#app [data-xrest]').count(): pg.locator('#app [data-xrest]').first.click(); pg.wait_for_timeout(40)
                 scan(d, 'sets marked ' + sid)
                 if a['abandon'] and k == n_sess - 1:
                     rec['abandoned'] = sid; break

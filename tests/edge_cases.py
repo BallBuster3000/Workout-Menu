@@ -2033,14 +2033,12 @@ for p in section():
     # close and reopen the app mid-workout
     pg.goto('about:blank'); pg.goto(U + '#s-' + sid); pg.wait_for_timeout(500)
     res('sets: finished sets survive closing and reopening the app', cnt(k) == N and dim(k), cnt(k))
-    # the rest button starts the rest without finishing a set, even with automatic rest off
-    pg.evaluate("tmClose&&tm&&tmClose();state.autoRest=0;persist();refresh()"); pg.wait_for_timeout(150)
-    rb = row(k2).locator('[data-xrest]')
-    res('rest: every exercise without its own timer has a Rest button, named with the rest', rb.count() == 1 and (rb.get_attribute('aria-label') or '').startswith('Start rest timer, ') and pg.evaluate("[...document.querySelectorAll('#app .xr[data-lk]')].filter(r=>r.querySelector('[data-tm]')&&r.querySelector('[data-xrest]')).length") == 0, rb.get_attribute('aria-label') if rb.count() else None)
-    rb.click(); pg.wait_for_timeout(250)
-    res('rest: the Rest button starts the rest countdown and finishes nothing', pg.evaluate("!!(tm&&tm.o.restOnly)") and pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 0 and not pg.locator('#tmm').is_hidden(), pg.evaluate("tm&&tm.o"))
+    # an exercise that is not timed has no timer button: only timed exercises do (their play button)
+    pg.evaluate("tmClose&&tm&&tmClose();refresh()"); pg.wait_for_timeout(150)
+    res('rest: an exercise that is not timed has no timer button next to its set button', pg.locator('#app [data-xrest], #app .rsb, #app .xck .tmb:not(.sdu)').count() == 0 and pg.locator('#app .xck').count() > 0, pg.evaluate("[...document.querySelectorAll('#app .xck button')].map(b=>b.className)"))
+    pg.evaluate("state.autoRest=0;persist()")
     sb(k2).click(); pg.wait_for_timeout(200)
-    res('rest: with Rest after a set off, finishing a set does not start a new rest by itself', pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 1, '')
+    res('rest: with Rest after a set off, finishing a set does not start a rest', pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 1 and pg.evaluate("tm===null"), '')
     pg.evaluate("state.autoRest=1;persist()"); row(k2).locator('[data-xund]').click(); pg.wait_for_timeout(150)
     one = pg.evaluate("[...document.querySelectorAll('#app .ex .xr[data-lk]:not(.ind)')].map(e=>e.dataset.lk).find(k=>setCnt(rxOf(curSid,k,liveOne(k)[2]))===1)")
     if one:
@@ -2050,7 +2048,7 @@ for p in section():
     pg.click('[data-st="s"][data-d="1"]'); pg.click('[data-rxsave]'); pg.wait_for_timeout(300)
     res('sets: after adding a set in the reps editor the button names the new set', sb(k).inner_text().strip() == f'Set {N + 1} of {N + 1}' and not dim(k), sb(k).inner_text())
     pg.evaluate("state.chk=0;persist();refresh()"); pg.wait_for_timeout(200)
-    res('sets: with Mark sets done off, no set buttons show, and Rest stays', pg.locator('#app [data-xset], #app [data-sdn], #app .sdb').count() == 0 and pg.locator('#app [data-xrest]').count() > 0, '')
+    res('sets: with Mark sets done off, no set buttons and no timer buttons show on exercises that are not timed', pg.locator('#app [data-xset], #app [data-sdn], #app .sdb, #app [data-xrest]').count() == 0, '')
     pg.evaluate("state.chk=1;persist();refresh()"); pg.wait_for_timeout(200)
     # a saved workout from before this change: sets ticked out of order load as a count; damaged data as none
     pg.evaluate("k=>{const a=JSON.parse(localStorage.getItem('wm-active'));a.sd={[k]:[0,1,1]};localStorage.setItem('wm-active',JSON.stringify(a))}", k)
@@ -2068,7 +2066,7 @@ for p in section():
     pg.click(f'#ov [data-pk="{to}"]'); pg.wait_for_timeout(300)
     res('swap: the swapped-in exercise has its own set button', row(to).locator('.sdb').count() == 1, to)
     # finishing with a timer running closes the timer
-    row(k).locator('[data-xrest]').click(); pg.wait_for_timeout(200)
+    pg.evaluate("restNow('')"); pg.wait_for_timeout(200)
     pg.click('#finish'); pg.wait_for_timeout(400); pg.click('[data-finv="1"]'); pg.wait_for_timeout(400)
     res('timer: finishing the workout closes a running timer', pg.evaluate("tm===null") and pg.locator('#tmm').is_hidden() and not pg.evaluate("document.body.classList.contains('tmon')"), '')
     e = pg.evaluate("state.hist[state.hist.length-1]")
@@ -2077,7 +2075,7 @@ for p in section():
     res('swap: after the workout finishes, the workout shows its original exercises', pg.evaluate("([id,k,t])=>{const xs=itemsOf(id).flatMap(it=>it.ss?it.items:[it]).map(x=>x[0]);return xs.includes(k)&&!xs.includes(t)}", [sid, k2, to]) and 'Swapped in for today' not in pg.inner_text('#app') and pg.locator('[data-dsundo]').count() == 0, '')
     res('swap: history still names the swapped-in exercise', to in pg.evaluate("exOfEntry(state.hist[state.hist.length-1])"), '')
     # ending the workout with a timer running closes the timer too
-    pg.click('#start'); pg.wait_for_timeout(400); row(k).locator('[data-xrest]').click(); pg.wait_for_timeout(200)
+    pg.click('#start'); pg.wait_for_timeout(400); pg.evaluate("restNow('')"); pg.wait_for_timeout(200)
     on0 = pg.evaluate("!!tm")
     pg.click('#cancel'); pg.wait_for_timeout(250); pg.click('[data-cancelok]'); pg.wait_for_timeout(300)
     res('timer: ending the workout closes a running timer', on0 and pg.evaluate("tm===null") and pg.locator('#tmm').is_hidden() and pg.locator('#tm').is_hidden(), on0)
