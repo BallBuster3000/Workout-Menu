@@ -2189,6 +2189,20 @@ for p in section():
     xb = pg.evaluate("(()=>{const x=document.querySelector('#panel [data-close]');const r=x.getBoundingClientRect();return[r.width,r.height]})()")
     res('sheets: a tablet dialog, which cannot be dragged, keeps its close button', xb[0] >= 32 and xb[1] >= 32, xb)
     b.close()
+# calendar (DESIGN.md 4h): the title line keeps one height between months, so "Back to today" appearing never pushes the dates down
+for p in section():
+    for w in (320, 1280):
+        b, pg = mk(p, w=w, h=900)
+        go(pg, 'cal'); pg.wait_for_timeout(200)
+        box = "(()=>{const h=document.querySelector('.calh').getBoundingClientRect().height,c=document.querySelector('.calg').getBoundingClientRect().height,t=document.querySelector('.calt');return[h,c,!!t&&getComputedStyle(t).visibility,!!t&&t.disabled]})()"
+        a = pg.evaluate(box)
+        pg.click('[data-cm="-1"]'); pg.wait_for_timeout(200)
+        o = pg.evaluate(box)
+        res(f'calendar: the title line keeps its height in another month at {w} px', abs(a[0] - o[0]) < 0.5, (a, o))
+        res(f'calendar: Back to today is hidden and disabled this month, shown in another at {w} px', a[2] == 'hidden' and a[3] and o[2] == 'visible' and not o[3], (a, o))
+        pg.click('.calt'); pg.wait_for_timeout(200)
+        res(f'calendar: Back to today returns to this month at {w} px', pg.evaluate("document.querySelector('.calt').disabled"), '')
+        b.close()
 import urllib.parse
 for p in section():
     # 1.11.0: the first screen offers sign-in before question 1 (DESIGN.md 4w.12); js/config.js names a server, so sync is on here
