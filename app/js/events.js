@@ -183,7 +183,6 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.xset&&active){const k=d.xset,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);if(n0>=N)return;const n1=n0+1;active.sd=isObj(active.sd)?active.sd:{};active.sd[k]=Array.from({length:N},(_,i)=>i<n1?1:0);saveActive();refresh();
   if(n1>=N)goNext(liveRow(k));else{restAfterSet(x[1]+', set '+(n1+1)+' of '+N);refocus('[data-xset="'+CSS.escape(k)+'"]')}return}
  if(d.xund&&active){const k=d.xund,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);if(n0<1)return;active.sd=isObj(active.sd)?active.sd:{};if(n0>1)active.sd[k]=Array.from({length:N},(_,i)=>i<n0-1?1:0);else delete active.sd[k];saveActive();refresh();refocus('[data-xset="'+CSS.escape(k)+'"]');return}
- if(d.xrest&&active){const k=d.xrest,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);restNow(n0>0&&n0<N?x[1]+', set '+(n0+1)+' of '+N:'');return}
  if(d.lvl){state.level=d.lvl;persist();refresh();return}
  if(d.pref){openPref(d.pref);return}
  if(d.prefsave!==undefined){prefSave();return}
