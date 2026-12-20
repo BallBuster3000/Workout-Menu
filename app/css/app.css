@@ -242,21 +242,14 @@ body.kb .bar{padding-bottom:12px}
 .wd.w i{color:var(--on-acc);background:var(--ok);border-color:var(--ok)}
 .wd.s i{background:var(--acc-3);border-color:var(--acc-3);color:var(--ink)}
 .wd.z i{background:var(--rest);border-color:var(--rest)}
-.wd.today em{color:var(--ink);font-weight:600}
-.wd.today i{outline:2px solid var(--acc);outline-offset:1px}
+.wd em{display:grid;place-items:center;min-width:22px;height:22px;border-radius:11px;padding:0 4px;box-sizing:border-box}
+/* today is the filled letter, as in the calendar; the day circle under it keeps its own meaning (DESIGN.md 4ab.4) */
+.wd.today em{background:var(--acc);color:var(--on-acc);font-weight:600}
 .calb{width:38px;height:38px;border-radius:50%;border:0;background:var(--grp);font-size:calc(22px*var(--fs));line-height:1;cursor:pointer}
 .dow,.cells{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 0;justify-items:center}
 .dow span{font-size:calc(13px*var(--fs));color:var(--mute);padding:4px 0}
 .dy{width:40px;height:40px;border-radius:50%;border:0;background:none;font:inherit;font-size:calc(17px*var(--fs));cursor:pointer;display:grid;place-items:center;color:var(--ink);padding:0}
-.dy.w{background:var(--ok);color:var(--on-acc);font-weight:600}
-.dy.s{background:var(--acc-2)}
-.dy.z{background:var(--rest);color:var(--on-acc);box-shadow:none}
 .dy.fut{color:var(--faint);cursor:default}
-.dy.today{outline:2px solid var(--acc);outline-offset:-2px}
-.legend{display:flex;flex-wrap:wrap;font-size:calc(13px*var(--fs));color:var(--mute)}
-.legend span{display:inline-flex;align-items:center;gap:6px}
-.legend .dy{width:14px;height:14px;display:inline-block;border:1px solid var(--faint);padding:0}
-.legend .dy.w{border-color:var(--ok)}.legend .dy.s,.legend .dy.z{border-color:transparent}
 
 .seg[hidden]{display:none}
 .tabs{position:fixed;left:10px;right:10px;bottom:max(8px,calc(env(safe-area-inset-bottom) - 12px));z-index:5;max-width:480px;margin:0 auto;display:flex;justify-content:space-between;gap:0;padding:4px;border-radius:32px;
@@ -397,9 +390,6 @@ body:has(.search) .top.scr{box-shadow:none}
 #app.enter .sp polyline{stroke-dasharray:100;animation:drawsp .8s .2s ease-out both}
 .mb i{transform-origin:left}
 #app.enter .mb i{animation:fillx .7s .15s cubic-bezier(.2,.8,.2,1) both}
-#app.enter .cells .dy.w,#app.enter .cells .dy.s,#app.enter .cells .dy.z{animation:dotin .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*12ms)}
-.cells 
-@keyframes todayring{50%{outline-color:color-mix(in srgb,var(--acc) 45%,transparent)}}
 .btn,.chip,.tmb,.rxb,.ib,.calb,.stepper button,.tmr button,.choice button{transition:transform .12s ease,background-color .2s}
 .btn:active,.chip:active,.calb:active{transform:scale(.97)}
 .tmb:active,.rxb:active,.ib:active,.stepper button:active,.tmr button:active{transform:scale(.9)}
@@ -507,14 +497,19 @@ body.tmon #app{padding-bottom:230px}
 .ex .xr.ssr>.rt{justify-self:end;padding-right:16px}
 .ex .xr.ssr>.n:empty{background:var(--grp);border:2px solid var(--faint);width:12px;height:12px;margin:6px 5px 0}
 .ex .xr.ssr .ssv{color:var(--mute);font-size:calc(15px*var(--fs))}
-.ex .ckl{align-self:flex-start;font-size:calc(15px*var(--fs));font-weight:600;padding:0;text-align:left}
 .ex .xr.sdn .nm,.ex .xr.sdn .rt{opacity:.45}
-/* done mark and set ticks on single exercises during a workout (DESIGN.md 4ad): one line under the name, wrapping at 320 */
-.ex .xr>.xck{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 0}
-.xck .stk{flex:none;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--mute);background:none;color:var(--mute);font:inherit;font-size:calc(13px*var(--fs));font-weight:600;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-.xck .stk svg{display:block}
-.xck .stk[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.ex .xck .ckl{align-self:center;min-height:36px;padding:0 4px 0 0}
+/* set progress during a workout (DESIGN.md 4ad): one line under the name, never wrapping: the set button on the left, Undo after it, Rest on the right */
+.ex .xr>.xck{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 0;min-width:0}
+.ex .ssh .xck{display:flex;align-items:center;gap:4px;margin:6px 0 0;font-weight:400}
+.xck .sdb{position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 12px 0 9px;border-radius:18px;border:0;background:var(--acc-1);color:var(--acc);font:inherit;font-size:calc(15px*var(--fs));font-weight:600;white-space:nowrap;cursor:pointer}
+.xck .sdb::after{content:"";position:absolute;inset:-4px 0}
+.xck .sdb svg{display:block;flex:none}
+.xck .sdb.on{background:var(--acc);color:var(--on-acc);cursor:default}
+.xck .sdu{flex:none;min-height:36px;padding:0 6px;font-size:calc(15px*var(--fs));font-weight:600}
+.ex .xck .rsb{flex:none;margin:0 0 0 auto;width:32px;height:32px;padding:0;background:var(--neu);color:var(--acc);position:relative}
+.ex .xck .rsb::after{content:"";position:absolute;inset:-6px}
+.xck .rsb svg{display:block}
+@media (max-width:359px){.xck .sdb{padding:0 10px 0 8px;gap:4px}}
 /* drag to reorder (edit mode) */
 .edr.drg{z-index:5;background:var(--grp);box-shadow:0 8px 24px rgba(0,0,0,.22);border-radius:12px;transition:none}
 .edr.drg::before{display:none}
@@ -526,7 +521,6 @@ body.dragging .edr:not(.drg){transition:transform .15s}
 .sorec{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}.sorec .chip{background:var(--neu)}.sorec .chip[aria-pressed=true]{background:var(--ink);font-weight:600}
 .sorebar{margin-top:8px}
 .dy{position:relative}.srd{position:absolute;top:0;left:calc(50% + 11px);width:10px;height:10px;border-radius:50%;background:var(--alt);box-shadow:0 0 0 2px var(--grp)}
-.srl{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--alt)}
 .sorer .t{color:var(--alt)}
 .rules{margin:0;padding:12px 16px 12px 36px;line-height:1.45}.rules li+li{margin-top:6px}.sorebar .t{color:var(--alt)}
 .pld+.pld>summary::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}.pld[open]>summary{background:var(--hover)}
@@ -619,8 +613,6 @@ body[data-st="0"] .swb,body[data-st="1"] .swb,body[data-st="2"] .swb,body[data-s
 @keyframes tipin{from{opacity:0;transform:translateY(6px)}}
 .panel{transition:max-height .3s cubic-bezier(.32,.72,0,1)}.panel.full{max-height:calc(100dvh - 10px)}
 .grab{cursor:grab;position:relative}.grab::after{content:"";position:absolute;inset:-14px -40px}
-.cells .dy.today{outline:0;animation:none}
-.cells .dy{position:relative}
 
 .gex .edr{position:relative;--sx:0px;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .gex .edr.xs{overflow:hidden}.gex .edr.xs>*:not(.xact){transform:translateX(var(--sx));transition:inherit}.gex .edr.xs.ind>.n::after{display:none}.xact{visibility:hidden}.edr.xs .xact{visibility:visible}
@@ -664,20 +656,11 @@ body.dragging .gex .edr:not(.drg)::before{opacity:.6}
 .ex .r.bd>.ib{margin-top:-3px}
 /* calendar: month header lives inside the card */
 h1.lt+.grp.calg{margin-top:16px}
-.legend{gap:8px 14px;margin:12px 16px 0}
-.legend .dy.z{background:var(--rest)}
 .calg{padding:16px 8px 12px}
 .calh{display:flex;align-items:center;justify-content:space-between;margin:0 8px 12px}
 .calh b{font-size:calc(17px*var(--fs));font-weight:600}
 .calnav{display:flex;align-items:center;gap:10px;flex:none}.calm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1 1 auto;margin-right:12px}.calm .calt{padding:6px 0 0;text-align:left}
 /* calendar days: every state stays inside the same 40px circle */
-.cells .dy,.cells .dy.today{box-shadow:none;outline:0}
-.cells .dy.z{box-shadow:none}
-.cells .dy.today{color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
-.cells .dy.today.w{color:var(--on-acc);box-shadow:inset 0 0 0 2px var(--ok),inset 0 0 0 4px var(--grp)}
-.cells .dy.today.s{color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc-2),inset 0 0 0 4px var(--grp),inset 0 0 0 6px var(--acc)}
-.cells .dy.today.z{color:var(--on-acc);box-shadow:inset 0 0 0 2px var(--rest),inset 0 0 0 4px var(--grp),inset 0 0 0 6px var(--acc)}
-.legend .dy.z{border-color:transparent}
 /* segmented controls: one look; trailing only when the row has no description */
 .choice{border:0;outline:0}
 .grp>.r:has(>.m>.s):has(>.choice){flex-wrap:wrap;row-gap:10px}
@@ -712,8 +695,6 @@ button:has(>.gi){display:inline-grid;place-items:center;line-height:0}
 /* text in small shapes: trim to cap height so digits sit in the exact middle in any font */
 .rkn,.ex .xr.ssr>.n{display:block;text-align:center;box-sizing:border-box;line-height:1;text-box:trim-both cap alphabetic;padding:calc((var(--bh) - 1cap)/2) 0 0}
 .rkn{--bh:24px}.bm .rkn{--bh:20px}.ex .xr.ssr>.n{--bh:22px}
-.cells .dy>span,.choice button,.btn,.stepper b{text-box:trim-both cap alphabetic}
-.cells>span{height:40px}
 /* values line up in a card even when some rows have a chevron (DESIGN.md §4q) */
 .grp:has(>.r.go>.v)>.r:not(.go)>.v{margin-right:24px}
 .grp>.r>.v{font-variant-numeric:tabular-nums}
@@ -729,7 +710,6 @@ button:has(>.gi){display:inline-grid;place-items:center;line-height:0}
 .done .enough{font-weight:600}.rwa b{font-weight:400}
 .done h2{font-weight:700}
 .ph h2{font-weight:700}
-.cells .dy.today{font-weight:600}
 .si em,.wd,.nxt{font-size:calc(13px*var(--fs))}
 @media not all and (min-width:1024px) and (min-height:560px){.tabs a.on{background:var(--acc-1)}}
 /* DESIGN.md 4q: tab bar contrast does not depend on light-dark() or on what scrolls beneath it */
@@ -763,9 +743,6 @@ h1.lt+p.sub+.grp,h1.lt+p.note+.grp{margin-top:16px!important}
 .rxb .rwa{align-items:center!important;text-align:center}
 .chips{--fl:0px;--fr:32px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%)}
 /* calendar days: fills are 32 inside the 40 tap area; today adds a 2px ring at the edge with a 2px gap (DESIGN.md §4q) */
-.cells .dy{padding:4px;background-clip:content-box}
-.cells .dy.today,.cells .dy.today.w,.cells .dy.today.s,.cells .dy.today.z{box-shadow:inset 0 0 0 2px var(--acc)}
-.cells .dy .srd{top:2px;left:calc(50% + 7px)}
 /* ---------- Account and the pages under it (DESIGN.md 4y) ---------- */
 /* a round back button on the left and the page title centred in the top bar, like a phone's settings */
 .subp .back.bc{width:44px;height:44px;padding:0;margin:2px 0;justify-content:center;border-radius:50%;background:var(--grp);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.08);position:relative}
@@ -823,9 +800,6 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 /* cardio days (DESIGN.md 4ab.4): a teal ring, not a new colour; a workout day that also had cardio carries a small ring at the bottom right */
 .wd.c i{background:none;border:2px solid var(--acc);color:var(--acc)}
 .pck.on.c{background:none;border:2px solid var(--acc);color:var(--acc)}
-.dy.c{color:var(--acc);font-weight:600;background:radial-gradient(closest-side,transparent calc(100% - 2.5px),var(--acc) calc(100% - 2px));background-origin:content-box;background-clip:content-box}
-.legend .dy.c{background:none;border:2px solid var(--acc)}
-.cdm{position:absolute;bottom:2px;left:calc(50% + 7px);width:10px;height:10px;border-radius:50%;background:var(--grp);box-shadow:inset 0 0 0 2px var(--acc),0 0 0 2px var(--grp)}
 /* the first-launch list of what opens and when (DESIGN.md 4ab.6) */
 .tip1.stl>div{flex:1;min-width:0}.tip1.stl p{margin:0}.tip1.stl ul{margin:6px 0 6px;padding-left:18px}.tip1.stl li{margin:2px 0}
 
@@ -836,3 +810,31 @@ html[data-fs="2"] .lvr .choice button{font-size:calc(13px*var(--fs))}
 /* the training review: each finding ends with its one action (DESIGN.md 4ab.9) */
 .rev .ra{margin-top:6px}.rev .ra .lnk{font-weight:600;min-height:32px}
 .amapl{display:flex;justify-content:space-around;max-width:280px;margin:2px auto 0;font-size:calc(13px*var(--fs));color:var(--mute)}
+/* phone sheets close by pulling down (DESIGN.md 4l): no visible ×. It stays for screen readers and appears when reached
+   with a keyboard. Centred dialogs on tablet and desktop cannot be dragged, so they keep it */
+@media (max-width:699px),(max-height:559px){
+ .panel .ph>.x:not(:focus-visible){position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap;border:0!important;box-shadow:none!important}
+}
+
+/* calendar days (DESIGN.md 4q, 4ab.4): a 40 wide, 50 tall tap area. The date sits in a 32 circle at the top, filled teal only
+   for today. Under it, one 10 px mark per kind of day, each its own shape so colour is never the only signal; sore is a coral
+   dot at the date's top right. The month totals under the card use the same marks and are the key */
+.cells{gap:4px 0}
+.cells>span{height:50px}
+.cells .dy{width:40px;height:50px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:2px 0 0;background:none;color:var(--ink);font-weight:400;box-shadow:none;outline:0}
+.cells .dy:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+.cells .dy .dn{position:relative;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none}
+.cells .dy .dn{text-box:trim-both cap alphabetic}
+.cells .dy.today .dn{background:var(--acc);color:var(--on-acc);font-weight:600}
+.cells .dy.fut{color:var(--faint);cursor:default}
+.cells .dy .srd{top:-2px;left:auto;right:-4px}
+.kms{display:flex;gap:3px;height:10px;align-items:center}
+.km{display:block;flex:none;width:10px;height:10px;border-radius:50%;box-sizing:border-box}
+.km.w{background:var(--acc)}
+.km.c{border:2px solid var(--acc)}
+.km.s{border:1.5px solid var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
+.km.z{width:14px;height:5px;border-radius:3px;background:var(--rest)}
+.km.so{background:var(--alt)}
+#app.enter .cells .km{animation:dotin .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*12ms)}
+.calk .kk{display:grid;place-items:center;width:22px;flex:none;margin-right:10px}
+.calk .km.c{border-width:2px}

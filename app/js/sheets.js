@@ -39,7 +39,7 @@ function finishActive(auto){const w={},ws={},R=v=>Math.round(v*100)/100;for(cons
   if(state.hist.length>20000)state.hist=state.hist.sort((a,b)=>a.ts-b.ts).slice(-20000);
   /* a swap is for this workout today only: the entry keeps it (e.sw), the workout page goes back to its own exercises (DESIGN.md 4z.2) */
   {const o=state.dsw;if(isObj(o))for(const t of[ymd(),active.start?ymd(new Date(active.start)):''])if(isObj(o[t])){delete o[t][active.sid];if(!Object.keys(o[t]).length)delete o[t]}}
-  if(auto)e.auto=1;active=null;saveActive();persist();return e}
+  if(auto)e.auto=1;if(tm)tmClose();active=null;saveActive();persist();return e}
 function autoClose(){if(!active||!active.start||Date.now()-active.start<12*36e5)return false;const nm=sName(active.sid),d0=ymd(new Date(active.start)),e=finishActive(true);state.autoNote={s:nm,d:d0,ts:e.ts};persist();return true}
 function autoNoteH(){const a=state.autoNote;if(!a)return'';if(!state.hist.some(e=>e.ts===a.ts)){delete state.autoNote;return''}return`<div class="grp sorebar"><div class="r"><span class="m"><span class="t">${esc(a.s)} was left open, so it was saved ${(()=>{const f=fmtDay(a.d);return/^(Today|Yesterday)$/.test(f)?'for '+f.toLowerCase():'on '+esc(f)})()}</span><span class="s">Delete it if you did not do it.</span></span></div><button class="r act" type="button" data-anok><span class="m">Keep it</span></button><button class="r rd" type="button" data-del="${a.ts}">Delete it</button></div>`}
 const actStale=()=>!!(active&&active.start&&Date.now()-active.start>6*36e5);
@@ -93,7 +93,7 @@ function wkAdd(){const w=impW;impW=null;if(!w)return;state.cex=state.cex||{};sta
  const id=String(Date.now()),names=new Set(Object.values(state.cw).filter(c=>!c.del).map(c=>c.t));let t=w.t,n=2;while(names.has(t))t=w.t+' ('+(n++)+')';
  state.cw[id]={t,sec:w.sec,items:w.items.map(([k,rx])=>[map[k]||k,rx])};regCW();persist();closeOv(true);location.hash='s-c-'+id;undoToast('Added '+t,null)}
 /* a link opened in the app: the workout is offered once the page is drawn; on a new phone, after the first questions */
-function wkFromLink(){if(!location.hash.startsWith('#w='))return false;const code=location.hash.slice(3),w=wkRead(code);if(w)w.code=code;history.replaceState(null,'','#menu');
+function wkFromLink(){if(!location.hash.startsWith('#w='))return false;const code=location.hash.slice(3),w=wkRead(code);if(w)w.code=code;history.replaceState(history.state,'','#menu');
  if(!w){setTimeout(()=>undoToast('This link does not hold a workout the app can read',null),300);return true}
  if(!state.onb&&!state.ans){LS.set('wm-imp',w);return true}setTimeout(()=>openImport(w),350);return true}
 function wkPending(){const w=LS.get('wm-imp',null);try{localStorage.removeItem('wm-imp')}catch(e){}if(w&&Array.isArray(w.items)&&w.items.length&&typeof w.t==='string')setTimeout(()=>openImport(Object.assign({x:{}},w)),450)}
@@ -137,18 +137,43 @@ function libWk(q){q=String(q||'').trim().toLowerCase();if(!q)return[];const o=[]
  return o.sort((a,b)=>(a.by==='name'?0:1)-(b.by==='name'?0:1)||String(S[a.id].t).localeCompare(String(S[b.id].t)))}
 const libSec=id=>{try{const m=MENU[sUp(id)];return m?m.t:''}catch(e){return''}};
 const libWkRow=({id,by})=>{const s=S[id],sub=[s.cw?'Yours':libSec(id),by!=='name'?'Includes '+exName(by):'',hidden(id)?'Hidden from suggestions':''].filter(Boolean).join(' · ');return`<a class="r go" href="#s-${esc(id)}" data-libwk><span class="m"><span class="t">${esc(s.t)}</span>${sub?`<span class="s">${esc(sub)}</span>`:''}${tagsAt(id,2)}</span></a>`};
-function libList(){const q=String(libQ||'').trim(),ks=libFilter(libQ,libA),wk=libA==='All'?libWk(q):[];
- /* with nothing typed, every workout section is listed here: the Library is the one place to browse (DESIGN.md 4ab.1) */
- const secs=!q&&libA==='All'?'<div class="sh">Workouts</div>'+rowsGo(MENU.root.items.filter(x=>x[0].startsWith('m-'))):'';
- if(!ks.length&&!wk.length)return secs+`<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">${q&&libA==='All'?'No exercises or workouts match.':'No exercises match.'}</span></div></div>`;
+/* the Library is a set of folders (DESIGN.md 4ab.1): Library → Workouts → a section → a workout, and Library → Exercises →
+   a body area → an exercise. Search on the Library page looks through everything and shows the results in place of the folders */
+const libSlug=a=>a?String(a).toLowerCase():'other';
+const libArea=sl=>sl==='other'?'':AREAS.find(a=>libSlug(a)===sl);
+const libSecs=()=>MENU.root.items.filter(x=>x[0].startsWith('m-'));
+function menuIds(id,seen){seen=seen||new Set();const m=MENU[id];if(!m)return seen;const its=m.groups?[].concat(...m.groups.map(g=>g[1])):m.items;
+ for(const[h]of its){if(h.startsWith('s-')&&S[h.slice(2)])seen.add(h.slice(2));else if(h==='cooldown')seen.add(h);else if(MENU[h])menuIds(h,seen)}
+ for(const[h]of myRows(id==='m-restricted'?['rdb','rbw','m-restricted']:[id]))seen.add(h.slice(2));return seen}
+const wkCount=n=>n+' workout'+(n===1?'':'s'),exCount=n=>n+' exercise'+(n===1?'':'s');
+const libOwnEx=()=>Object.keys(state.cex||{}).filter(k=>!state.cex[k][5]);
+const libExRows=ks=>'<div class="grp">'+ks.map(k=>`<button class="r" type="button" data-ex="${k}" data-n="${esc(exName(k))}" data-rx="${esc(exInfo(k)[3])}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(exSub(k))}</span></span></button>`).join('')+'</div>';
+const folderRow=(href,icon,t,sub)=>`<a class="r go" href="#${href}">${icon?ico(icon):''}<span class="m"><span class="t">${esc(t)}</span>${sub?`<span class="s">${esc(sub)}</span>`:''}</span></a>`;
+function libList(){const q=String(libQ||'').trim();
+ if(!q){const nw=new Set(libSecs().flatMap(([h])=>[...menuIds(h)])).size,nx=libKeys().length;
+  return`<div class="sh"></div><div class="grp ic libf">${folderRow('lib-w','dumbbell','Workouts',wkCount(nw)+' in '+libSecs().length+' sections')}${folderRow('lib-x','list','Exercises',exCount(nx)+' in '+AREAS.length+' body areas')}</div>`}
+ const ks=libFilter(q,'All'),wk=libWk(q);
+ if(!ks.length&&!wk.length)return`<div class="sh"></div><div class="grp"><div class="r"><span class="s" style="margin:0">No exercises or workouts match.</span></div></div>`;
  const wh=wk.length?'<div class="sh">Workouts</div><div class="grp">'+wk.map(libWkRow).join('')+'</div>':'';
  const ex=AREAS.concat(['']).map(a=>{const g=ks.filter(k=>exInfo(k)[1]===a).sort((x,y)=>exName(x).localeCompare(exName(y)));if(!g.length)return'';
-  return`<div class="sh">${esc(q?'Exercises · '+(a||'Other'):a||'Other')}</div><div class="grp">`+g.map(k=>`<button class="r" type="button" data-ex="${k}" data-n="${esc(exName(k))}" data-rx="${esc(exInfo(k)[3])}"><span class="m"><span class="t">${esc(exName(k))}</span><span class="s">${esc(exSub(k))}</span></span></button>`).join('')+'</div>'}).join('');
- return secs+(wk.some(w=>w.by==='name')?wh+ex:ex+wh)}
+  return`<div class="sh">${esc('Exercises · '+(a||'Other'))}</div>`+libExRows(g)}).join('');
+ return wk.some(w=>w.by==='name')?wh+ex:ex+wh}
 function vLib(){let h='<h1 class="lt">Library</h1>';
- h+=`<div class="search"><input id="libq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises and workouts" autocomplete="off" value="${esc(libQ)}" aria-label="Search exercises and workouts"><div class="chips" id="libc">${chipsH('data-la',['All'].concat(AREAS),libA)}</div></div>`;
- h+=`<div class="grp" style="margin-top:12px"><a class="r go" href="#build"><span class="m acc">Create a workout</span></a><button class="r act" type="button" data-newex><span class="m">Add your own exercise</span></button><button class="r act" type="button" data-wpaste><span class="m">Add a shared workout</span></button></div>`;
- return{h:h+`<div id="libl">${libList()}</div>`}}
+ h+=`<div class="search"><input id="libq" type="search" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search exercises and workouts" autocomplete="off" value="${esc(libQ)}" aria-label="Search exercises and workouts"></div>`;
+ h+=`<div id="libl">${libList()}</div>`;
+ h+=`<div class="sh">Make your own</div><div class="grp"><a class="r go" href="#build"><span class="m acc">Create a workout</span></a><button class="r act" type="button" data-newex><span class="m">Add your own exercise</span></button><button class="r act" type="button" data-wpaste><span class="m">Add a shared workout</span></button></div>`;
+ return{h}}
+function vLibW(){let h='<h1 class="lt">Workouts</h1><p class="sub">Every workout, by section.</p><div class="sh"></div><div class="grp">';
+ h+=libSecs().map(([id,t,d])=>`<a class="r go" href="#${id}"><span class="m"><span class="t">${esc(t)}</span><span class="s">${esc(wkCount(menuIds(id).size)+(d?' · '+d:''))}</span></span></a>`).join('')+'</div>';
+ const mine=cwIds();if(mine.length)h+='<div class="sh">Yours</div>'+rowsGo(mine.map(id=>['s-c-'+id,state.cw[id].t,secLabel(state.cw[id].sec||'m-strength')]));
+ return{h}}
+function vLibX(){const ks=libKeys(),own=libOwnEx();let h='<h1 class="lt">Exercises</h1><p class="sub">Every exercise, by body area. Tap one to see how to do it.</p><div class="sh"></div><div class="grp">';
+ h+=AREAS.concat(['']).map(a=>{const n=ks.filter(k=>exInfo(k)[1]===a).length;return n?folderRow('lib-x-'+libSlug(a),'',a||'Other',exCount(n)):''}).join('')+'</div>';
+ if(own.length)h+='<div class="sh"></div><div class="grp">'+folderRow('lib-x-yours','','Your exercises',exCount(own.length))+'</div>';
+ return{h}}
+function vLibArea(sl){const yours=sl==='yours',a=yours?null:libArea(sl);if(!yours&&a==null)return vLibX();
+ const ks=(yours?libOwnEx():libKeys().filter(k=>exInfo(k)[1]===a)).sort((x,y)=>exName(x).localeCompare(exName(y)));
+ return{h:`<h1 class="lt">${esc(yours?'Your exercises':a||'Other')}</h1><p class="sub">${esc(exCount(ks.length))}</p><div class="sh"></div>`+(ks.length?libExRows(ks):'<div class="grp"><div class="r"><span class="s" style="margin:0">No exercises here yet.</span></div></div>')}}
 
 /* ---------- builder ---------- */
 let draft=null,presetSec='',buildFrom='lib',draftBase='',leaveTo=null;
@@ -187,17 +212,25 @@ function dayKind(ds,map){const es=map[ds]||[];if(es.some(e=>isStr(e)&&!isCard(e)
 const dayCard=(ds,map)=>(map[ds]||[]).some(isCard);
 const KIND_A={w:', workout',c:', cardio',s:', stretching only',z:', rest day'};
 function dayKinds(es){const k=[];if(es.some(e=>isStr(e)&&!isCard(e)))k.push('Workout');if(es.some(isCard))k.push('Cardio');if(es.some(e=>!isStr(e)))k.push('Stretching');return k.map((x,i)=>i?x.toLowerCase():x).join(' and ')}
-function weekStrip(){const map=dayMap(),today=ymd();let o='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=ymd(d),k=dayKind(ds,map);o+=`<button type="button" class="wd ${k}${ds===today?' today':''}" data-wday="${ds}" aria-label="${esc(longDay(ds))}${k==='w'&&dayCard(ds,map)?', workout and cardio':KIND_A[k]||''}, open in calendar"><em>${'SMTWTFS'[d.getDay()]}</em><i>${k?'✓':''}</i></button>`}return`<div class="wk" aria-label="Last 7 days">${o}</div>`}
+function weekStrip(){const map=dayMap(),today=ymd();let o='';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const ds=ymd(d),k=dayKind(ds,map);o+=`<button type="button" class="wd ${k}${ds===today?' today':''}" data-wday="${ds}" aria-label="${esc(longDay(ds))}${ds===today?', today':''}${k==='w'&&dayCard(ds,map)?', workout and cardio':KIND_A[k]||''}, open in calendar"><em>${'SMTWTFS'[d.getDay()]}</em><i>${k?'✓':''}</i></button>`}return`<div class="wk" aria-label="Last 7 days">${o}</div>`}
+/* the calendar reads like a phone's own calendar (DESIGN.md 4ab.4, 4q): today is the filled circle behind the date, and what
+   happened that day is a row of marks under it, one per kind, each its own shape: workout ●, cardio ○, stretching ◐,
+   rest day ▬. Sore is a coral dot at the top right of the date. The month totals under the card are also the key */
+const dayHas=(ds,map)=>{const es=map[ds]||[];return{w:es.some(e=>isStr(e)&&!isCard(e)),c:es.some(isCard),s:es.some(e=>!isStr(e)),z:!es.length&&!!state.rd[ds]}};
+const KM={w:'Workout',c:'Cardio',s:'Stretching',z:'Rest day'};
+const kMark=k=>`<i class="km ${k}" aria-hidden="true"></i>`;
 function vCal(){const now=new Date();if(!calM)calM=[now.getFullYear(),now.getMonth()];const[y,m]=calM,map=dayMap(),today=ymd();
- const off=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();let cells='';for(let i=0;i<off;i++)cells+='<span></span>';let nw=0,ns=0,nr=0,nn=0,nso=0,nc=0;
- for(let d=1;d<=dim;d++){const ds=ymd(new Date(y,m,d)),k=dayKind(ds,map),fut=ds>today;const wc=k==='w'&&dayCard(ds,map);if(!fut){if(k==='w')nw++;else if(k==='s')ns++;else if(k==='z')nr++;else if(k!=='c')nn++;if(k==='c'||wc)nc++}
-  cells+=`<button class="dy ${k}${ds===today?' today':''}${fut?' fut':''}" style="--i:${d}" type="button" data-day="${ds}"${fut?' disabled':''} aria-label="${esc(longDay(ds))}${wc?', workout and cardio':KIND_A[k]||''}${soreOn(ds).length?', sore':''}"><span>${d}</span>${soreOn(ds).length?'<b class="srd"></b>':''}${wc?'<b class="cdm"></b>':''}</button>`;if(!fut&&soreOn(ds).length)nso++}
+ const off=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate();let cells='';for(let i=0;i<off;i++)cells+='<span></span>';const N={w:0,c:0,s:0,z:0,so:0};
+ for(let d=1;d<=dim;d++){const ds=ymd(new Date(y,m,d)),k=dayKind(ds,map),fut=ds>today,H=dayHas(ds,map),ks=['w','c','s','z'].filter(x=>H[x]),so=soreOn(ds).length>0;
+  if(!fut){ks.forEach(x=>N[x]++);if(so)N.so++}
+  const lab=ks.map(x=>KM[x].toLowerCase()).join(', ');
+  cells+=`<button class="dy ${k}${ds===today?' today':''}${fut?' fut':''}" style="--i:${d}" type="button" data-day="${ds}"${fut?' disabled':''} aria-label="${esc(longDay(ds))}${ds===today?', today':''}${lab?', '+esc(lab):''}${so?', sore':''}"><span class="dn">${d}${so?'<b class="srd"></b>':''}</span><span class="kms">${ks.map(kMark).join('')}</span></button>`}
  const cur=y===now.getFullYear()&&m===now.getMonth();
  let h=`<h1 class="lt">Calendar</h1>`;
  {const used=off+dim;for(let i=used;i<42;i++)cells+='<span></span>'}
  h+=`<div class="grp calg"><div class="calh"><span class="calm"><b>${esc(new Date(y,m,1).toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</b>${cur?'':'<button class="lnk calt" type="button" data-cmt>Back to today</button>'}</span><span class="calnav"><button type="button" class="calb" data-cm="-1" aria-label="Previous month"><svg width="9" height="15" viewBox="0 0 9 15" aria-hidden="true"><path d="M7.5 1.5 1.5 7.5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="calb" data-cm="1" aria-label="Next month"${cur?' disabled':''}><svg width="9" height="15" viewBox="0 0 9 15" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div><div class="dow">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cells">${cells}</div></div>`;
- h+=`<div class="legend"><span><i class="dy w"></i>Workout</span><span><i class="dy c"></i>Cardio</span><span><i class="dy s"></i>Stretching</span><span><i class="dy z"></i>Rest day</span><span><i class="srl"></i>Sore</span></div>`;
- h+=`<div class="sh">${cur?'This month so far':'Month summary'}</div><div class="grp"><div class="r"><span class="m">Workouts</span><span class="v">${nw}</span></div><div class="r"><span class="m">Cardio days</span><span class="v">${nc}</span></div><div class="r"><span class="m">Stretching only</span><span class="v">${ns}</span></div><div class="r"><span class="m">Rest days</span><span class="v">${nr}</span></div>${nso?`<a class="r go" href="#sore"><span class="m">Sore days</span><span class="v">${nso}</span></a>`:''}</div><p class="note">Tap a day to see what you did, or to mark it as a rest day.</p>`;
+ const kr=(mk,t,n,href)=>`<${href?`a class="r go" href="${href}"`:'div class="r"'}><span class="kk" aria-hidden="true">${mk}</span><span class="m">${t}</span><span class="v">${n}</span></${href?'a':'div'}>`;
+ h+=`<div class="sh">${cur?'This month so far':'Month summary'}</div><div class="grp calk">${kr(kMark('w'),'Workout days',N.w)}${kr(kMark('c'),'Cardio days',N.c)}${kr(kMark('s'),'Stretching days',N.s)}${kr(kMark('z'),'Rest days',N.z)}${kr('<i class="km so"></i>','Sore days',N.so,N.so?'#sore':'')}</div><p class="note">The filled circle is today. A day can have more than one mark. Tap a day to see what you did, or to mark it as a rest day.</p>`;
  return{h}}
 function openDay(ds){const es=(dayMap()[ds]||[]).sort((a,b)=>a.ts-b.ts),rd=!!(state.rd||{})[ds],fut=ds>ymd(),r=soreDay(ds),A=Object.keys(r).filter(k=>SORE[k]),own=!!sdRec(ds);
  let h=`<div class="grab"></div><div class="ph"><div><h2 id="ovt">${esc(longDay(ds))}</h2><p class="prx">${es.length?dayKinds(es)+' · '+es.length+' session'+(es.length>1?'s':''):rd?'Rest day':fut?'Upcoming':'Nothing logged'}</p></div>${X}</div>`;

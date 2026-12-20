@@ -95,7 +95,7 @@ async function siVerify(){const f=document.getElementById('sicode'),b=panel.quer
 function siAfter(fromOnb){if(fromOnb&&firstRun()){onbA=onbA||{};if(!onbA.unit)onbA.unit=state.unit||guessUnit();openOnb(siOnbI)}else{if(fromOnb||onbLock){onbLock=false;closeOv(true);location.hash='#menu'}refresh()}footSync()}
 /* a sign-in link (Supabase's default email) lands here as #access_token=… ; read it before the first page is drawn */
 function siFromLink(){const h=location.hash.slice(1);if(!syncOn()||!/(^|&)(access_token|error_description)=/.test(h))return false;const q=new URLSearchParams(h);
- try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}
+ try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){location.hash=''}
  if(!q.get('access_token')||!q.get('refresh_token')){setTimeout(()=>undoToast('That sign-in link did not work. Ask for a code in Account instead.',null),400);return true}
  (async()=>{try{const at=q.get('access_token'),r=await sbFetch('/auth/v1/user',{method:'GET'},at);if(!r.ok)throw new Error('user '+r.status);const u=await r.json();
   siSet({access_token:at,refresh_token:q.get('refresh_token'),expires_in:+q.get('expires_in')||3600,user:u},u.email);undoToast('Signed in. Syncing your data',null);await syncNow();siAfter(onbLock)}

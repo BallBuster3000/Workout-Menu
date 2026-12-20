@@ -57,7 +57,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.revgo!==undefined){location.hash='prog';setTimeout(()=>{const r=document.getElementById('review');if(r)r.scrollIntoView({block:'center'})},350);return}
  if(d.revx){state.revX=d.revx;persist();refresh();return}
  if(d.revlv){const id=d.revlv,lv=curLv(id);state.lvl=Object.assign({},state.lvl,{[id]:Math.min(3,(lv||S[id].lv||2)+1)});state.showLv=true;persist();location.hash='s-'+id;return}
- if(d.revlib){libQ='';libA=d.revlib;location.hash='lib';return}
+ if(d.revlib){libQ='';location.hash='lib-x-'+libSlug(d.revlib);return}
  if(d.exg!==undefined){const g=Object.keys(KINDN).find(x=>KINDN[x]===d.exg)||'';exKind=Object.assign({},exKind,{g});refresh();return}
  if(d.la){libA=d.la;document.querySelectorAll('[data-la]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('libl').innerHTML=libList();chipInView(b);return}
  if(d.pa){pick.a=d.pa;document.querySelectorAll('[data-pa]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.getElementById('pl').innerHTML=pkRows();return}
@@ -85,7 +85,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.pknew!==undefined){nexRet={mode:pick.mode,at:pick.at,sel:pick.sel.slice()};const q=pick.q.trim();openNewEx();const f=document.getElementById('nen');if(f&&q){f.value=q.charAt(0).toUpperCase()+q.slice(1)}nexInit=nexSnap();return}
  if(d.nesave!==undefined){const n=document.getElementById('nen').value.trim();if(!n){openNewEx('Give the exercise a name.');return}
   const rx=document.getElementById('ner').value.trim()||'3x10',cues=document.getElementById('nec').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  const nk='x-'+Date.now();state.cex[nk]=[n,nex.a,nex.l,rx,cues,0,Date.now(),(nex.m||[]).slice()];persist();if(nexRet){const r=nexRet;nexRet=null;openPick(r.mode,r.at);pick.q=n;pick.sel=r.mode==='swap'||r.mode==='dswap'?[]:r.sel.concat(nk);const pq=document.getElementById('pq');if(pq)pq.value=n;document.getElementById('pl').innerHTML=pkRows();const pb=document.getElementById('pkb');if(pb)pb.textContent=pkBtn();undoToast('Added “'+n+'” to the library',null);return}closeOv(true);if(location.hash==='#lib')refresh();return}
+  const nk='x-'+Date.now();state.cex[nk]=[n,nex.a,nex.l,rx,cues,0,Date.now(),(nex.m||[]).slice()];persist();if(nexRet){const r=nexRet;nexRet=null;openPick(r.mode,r.at);pick.q=n;pick.sel=r.mode==='swap'||r.mode==='dswap'?[]:r.sel.concat(nk);const pq=document.getElementById('pq');if(pq)pq.value=n;document.getElementById('pl').innerHTML=pkRows();const pb=document.getElementById('pkb');if(pb)pb.textContent=pkBtn();undoToast('Added “'+n+'” to the library',null);return}closeOv(true);if(/^#lib/.test(location.hash))refresh();return}
  if(d.abk!==undefined){const a=abGet();LS.set('wm-autobk',{on:d.abk==='1',at:a.at});refresh();if(d.abk==='1')autoBackup().then(ok=>{if(ok){refresh();undoToast('Backup file saved in Files',null)}});return}
  if(d.delw){confirmBox('Delete this workout?',(state.cw[d.delw]||{}).t+'. Past history stays. This cannot be undone.','Delete workout',`data-delwok="${d.delw}"`);return}
  if(d.delwok){replaceNav=true;const sid='c-'+d.delwok,dn=state.cw[d.delwok].t,p=S[sid]?sUp(sid):'menu';state.cw[d.delwok].del=1;state.cw[d.delwok].u=Date.now();regCW();persist();closeOv(true);if(location.hash==='#'+p)refresh();else location.hash=p;undoToast('Deleted '+dn,null);return}
@@ -178,11 +178,12 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  if(d.clk){state.clock=d.clk==='1';persist();refresh();liveTick();return}
  if(d.chk){state.chk=d.chk==='1'?1:0;persist();refresh();return}
  if(d.sdn!==undefined&&active){const i=+d.sdn;active.dn=active.dn||{};const on=!active.dn[i];if(on)active.dn[i]=1;else delete active.dn[i];saveActive();refresh();
-  if(on)goNext(document.querySelector('#app .ex .ssr[data-gi="'+i+'"]'));return}
- if(d.xdn&&active){const k=d.xdn,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),on=!xDone(k,N);active.sd=isObj(active.sd)?active.sd:{};if(on)active.sd[k]=Array(N).fill(1);else delete active.sd[k];saveActive();refresh();
-  if(on)goNext(liveRow(k));else refocus('[data-xdn="'+CSS.escape(k)+'"]');return}
- if(d.stk&&active){const k=d.stk,si=+d.si,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2]));if(!(si>=0&&si<N))return;const a=sdOf(k).slice(0,N);while(a.length<N)a.push(0);a[si]=a[si]?0:1;active.sd=isObj(active.sd)?active.sd:{};active.sd[k]=a;saveActive();refresh();
-  refocus('[data-stk="'+CSS.escape(k)+'"][data-si="'+si+'"]');if(a[si]){if(xDone(k,N))goNext(liveRow(k));else restAfterSet(x[1]+', set '+(a.indexOf(0)+1)+' of '+N)}return}
+  if(on)goNext(document.querySelector('#app .ex .ssr[data-gi="'+i+'"]'));else refocus('[data-sdn="'+i+'"]');return}
+ /* sets finish in order: the button always finishes the next one (DESIGN.md 4ad) */
+ if(d.xset&&active){const k=d.xset,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);if(n0>=N)return;const n1=n0+1;active.sd=isObj(active.sd)?active.sd:{};active.sd[k]=Array.from({length:N},(_,i)=>i<n1?1:0);saveActive();refresh();
+  if(n1>=N)goNext(liveRow(k));else{restAfterSet(x[1]+', set '+(n1+1)+' of '+N);refocus('[data-xset="'+CSS.escape(k)+'"]')}return}
+ if(d.xund&&active){const k=d.xund,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);if(n0<1)return;active.sd=isObj(active.sd)?active.sd:{};if(n0>1)active.sd[k]=Array.from({length:N},(_,i)=>i<n0-1?1:0);else delete active.sd[k];saveActive();refresh();refocus('[data-xset="'+CSS.escape(k)+'"]');return}
+ if(d.xrest&&active){const k=d.xrest,x=liveOne(k);if(!x)return;const N=setCnt(rxOf(active.sid,k,x[2])),n0=sdN(k,N);restNow(n0>0&&n0<N?x[1]+', set '+(n0+1)+' of '+N:'');return}
  if(d.lvl){state.level=d.lvl;persist();refresh();return}
  if(d.pref){openPref(d.pref);return}
  if(d.prefsave!==undefined){prefSave();return}
@@ -253,7 +254,7 @@ document.addEventListener('click',ev=>{if(ev.target===ov){userClose();return}
  if(b.dataset.u){if(state.unit!==b.dataset.u){state.unit=b.dataset.u;persist();syncUnit();refresh()}return}
  if(b.id==='start'){const id=location.hash.slice(3);const pd=state.pend&&state.pend[id];active={sid:id,v:pd?JSON.parse(JSON.stringify(pd.v)):{},ps:pd?Object.assign({},pd.ps):{},cd:null,start:Date.now(),lvl:curLv(id)};if(state.pend)delete state.pend[id];openPre=null;saveActive();skipAnim=true;route();return}
  if(b.id==='cancel'){confirmBox('End this workout?','Nothing from this session will be saved.','End workout','data-cancelok','Keep going');return}
- if(b.dataset.cancelok!==undefined){active=null;saveActive();closeOv(true);skipAnim=true;route();return}
+ if(b.dataset.cancelok!==undefined){if(tm)tmClose();active=null;saveActive();closeOv(true);skipAnim=true;route();return}
  if(b.dataset.cdv){active.cd=b.dataset.cdv==='1';saveActive();document.querySelectorAll('[data-cdv]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
  if(b.id==='finish'){openFin();return}
  if(b.dataset.finv!=null&&active){const fv=b.dataset.finv;if(fv!=='x')active.eff=+fv;else delete active.eff;closeOv(true);const e=finishActive();justSaved=e.ts;if(location.hash==='#menu'||!location.hash)route();else location.hash='menu';return}
@@ -296,7 +297,7 @@ document.addEventListener('pointermove',ev=>{if(!sw)return;const dx=ev.clientX-s
 const endSw=()=>{if(!sw)return;const c=sw.c;c.classList.remove('drag');if(sw.go){const open=sw.dx<-W/2;c.classList.toggle('open',open);c.style.transform=open?`translateX(${-W}px)`:'';c.dataset.sw=Date.now()}sw=null};
 document.addEventListener('pointerup',endSw);document.addEventListener('pointercancel',endSw);
 document.addEventListener('click',ev=>{const c=ev.target.closest('.swc');if(c&&(Date.now()-(+c.dataset.sw||0)<350||c.classList.contains('open'))){ev.preventDefault();if(c.classList.contains('open')&&Date.now()-(+c.dataset.sw||0)>350){c.classList.remove('open');c.style.transform=''}}},true);
-addEventListener('hashchange',route);
+addEventListener('hashchange',ev=>{if(hSkipU.delete(ev.newURL))return;route()});
 applyTheme();setInterval(applyTheme,60000);document.addEventListener('visibilitychange',applyTheme);
 let _scrOn=null,_scrRaf=0,_scrT=null;const _top=()=>document.querySelector('.top');
 function onScr(){if(_scrRaf)return;_scrRaf=requestAnimationFrame(()=>{_scrRaf=0;const on=scrollY>44;const tt=(document.getElementById('ttl')||{}).textContent;if(on!==_scrOn||tt!==_scrT){_scrOn=on;_scrT=tt;_top().classList.toggle('scr',on);if(on)fitTtl()}})}
@@ -305,6 +306,6 @@ addEventListener('resize',()=>fitTtl());
 addEventListener('scroll',onScr,{passive:true});
 document.addEventListener('focusin',e=>{if(/^(INPUT|TEXTAREA)$/.test(e.target.tagName))document.body.classList.add('kb')});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName||''))document.body.classList.remove('kb')},60));
-{const nv=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(nv&&(nv.type==='reload'||nv.type==='back_forward')&&location.hash&&location.hash!=='#menu')history.replaceState(null,'','#menu')}
+{const nv=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(nv&&(nv.type==='reload'||nv.type==='back_forward')&&location.hash&&location.hash!=='#menu')history.replaceState(history.state,'','#menu')}
 syncUnit();route();
 

@@ -20,7 +20,7 @@ PERSONAS = {
     # leaves most things at the default, a long name, the oldest allowed age, 1 day a week
     'lee': dict(goals=['health'], level='new', equips=['gym'], limits=['none'], cond=['none'], time='45', days='1', name='Alexandra-Catherine', age='99', sex=None, unit=None),
 }
-PAGES = ['', 'menu', 'prog', 'lib', 'cal', 'account', 'settings', 'settings-general', 'settings-workouts', 'settings-progression',
+PAGES = ['', 'menu', 'prog', 'lib', 'lib-w', 'lib-x', 'lib-x-legs', 'cal', 'account', 'settings', 'settings-general', 'settings-workouts', 'settings-progression',
          'settings-body', 'settings-suggestions', 'prefs', 'body', 'history', 'howrec', 'privacy', 'sore', 'recs']
 QKEY = [('goals', 'What do you want'), ('level', 'How active'), ('equips', 'What can you use'), ('limits', 'careful with'),
         ('cond', 'health conditions'), ('time', 'How long'), ('days', 'How many days'), ('meno', 'menopause')]
@@ -102,6 +102,9 @@ with sync_playwright() as pw:
             hero.click(); pg.wait_for_timeout(300); sid = pg.evaluate('location.hash'); log.append(f'{tag0}: today\'s pick {sid}')
             check(pg, f'{tag0} pick')
             pg.click('#start'); pg.wait_for_timeout(250); check(pg, f'{tag0} live')
+            for _ in range(3):
+                if pg.locator('#app [data-xset]').count(): pg.locator('#app [data-xset]').first.click(); pg.wait_for_timeout(120)
+            check(pg, f'{tag0} sets marked')
             pg.click('#finish'); pg.wait_for_timeout(250)
             if pg.locator('[data-finv="1"]').count(): pg.click('[data-finv="1"]'); pg.wait_for_timeout(400)
             pg.evaluate("location.hash=''"); pg.wait_for_timeout(300); check(pg, f'{tag0} done')
