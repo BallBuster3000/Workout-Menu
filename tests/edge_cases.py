@@ -1003,6 +1003,35 @@ for p in section():
     res('measurements: with lb weights and cm height, 150 lb is stored as 68 kg and shown as 150 lb', abs(v.get('w', 0) - 68.04) < .05 and '150 lb' in pg.inner_text('body'), str(v))
     b.close()
 
+# regression: weight and height took letters and any length (type=number ignores maxlength, iOS takes any key)
+for p in section():
+    b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'kg', 'hcm': True})
+    pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.wait_for_timeout(400)
+    pg.click('[data-bopen]'); pg.wait_for_timeout(250)
+    pg.click('#bw'); pg.keyboard.type('7a2e.5.5kg99999')
+    bwv = pg.input_value('#bw')
+    res('body fields: weight keeps only digits and one decimal point, at most 5 characters', bwv == '72.5', bwv)
+    pg.fill('#bw', ''); pg.click('#bw'); pg.keyboard.type('72,25')
+    res('body fields: a comma counts as the decimal point, one decimal place', pg.input_value('#bw') == '72,2', pg.input_value('#bw'))
+    pg.click('#bh'); pg.keyboard.type('-1e8x0123456')
+    res('body fields: height keeps only digits, at most 5 characters', pg.input_value('#bh') == '18012', pg.input_value('#bh'))
+    res('body fields: an out-of-range height shows the range in the row', pg.is_visible('#bhn') and 'Use 50 to 260 cm' in pg.inner_text('#bhn') and not pg.is_visible('#bwn'), pg.inner_text('.bodyf'))
+    pg.click('[data-bsave]'); pg.wait_for_timeout(250)
+    res('body fields: the sheet does not save while a value is out of range', pg.evaluate("Object.keys(state.body||{}).length") == 0 and pg.locator('#bh').count() == 1, '')
+    pg.fill('#bw', '4000')
+    res('body fields: an out-of-range weight shows the range in kg', pg.is_visible('#bwn') and 'Use 20 to 400 kg' in pg.inner_text('#bwn'), pg.inner_text('#bwn'))
+    pg.fill('#bw', '72,5'); pg.fill('#bh', '180')
+    res('body fields: the hints go away when the values are fixed', not pg.is_visible('#bwn') and not pg.is_visible('#bhn'), '')
+    pg.click('[data-bsave]'); pg.wait_for_timeout(300)
+    v = (list((pg.evaluate("state.body") or {}).values()) or [{}])[0]
+    res('body fields: 72,5 kg and 180 cm are saved', v.get('w') == 72.5 and v.get('h') == 180, str(v))
+    pg.click('[data-bopen]'); pg.wait_for_timeout(250); pg.click('[data-hu="ft"]'); pg.wait_for_timeout(150)
+    pg.fill('#bhf', ''); pg.fill('#bhi', ''); pg.click('#bhf'); pg.keyboard.type('5x9'); pg.click('#bhi'); pg.keyboard.type('a123')
+    res('body fields: ft takes 1 digit and in takes 2 digits', pg.input_value('#bhf') == '5' and pg.input_value('#bhi') == '12', pg.input_value('#bhf') + '/' + pg.input_value('#bhi'))
+    res('body fields: 12 inches shows the ft and in range', pg.is_visible('#bhn') and '8 ft 6 in' in pg.inner_text('#bhn'), pg.inner_text('.bodyf'))
+    res('body fields: no script errors', not pg.errs, pg.errs)
+    b.close()
+
 # regression: "Period ended today" only ends the period that includes today
 for p in section():
     b, pg = fresh(p, '#menu', {'dv': 3, 'onb': 1, 'sex': 'f'})

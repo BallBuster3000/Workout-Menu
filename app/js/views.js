@@ -189,13 +189,21 @@ function bodyDue(){if(!bodyAskOn())return null;const l=bodyLast('w'),t=ymd(),ago
 const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,24);
 const hft=()=>state.hcm==null?imp():!state.hcm;
 function bodyFields(v,h){const lb=hft(),hi=h>0?Math.round(h/2.54):0;return`<div class="grp ovl bodyf">
-<label class="r"><span class="m"><span class="t">Weight</span></span><span class="wt"><input id="bw" type="number" inputmode="decimal" step="0.1" min="0" value="${v.w>0?show(v.w):''}" placeholder="0"><span class="u">${state.unit}</span></span></label>
+<label class="r"><span class="m"><span class="t">Weight</span><span class="s" id="bwn" role="status" hidden>${esc(bodyTip.w())}</span></span><span class="wt"><input id="bw" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" value="${v.w>0?show(v.w):''}" placeholder="0" aria-label="Weight in ${state.unit}"><span class="u">${state.unit}</span></span></label>
 <div class="r wrp"><span class="m"><span class="t">Height in</span></span><span class="choice">${[['ft','ft and in',lb],['cm','cm',!lb]].map(([k,l,on])=>`<button type="button" data-hu="${k}" aria-pressed="${on}">${l}</button>`).join('')}</span></div>
-${lb?`<div class="r"><span class="m"><span class="t">Height</span></span><span class="wt"><input id="bhf" type="number" inputmode="numeric" min="0" max="8" value="${hi?Math.floor(hi/12):''}" placeholder="0" aria-label="Height, feet"><span class="u">ft</span><input id="bhi" type="number" inputmode="numeric" min="0" max="11" value="${hi?hi%12:''}" placeholder="0" aria-label="Height, inches"><span class="u">in</span></span></div>`
-:`<label class="r"><span class="m"><span class="t">Height</span></span><span class="wt"><input id="bh" type="number" inputmode="decimal" min="0" value="${h>0?fmt(h):''}" placeholder="0"><span class="u">cm</span></span></label>`}</div>`}
-function bodyRead(){const n=id=>{const e=document.getElementById(id);const x=e?parseFloat(e.value):NaN;return x>0?x:0},lb=hft(),o={};
- const w=n('bw');if(w)o.w=Math.round((state.unit==='lb'?w/KG:w)*100)/100;/* the weight follows the weight unit; only the height follows Height in */
- const h=lb?(n('bhf')*12+n('bhi'))*2.54:n('bh');if(h>50&&h<260)o.h=Math.round(h*10)/10;
+${lb?`<div class="r"><span class="m"><span class="t">Height</span><span class="s" id="bhn" role="status" hidden>${esc(bodyTip.h(1))}</span></span><span class="wt"><input id="bhf" type="text" inputmode="numeric" maxlength="1" autocomplete="off" enterkeyhint="next" value="${hi?Math.floor(hi/12):''}" placeholder="0" aria-label="Height, feet"><span class="u">ft</span><input id="bhi" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" value="${hi?hi%12:''}" placeholder="0" aria-label="Height, inches"><span class="u">in</span></span></div>`
+:`<label class="r"><span class="m"><span class="t">Height</span><span class="s" id="bhn" role="status" hidden>${esc(bodyTip.h(0))}</span></span><span class="wt"><input id="bh" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" value="${h>0?fmt(h):''}" placeholder="0" aria-label="Height in cm"><span class="u">cm</span></span></label>`}</div>`}
+/* Body fields (DESIGN.md 4d, body records): digits and one decimal point only, and a value is saved only inside these ranges */
+const BODY_W={kg:[20,400],lb:[45,880]},BODY_H=[50,260];
+const bodyTip={w:()=>{const r=BODY_W[state.unit]||BODY_W.kg;return`Use ${r[0]} to ${r[1]} ${state.unit}, or leave empty`},h:ft=>ft?'Use 1 ft 8 in to 8 ft 6 in, or leave empty':`Use ${BODY_H[0]} to ${BODY_H[1]} cm, or leave empty`};
+function bodyClean(el){const dec=el.id==='bw'||el.id==='bh';let v=el.value.replace(dec?/[^0-9.,]/g:/[^0-9]/g,'');const i=v.search(/[.,]/);if(i>=0)v=v.slice(0,i+1)+v.slice(i+1).replace(/[.,]/g,'').slice(0,1);v=v.slice(0,+el.getAttribute('maxlength')||5);if(v!==el.value)el.value=v}
+function bodyVals(){const n=id=>{const e=document.getElementById(id);return e&&e.value.trim()?num(e.value):null},lb=hft(),w=n('bw'),f=lb?n('bhf'):null,i=lb?n('bhi'):null,c=lb?null:n('bh');
+ const h=lb?(f==null&&i==null?null:((f||0)*12+(i||0))*2.54):c,r=BODY_W[state.unit]||BODY_W.kg;
+ return{w,h,wBad:w!=null&&!(w>=r[0]&&w<=r[1]),hBad:h!=null&&(!(h>=BODY_H[0]&&h<=BODY_H[1])||(i!=null&&i>11))}}
+function bodyHints(){const v=bodyVals(),a=document.getElementById('bwn'),b=document.getElementById('bhn');if(a){a.textContent=bodyTip.w();a.hidden=!v.wBad}if(b)b.hidden=!v.hBad;return v.wBad||v.hBad}
+function bodyRead(){const v=bodyVals(),o={};
+ if(v.w!=null&&!v.wBad)o.w=Math.round((state.unit==='lb'?v.w/KG:v.w)*100)/100;/* the weight follows the weight unit; only the height follows Height in */
+ if(v.h!=null&&!v.hBad)o.h=Math.round(v.h*10)/10;
  return o}
 function bodySave(ds,o){state.body=state.body||{};if(!Object.keys(o).length)return false;const pv=state.body[ds];if(pv&&!pv.del){if(pv.bf&&!o.bf)o.bf=pv.bf;if(pv.wa&&!o.wa)o.wa=pv.wa}/* body fat and waist are no longer asked for; saved values are kept */state.body[ds]=Object.assign(o,{u:Date.now()});persist();return true}
 let bodyDate=null,bodyInit='',bodyStash=null,gInit='';const bodySnap=()=>JSON.stringify([...panel.querySelectorAll('input')].map(i=>i.value));
