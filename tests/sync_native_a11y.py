@@ -327,7 +327,7 @@ with sync_playwright() as p:
     res('sign-in: an address Supabase will not mail says the email sender needs setting up, not "check your connection"', 'email sender' in m and 'connection' not in m, m)
     DB.refuse_email = False; DB.smtp_fail = True; A.click('[data-sisend]'); A.wait_for_timeout(500)
     m = A.inner_text('#simsg')
-    res('sign-in: the email sender failing on the server says so and to try later, not "check the email address"', 'email service' in m and 'later' in m and 'Check the email address' not in m, m)
+    res('sign-in: the email sender failing on the server says so and to try later, not "check the email address"', 'could not send the email' in m and 'later' in m and 'Check the email address' not in m, m)
     DB.smtp_fail = False; A.click('[data-sisend]'); A.wait_for_timeout(500); A.fill('#sicode', '000000'); A.click('[data-siverify]'); A.wait_for_timeout(500)
     m = A.inner_text('#simsg'); res('sign-in: a wrong or old code says so and how to get a new one', 'expired' in m and 'new one' in m, m)
     A.context.close()
