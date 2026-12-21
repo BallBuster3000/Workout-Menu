@@ -28,7 +28,11 @@ with sync_playwright() as p:
     SKIP='[data-resetok],[data-del],[data-delok],[data-export],[data-signout]'
     for r in routes:
         pg.evaluate("s=>{localStorage.setItem('wm-state',s);localStorage.removeItem('wm-active')}",base)
-        pg.goto(U+'#'+r);pg.reload();pg.wait_for_timeout(250)
+        pg.goto(U+'#'+r)
+        # a reload opens Workouts by design, and that change of page can cut Playwright's reload short: load the page afresh then
+        try: pg.reload()
+        except Exception: pg.goto('about:blank'); pg.goto(U+'#'+r)
+        pg.wait_for_timeout(250)
         e0=len(errs)
         ow=pg.evaluate("document.documentElement.scrollWidth")
         if ow>W:issues.append([r,'overflow',ow])

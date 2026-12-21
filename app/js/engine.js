@@ -14,11 +14,13 @@ const pgDay=d=>Date.parse(d+'T12:00:00Z')/864e5;
 const pgGap=(a,b)=>Math.round(pgDay(b)-pgDay(a));
 const pgNum=v=>String(Math.round(v*100)/100);
 const pgLoaded=ex=>['main','comp','iso','power','cx'].includes(ex.cls);
+/* sets and rounds are capped at 30, as setCnt does: a typed "99999999999x" would otherwise make a list too long to exist, and the workout could not be saved */
+const pgSetCap=v=>Math.min(30,+v);
 function pgParse(rx){rx=String(rx==null?'':rx).trim();
- let m=rx.match(/^(\d+)\s*x\s*$/i);if(m)return{kind:'rounds',pre:m[1]+'x',sets:+m[1],n:0,unit:'',suf:'',max:false};
+ let m=rx.match(/^(\d+)\s*x\s*$/i);if(m)return{kind:'rounds',pre:m[1]+'x',sets:pgSetCap(m[1]),n:0,unit:'',suf:'',max:false};
  m=rx.match(/^((\d+)\s*x\s*)?(\d+|max)((?:\s*(?:sec|min|s|m))(?![a-z]))?(.*)$/i);if(!m)return null;
  const u=(m[4]||'').trim().toLowerCase(),max=/max/i.test(m[3]);
- return{kind:u==='sec'||u==='s'?'secs':u==='min'?'mins':u==='m'?'dist':'reps',pre:m[1]||'',sets:m[2]?+m[2]:null,n:max?0:+m[3],unit:m[4]||'',suf:m[5]||'',max}}
+ return{kind:u==='sec'||u==='s'?'secs':u==='min'?'mins':u==='m'?'dist':'reps',pre:m[1]||'',sets:m[2]?pgSetCap(m[2]):null,n:max?0:+m[3],unit:m[4]||'',suf:m[5]||'',max}}
 function pgFmt(p,sets,n){if(p.kind==='rounds')return sets+'x';const pre=p.pre?p.pre.replace(/^\d+/,sets):'';return(p.max&&n?pre.trim():pre)+(p.max&&!n?'max':n)+p.unit+p.suf}
 function pgRange(ex,goal,br){const m=goal==='muscle'||goal==='lean',c=ex.cls;let r;
  if(c==='main')r=m?[6,10]:[8,12];else if(c==='comp')r=[8,12];else if(c==='iso')r=m?[10,15]:[12,15];

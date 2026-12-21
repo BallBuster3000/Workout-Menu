@@ -131,15 +131,12 @@ const sdN=(k,N)=>Math.min(N,sdOf(k).slice(0,N).filter(Boolean).length);
 const xDone=(k,N)=>sdN(k,N)>=N;
 const TICK='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const UNDOI='<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const RESTI='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-/* the rest button: starts the rest countdown without finishing a set; timed exercises have their own play button */
-const restBtn=(k,n)=>`<button class="tmb rsb" type="button" data-xrest="${k}" data-n="${esc(n)}" aria-label="Start rest timer, ${restTxt(restW())}">${RESTI}</button>`;
-/* one line under the name: Finish set 2 of 4 (or Mark done), Undo for the last finished set, and Rest on the right */
-function xckH(k,n,rx,timed){const N=setCnt(rx),d=sdN(k,N),dn=d>=N,ck=chkOn();
+/* one line under the name: Finish set 2 of 4 (or Mark done) and Undo for the last finished set. No timer button: only timed exercises have one (their play button, 4b) */
+function xckH(k,n,rx){const N=setCnt(rx),d=sdN(k,N),dn=d>=N,ck=chkOn();
  const main=!ck?'':dn?`<button class="sdb on" type="button" aria-pressed="true" aria-disabled="true" aria-label="Done, ${esc(n)}">${TICK}<span>Done</span></button>`:`<button class="sdb" type="button" data-xset="${k}" aria-pressed="false" aria-label="${N>1?'Finish set '+(d+1)+' of '+N:'Mark done'}, ${esc(n)}">${TICK}<span>${N>1?'Set '+(d+1)+' of '+N:'Mark done'}</span></button>`;
  const und=ck&&d>0?`<button class="tmb sdu" type="button" data-xund="${k}" aria-label="Undo ${N>1?'set '+d:'done'}, ${esc(n)}">${UNDOI}</button>`:'';
- const rs=timed?'':restBtn(k,n);if(!main&&!rs)return'';
- return `<div class="xck">${main}${und}${rs}</div>`}
+ if(!main)return'';
+ return `<div class="xck">${main}${und}</div>`}
 /* the single exercise k in today's live workout, its row, and the next exercise or back-to-back set not done after a row */
 const liveOne=k=>active&&itemsOf(active.sid,curLv(active.sid)).find(it=>!it.ss&&it[0]===k);
 const liveRow=k=>document.querySelector('#app .ex .xr[data-lk="'+CSS.escape(k)+'"]:not(.ind)');
@@ -147,7 +144,7 @@ function refocus(sel){const b=document.querySelector('#app '+sel);if(b)b.focus({
 function goNext(el){if(!el)return;const all=[...document.querySelectorAll('#app .ex .ssr[data-gi],#app .ex .xr[data-lk]:not(.ind)')],nx=all.slice(all.indexOf(el)+1).find(e=>e.classList.contains('ssr')?!(active.dn&&active.dn[+e.dataset.gi]):!e.classList.contains('sdn'));if(!nx)return;
  restAfterSet(nx.classList.contains('ssr')?(nx.querySelector('.ssh')||{firstChild:{textContent:''}}).firstChild.textContent.trim():(nx.querySelector('.nm>span')||{textContent:''}).textContent);const hh=document.querySelector('.top').offsetHeight;scrollTo({top:Math.max(0,nx.getBoundingClientRect().top+scrollY-hh-8),behavior:'smooth'})}
 function exRow(x,on,ind,no,ssh){const[k,n,rx0,ld]=x,rx=rxOf(curSid,k,rx0,ssh),t=timedOf(rx,n,ssh),m=wmOf(k),lv=lastIn(k),ls=lastSetsIn(k),mk=pgMark(k,rx0,ssh);
- const w=wtOf(x,on,ssh),ck=on&&!ind?xckH(k,n,rx,!!t):'',xd=on&&!ind&&chkOn()&&xDone(k,setCnt(rx));
+ const w=wtOf(x,on,ssh),ck=on&&!ind?xckH(k,n,rx):'',xd=on&&!ind&&chkOn()&&xDone(k,setCnt(rx));
  return `<div class="r xr${ind?' ind':''}${xd?' sdn':''}"><span class="n">${ind?'':no}</span><button class="nm" type="button" data-ex="${k}" data-n="${esc(n)}" data-rx="${esc(rx)}"><span>${esc(n)}</span>${exLoad(k)>=.6?`<small class="sorex">⚠ Loads your ${esc(soreTxt())}</small>`:""}${x[5]?`<small class="swd">Swapped in for today</small>`:""}</button><span class="rt">${t?`<button class="tmb" type="button" aria-label="Timer for ${esc(n)}" data-tm="${k}" data-n="${esc(n)}" data-rx="${esc(rx)}" data-ssh="${esc(ssh||'')}">${PLAY}</button>`:''}${ld?(()=>{const[wt,wc,wf]=wTxt(k,rx,1);return`<button class="v rxb rxw" type="button" data-rxe="${k}" data-n="${esc(n)}" data-def="${esc(sugRx(k,rx0,ssh))}" data-rx0="${esc(rx0)}" data-ld="1" data-ssh="${esc(ssh||'')}" aria-label="Change sets, reps and weight for ${esc(n)}${wf&&wf!==wt?'. Weight per set: '+esc(wf.replace(/\//g,', ')):''}"><span class="rwa"><b>${esc(repsLbl(rx))}${pgMkH(mk)}</b><small class="${wc.trim()}">${esc(wt)}</small></span>${PEN}</button>`})():`<button class="v rxb" type="button" data-rxe="${k}" data-n="${esc(n)}" data-def="${esc(sugRx(k,rx0,ssh))}" data-rx0="${esc(rx0)}" aria-label="Change sets and reps for ${esc(n)}${mk?mk==='up'?'. Target is up from last time':'. Target is down from last time':''}">${esc(fx(rx))}${pgMkH(mk)}${PEN}</button>`}</span>${ck}${swapLine(x)}</div>`}
 function swapLine(x){const k=x[0];if(x[5])return`<div class="swl"><button class="lnk" type="button" data-dsundo="${x[5]}">Undo swap (was ${esc(exName(x[5]))})</button></div>`;if(exLoad(k)<.6)return'';const b=bestSwap(k,sessEx(curSid));return b?`<div class="swl"><button class="swb" type="button" data-dswap="${k}" data-to="${b}">⇄ Swap for ${esc(exName(b))}</button></div>`:`<div class="swl"><span class="s">No easy swap. Go light or skip it today.</span></div>`}
 
@@ -189,13 +186,21 @@ function bodyDue(){if(!bodyAskOn())return null;const l=bodyLast('w'),t=ymd(),ago
 const cleanName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,24);
 const hft=()=>state.hcm==null?imp():!state.hcm;
 function bodyFields(v,h){const lb=hft(),hi=h>0?Math.round(h/2.54):0;return`<div class="grp ovl bodyf">
-<label class="r"><span class="m"><span class="t">Weight</span></span><span class="wt"><input id="bw" type="number" inputmode="decimal" step="0.1" min="0" value="${v.w>0?show(v.w):''}" placeholder="0"><span class="u">${state.unit}</span></span></label>
+<label class="r"><span class="m"><span class="t">Weight</span><span class="s" id="bwn" role="status" hidden>${esc(bodyTip.w())}</span></span><span class="wt"><input id="bw" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" value="${v.w>0?show(v.w):''}" placeholder="0" aria-label="Weight in ${state.unit}"><span class="u">${state.unit}</span></span></label>
 <div class="r wrp"><span class="m"><span class="t">Height in</span></span><span class="choice">${[['ft','ft and in',lb],['cm','cm',!lb]].map(([k,l,on])=>`<button type="button" data-hu="${k}" aria-pressed="${on}">${l}</button>`).join('')}</span></div>
-${lb?`<div class="r"><span class="m"><span class="t">Height</span></span><span class="wt"><input id="bhf" type="number" inputmode="numeric" min="0" max="8" value="${hi?Math.floor(hi/12):''}" placeholder="0" aria-label="Height, feet"><span class="u">ft</span><input id="bhi" type="number" inputmode="numeric" min="0" max="11" value="${hi?hi%12:''}" placeholder="0" aria-label="Height, inches"><span class="u">in</span></span></div>`
-:`<label class="r"><span class="m"><span class="t">Height</span></span><span class="wt"><input id="bh" type="number" inputmode="decimal" min="0" value="${h>0?fmt(h):''}" placeholder="0"><span class="u">cm</span></span></label>`}</div>`}
-function bodyRead(){const n=id=>{const e=document.getElementById(id);const x=e?parseFloat(e.value):NaN;return x>0?x:0},lb=hft(),o={};
- const w=n('bw');if(w)o.w=Math.round((state.unit==='lb'?w/KG:w)*100)/100;/* the weight follows the weight unit; only the height follows Height in */
- const h=lb?(n('bhf')*12+n('bhi'))*2.54:n('bh');if(h>50&&h<260)o.h=Math.round(h*10)/10;
+${lb?`<div class="r"><span class="m"><span class="t">Height</span><span class="s" id="bhn" role="status" hidden>${esc(bodyTip.h(1))}</span></span><span class="wt"><input id="bhf" type="text" inputmode="numeric" maxlength="1" autocomplete="off" enterkeyhint="next" value="${hi?Math.floor(hi/12):''}" placeholder="0" aria-label="Height, feet"><span class="u">ft</span><input id="bhi" type="text" inputmode="numeric" maxlength="2" autocomplete="off" enterkeyhint="done" value="${hi?hi%12:''}" placeholder="0" aria-label="Height, inches"><span class="u">in</span></span></div>`
+:`<label class="r"><span class="m"><span class="t">Height</span><span class="s" id="bhn" role="status" hidden>${esc(bodyTip.h(0))}</span></span><span class="wt"><input id="bh" type="text" inputmode="decimal" maxlength="5" autocomplete="off" enterkeyhint="done" value="${h>0?fmt(h):''}" placeholder="0" aria-label="Height in cm"><span class="u">cm</span></span></label>`}</div>`}
+/* Body fields (DESIGN.md 4d, body records): digits and one decimal point only, and a value is saved only inside these ranges */
+const BODY_W={kg:[20,400],lb:[45,880]},BODY_H=[50,260];
+const bodyTip={w:()=>{const r=BODY_W[state.unit]||BODY_W.kg;return`Use ${r[0]} to ${r[1]} ${state.unit}, or leave empty`},h:ft=>ft?'Use 1 ft 8 in to 8 ft 6 in, or leave empty':`Use ${BODY_H[0]} to ${BODY_H[1]} cm, or leave empty`};
+function bodyClean(el){const dec=el.id==='bw'||el.id==='bh';let v=el.value.replace(dec?/[^0-9.,]/g:/[^0-9]/g,'');const i=v.search(/[.,]/);if(i>=0)v=v.slice(0,i+1)+v.slice(i+1).replace(/[.,]/g,'').slice(0,1);v=v.slice(0,+el.getAttribute('maxlength')||5);if(v!==el.value)el.value=v}
+function bodyVals(){const n=id=>{const e=document.getElementById(id);return e&&e.value.trim()?num(e.value):null},lb=hft(),w=n('bw'),f=lb?n('bhf'):null,i=lb?n('bhi'):null,c=lb?null:n('bh');
+ const h=lb?(f==null&&i==null?null:((f||0)*12+(i||0))*2.54):c,r=BODY_W[state.unit]||BODY_W.kg;
+ return{w,h,wBad:w!=null&&!(w>=r[0]&&w<=r[1]),hBad:h!=null&&(!(h>=BODY_H[0]&&h<=BODY_H[1])||(i!=null&&i>11))}}
+function bodyHints(){const v=bodyVals(),a=document.getElementById('bwn'),b=document.getElementById('bhn');if(a){a.textContent=bodyTip.w();a.hidden=!v.wBad}if(b)b.hidden=!v.hBad;return v.wBad||v.hBad}
+function bodyRead(){const v=bodyVals(),o={};
+ if(v.w!=null&&!v.wBad)o.w=Math.round((state.unit==='lb'?v.w/KG:v.w)*100)/100;/* the weight follows the weight unit; only the height follows Height in */
+ if(v.h!=null&&!v.hBad)o.h=Math.round(v.h*10)/10;
  return o}
 function bodySave(ds,o){state.body=state.body||{};if(!Object.keys(o).length)return false;const pv=state.body[ds];if(pv&&!pv.del){if(pv.bf&&!o.bf)o.bf=pv.bf;if(pv.wa&&!o.wa)o.wa=pv.wa}/* body fat and waist are no longer asked for; saved values are kept */state.body[ds]=Object.assign(o,{u:Date.now()});persist();return true}
 let bodyDate=null,bodyInit='',bodyStash=null,gInit='';const bodySnap=()=>JSON.stringify([...panel.querySelectorAll('input')].map(i=>i.value));

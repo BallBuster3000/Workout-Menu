@@ -1003,6 +1003,35 @@ for p in section():
     res('measurements: with lb weights and cm height, 150 lb is stored as 68 kg and shown as 150 lb', abs(v.get('w', 0) - 68.04) < .05 and '150 lb' in pg.inner_text('body'), str(v))
     b.close()
 
+# regression: weight and height took letters and any length (type=number ignores maxlength, iOS takes any key)
+for p in section():
+    b, pg = fresh(p, '#body', {'dv': 3, 'onb': 1, 'unit': 'kg', 'hcm': True})
+    pg.errs = []; pg.on('pageerror', lambda e: pg.errs.append(str(e)[:200])); pg.wait_for_timeout(400)
+    pg.click('[data-bopen]'); pg.wait_for_timeout(250)
+    pg.click('#bw'); pg.keyboard.type('7a2e.5.5kg99999')
+    bwv = pg.input_value('#bw')
+    res('body fields: weight keeps only digits and one decimal point, at most 5 characters', bwv == '72.5', bwv)
+    pg.fill('#bw', ''); pg.click('#bw'); pg.keyboard.type('72,25')
+    res('body fields: a comma counts as the decimal point, one decimal place', pg.input_value('#bw') == '72,2', pg.input_value('#bw'))
+    pg.click('#bh'); pg.keyboard.type('-1e8x0123456')
+    res('body fields: height keeps only digits, at most 5 characters', pg.input_value('#bh') == '18012', pg.input_value('#bh'))
+    res('body fields: an out-of-range height shows the range in the row', pg.is_visible('#bhn') and 'Use 50 to 260 cm' in pg.inner_text('#bhn') and not pg.is_visible('#bwn'), pg.inner_text('.bodyf'))
+    pg.click('[data-bsave]'); pg.wait_for_timeout(250)
+    res('body fields: the sheet does not save while a value is out of range', pg.evaluate("Object.keys(state.body||{}).length") == 0 and pg.locator('#bh').count() == 1, '')
+    pg.fill('#bw', '4000')
+    res('body fields: an out-of-range weight shows the range in kg', pg.is_visible('#bwn') and 'Use 20 to 400 kg' in pg.inner_text('#bwn'), pg.inner_text('#bwn'))
+    pg.fill('#bw', '72,5'); pg.fill('#bh', '180')
+    res('body fields: the hints go away when the values are fixed', not pg.is_visible('#bwn') and not pg.is_visible('#bhn'), '')
+    pg.click('[data-bsave]'); pg.wait_for_timeout(300)
+    v = (list((pg.evaluate("state.body") or {}).values()) or [{}])[0]
+    res('body fields: 72,5 kg and 180 cm are saved', v.get('w') == 72.5 and v.get('h') == 180, str(v))
+    pg.click('[data-bopen]'); pg.wait_for_timeout(250); pg.click('[data-hu="ft"]'); pg.wait_for_timeout(150)
+    pg.fill('#bhf', ''); pg.fill('#bhi', ''); pg.click('#bhf'); pg.keyboard.type('5x9'); pg.click('#bhi'); pg.keyboard.type('a123')
+    res('body fields: ft takes 1 digit and in takes 2 digits', pg.input_value('#bhf') == '5' and pg.input_value('#bhi') == '12', pg.input_value('#bhf') + '/' + pg.input_value('#bhi'))
+    res('body fields: 12 inches shows the ft and in range', pg.is_visible('#bhn') and '8 ft 6 in' in pg.inner_text('#bhn'), pg.inner_text('.bodyf'))
+    res('body fields: no script errors', not pg.errs, pg.errs)
+    b.close()
+
 # regression: "Period ended today" only ends the period that includes today
 for p in section():
     b, pg = fresh(p, '#menu', {'dv': 3, 'onb': 1, 'sex': 'f'})
@@ -1275,7 +1304,11 @@ for p in section():
     # progress and history wording
     go(pg, 'data'); pg.click('[data-seedyes]'); pg.wait_for_timeout(400)
     go(pg, 'prog'); t = txt(pg)
-    res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Days you trained' in t and 'Since ' in t, t[:200])
+    res('progress: tiles say what they count, no "Per week" average', 'Per week' not in t and 'Workouts' in t and 'This week' in t and 'Since ' in t, t[:200])
+    res('progress: two tiles, no near-duplicate Days you trained', pg.locator('#app > .tiles .tile, #app .tiles .tile').count() == 2 and 'Days you trained' not in t, pg.locator('#app .tiles .tile').all_inner_texts())
+    shs = pg.locator('#app .sh').all_inner_texts()
+    res('progress: kinds of workout are one line in the chart card, not a section', 'Workouts by type' not in shs and pg.locator('#app .chart .chk').count() == 1 and 'strength' in pg.inner_text('#app .chart .chk'), shs)
+    res('progress: cards in order, review, workouts, exercises, then muscles (DESIGN.md 4ab.10)', [x for x in shs if x in ('Your training review', 'Workouts per day', 'Workouts per week', 'Exercises', 'Muscles worked')][:1] == ['Your training review'] and shs.index('Exercises') < shs.index('Muscles worked') and any(x.startswith('Workouts per') for x in shs[:shs.index('Exercises')]), shs)
     go(pg, 'history')
     hs = pg.locator('#app .sh').all_inner_texts()
     ex0 = [x.get_attribute('aria-expanded') for x in pg.locator('#app .hmo').all()]
@@ -1911,7 +1944,7 @@ for p in section():
             fills = pg.evaluate("(()=>{const f=m=>+document.querySelector('svg.amap [data-mus=\"'+m+'\"]').getAttribute('fill-opacity');return[f('chest'),f('triceps'),f('calves'),document.querySelector('svg.amap [data-mus=\"calves\"]').getAttribute('fill')]})()")
             res('muscles figure: main muscles shade darker than helping ones; unworked ones are track', fills[0] > 0 and fills[3] == 'var(--track)', fills)
             t0 = pg.inner_text('svg.amap ~ .tip')
-            res('muscles figure: the note names muscles not worked', 'Not worked:' in t0 and 'Tap a muscle' in t0, t0)
+            res('muscles figure: the note is one short line, saying grey is not worked', 'grey is not worked' in t0 and 'Tap a muscle' in t0 and 'Not worked:' not in t0, t0)
             pg.click('svg.amap [data-mus="chest"] >> nth=0'); pg.wait_for_timeout(200)
             tip = pg.inner_text('svg.amap ~ .tip')
             res('muscles figure: tapping a muscle names it, its sets and the exercises that worked it most', tip.startswith('Chest:') and 'hard set' in tip and 'Bench Press' in tip, tip)
@@ -1973,10 +2006,10 @@ for p in section():
     res('review: Workouts shows it as a reminder call to action', c.count() == 1 and 'from the last 2 weeks' in c.inner_text(), c.inner_text() if c.count() else '')
     c.click(); pg.wait_for_timeout(700)
     rows = pg.locator('#review .r')
-    res('review: Progress shows at most 3 findings, each with what it is based on', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and all('Based on' in rows.nth(i).inner_text() for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
+    res('review: Progress shows at most 3 findings, each one tappable row with its action and no inline link', pg.evaluate('location.hash') == '#prog' and 1 <= rows.count() <= 3 and pg.locator('#review .r.go').count() == rows.count() and pg.locator('#review .lnk').count() == 0 and all(len(rows.nth(i).locator('.s').all()) == 1 for i in range(rows.count())), [rows.nth(i).inner_text() for i in range(rows.count())])
     rv = pg.inner_text('#review')
     res('review: a workout rated Easy 3 times in a row is the first finding, with Make it harder', rows.first.inner_text().startswith('Upper · Bench Focus felt easy the last 3 times') and pg.locator('#review [data-revlv]').count() == 1, rv[:200])
-    res('review: it says it was made on this phone and when the next one comes', 'Made on this phone' in pg.inner_text('#app') and 'next one is on' in pg.inner_text('#app'), '')
+    res('review: it says it was made on this phone and when the next one comes', 'made on this phone' in pg.inner_text('#app') and 'Next review: ' in pg.inner_text('#app'), '')
     res('review: nothing is sent off the phone', not reqs, reqs[:3])
     lv0 = pg.evaluate("curLv('upper-bench')")
     pg.click('#review [data-revlv]'); pg.wait_for_timeout(400)
@@ -1990,6 +2023,13 @@ for p in section():
     res('review: before the first review, Progress says when it comes', 'Your training review' in t and 'Your first review comes' in t, t[t.find('Your training'):t.find('Your training') + 120] if 'Your training' in t else t[:120])
     go(pg, 'stages'); res('review: What opens and when lists the review', 'Your training review on Progress' in pg.inner_text('#app'), '')
     res('1.9.0 review checks: no script errors', not errs, errs)
+    b.close()
+# Progress at 320 with a year of history: the five periods must not run into each other (DESIGN.md §2 Text size, 4f)
+for p in section():
+    b, pg = fresh(p, '#prog', pre={'onb': 1, 'dv': 3, 'unit': 'kg', 'showAll': 1}, w=320)
+    pg.evaluate("seedHistory();persist()"); pg.goto('about:blank'); pg.goto(U + '#prog'); pg.wait_for_timeout(500)
+    ov = pg.evaluate("[...document.querySelectorAll('.pr .choice button')].map(e=>[e.textContent,e.scrollWidth-e.clientWidth])")
+    res('progress at 320: five periods each fit their button', len(ov) == 5 and all(d <= 0 for _, d in ov), ov)
     b.close()
 # ---------- set button on single exercises, rest button, timer on ending; a swap ends with the workout (DESIGN.md 4ad, 4aa.5, 4z.2) ----------
 for p in section():
@@ -2037,14 +2077,12 @@ for p in section():
     # close and reopen the app mid-workout
     pg.goto('about:blank'); pg.goto(U + '#s-' + sid); pg.wait_for_timeout(500)
     res('sets: finished sets survive closing and reopening the app', cnt(k) == N and dim(k), cnt(k))
-    # the rest button starts the rest without finishing a set, even with automatic rest off
-    pg.evaluate("tmClose&&tm&&tmClose();state.autoRest=0;persist();refresh()"); pg.wait_for_timeout(150)
-    rb = row(k2).locator('[data-xrest]')
-    res('rest: every exercise without its own timer has a Rest button, named with the rest', rb.count() == 1 and (rb.get_attribute('aria-label') or '').startswith('Start rest timer, ') and pg.evaluate("[...document.querySelectorAll('#app .xr[data-lk]')].filter(r=>r.querySelector('[data-tm]')&&r.querySelector('[data-xrest]')).length") == 0, rb.get_attribute('aria-label') if rb.count() else None)
-    rb.click(); pg.wait_for_timeout(250)
-    res('rest: the Rest button starts the rest countdown and finishes nothing', pg.evaluate("!!(tm&&tm.o.restOnly)") and pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 0 and not pg.locator('#tmm').is_hidden(), pg.evaluate("tm&&tm.o"))
+    # an exercise that is not timed has no timer button: only timed exercises do (their play button)
+    pg.evaluate("tmClose&&tm&&tmClose();refresh()"); pg.wait_for_timeout(150)
+    res('rest: an exercise that is not timed has no timer button next to its set button', pg.locator('#app [data-xrest], #app .rsb, #app .xck .tmb:not(.sdu)').count() == 0 and pg.locator('#app .xck').count() > 0, pg.evaluate("[...document.querySelectorAll('#app .xck button')].map(b=>b.className)"))
+    pg.evaluate("state.autoRest=0;persist()")
     sb(k2).click(); pg.wait_for_timeout(200)
-    res('rest: with Rest after a set off, finishing a set does not start a new rest by itself', pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 1, '')
+    res('rest: with Rest after a set off, finishing a set does not start a rest', pg.evaluate("([k,N])=>sdN(k,N)", [k2, N]) == 1 and pg.evaluate("tm===null"), '')
     pg.evaluate("state.autoRest=1;persist()"); row(k2).locator('[data-xund]').click(); pg.wait_for_timeout(150)
     one = pg.evaluate("[...document.querySelectorAll('#app .ex .xr[data-lk]:not(.ind)')].map(e=>e.dataset.lk).find(k=>setCnt(rxOf(curSid,k,liveOne(k)[2]))===1)")
     if one:
@@ -2054,7 +2092,7 @@ for p in section():
     pg.click('[data-st="s"][data-d="1"]'); pg.click('[data-rxsave]'); pg.wait_for_timeout(300)
     res('sets: after adding a set in the reps editor the button names the new set', sb(k).inner_text().strip() == f'Set {N + 1} of {N + 1}' and not dim(k), sb(k).inner_text())
     pg.evaluate("state.chk=0;persist();refresh()"); pg.wait_for_timeout(200)
-    res('sets: with Mark sets done off, no set buttons show, and Rest stays', pg.locator('#app [data-xset], #app [data-sdn], #app .sdb').count() == 0 and pg.locator('#app [data-xrest]').count() > 0, '')
+    res('sets: with Mark sets done off, no set buttons and no timer buttons show on exercises that are not timed', pg.locator('#app [data-xset], #app [data-sdn], #app .sdb, #app [data-xrest]').count() == 0, '')
     pg.evaluate("state.chk=1;persist();refresh()"); pg.wait_for_timeout(200)
     # a saved workout from before this change: sets ticked out of order load as a count; damaged data as none
     pg.evaluate("k=>{const a=JSON.parse(localStorage.getItem('wm-active'));a.sd={[k]:[0,1,1]};localStorage.setItem('wm-active',JSON.stringify(a))}", k)
@@ -2072,7 +2110,7 @@ for p in section():
     pg.click(f'#ov [data-pk="{to}"]'); pg.wait_for_timeout(300)
     res('swap: the swapped-in exercise has its own set button', row(to).locator('.sdb').count() == 1, to)
     # finishing with a timer running closes the timer
-    row(k).locator('[data-xrest]').click(); pg.wait_for_timeout(200)
+    pg.evaluate("restNow('')"); pg.wait_for_timeout(200)
     pg.click('#finish'); pg.wait_for_timeout(400); pg.click('[data-finv="1"]'); pg.wait_for_timeout(400)
     res('timer: finishing the workout closes a running timer', pg.evaluate("tm===null") and pg.locator('#tmm').is_hidden() and not pg.evaluate("document.body.classList.contains('tmon')"), '')
     e = pg.evaluate("state.hist[state.hist.length-1]")
@@ -2081,7 +2119,7 @@ for p in section():
     res('swap: after the workout finishes, the workout shows its original exercises', pg.evaluate("([id,k,t])=>{const xs=itemsOf(id).flatMap(it=>it.ss?it.items:[it]).map(x=>x[0]);return xs.includes(k)&&!xs.includes(t)}", [sid, k2, to]) and 'Swapped in for today' not in pg.inner_text('#app') and pg.locator('[data-dsundo]').count() == 0, '')
     res('swap: history still names the swapped-in exercise', to in pg.evaluate("exOfEntry(state.hist[state.hist.length-1])"), '')
     # ending the workout with a timer running closes the timer too
-    pg.click('#start'); pg.wait_for_timeout(400); row(k).locator('[data-xrest]').click(); pg.wait_for_timeout(200)
+    pg.click('#start'); pg.wait_for_timeout(400); pg.evaluate("restNow('')"); pg.wait_for_timeout(200)
     on0 = pg.evaluate("!!tm")
     pg.click('#cancel'); pg.wait_for_timeout(250); pg.click('[data-cancelok]'); pg.wait_for_timeout(300)
     res('timer: ending the workout closes a running timer', on0 and pg.evaluate("tm===null") and pg.locator('#tmm').is_hidden() and pg.locator('#tm').is_hidden(), on0)
@@ -2151,6 +2189,20 @@ for p in section():
     xb = pg.evaluate("(()=>{const x=document.querySelector('#panel [data-close]');const r=x.getBoundingClientRect();return[r.width,r.height]})()")
     res('sheets: a tablet dialog, which cannot be dragged, keeps its close button', xb[0] >= 32 and xb[1] >= 32, xb)
     b.close()
+# calendar (DESIGN.md 4h): the title line keeps one height between months, so "Back to today" appearing never pushes the dates down
+for p in section():
+    for w in (320, 1280):
+        b, pg = mk(p, w=w, h=900)
+        go(pg, 'cal'); pg.wait_for_timeout(200)
+        box = "(()=>{const h=document.querySelector('.calh').getBoundingClientRect().height,c=document.querySelector('.calg').getBoundingClientRect().height,t=document.querySelector('.calt');return[h,c,!!t&&getComputedStyle(t).visibility,!!t&&t.disabled]})()"
+        a = pg.evaluate(box)
+        pg.click('[data-cm="-1"]'); pg.wait_for_timeout(200)
+        o = pg.evaluate(box)
+        res(f'calendar: the title line keeps its height in another month at {w} px', abs(a[0] - o[0]) < 0.5, (a, o))
+        res(f'calendar: Back to today is hidden and disabled this month, shown in another at {w} px', a[2] == 'hidden' and a[3] and o[2] == 'visible' and not o[3], (a, o))
+        pg.click('.calt'); pg.wait_for_timeout(200)
+        res(f'calendar: Back to today returns to this month at {w} px', pg.evaluate("document.querySelector('.calt').disabled"), '')
+        b.close()
 import urllib.parse
 for p in section():
     # 1.11.0: the first screen offers sign-in before question 1 (DESIGN.md 4w.12); js/config.js names a server, so sync is on here
@@ -2214,6 +2266,37 @@ for p in section():
     fr = pg.evaluate('window.__fr'); shown = [x for x in fr if not x[0] and x[1]]
     res('first visit: the menu is never painted before the first questions', fr and not shown and pg.locator('#ov:not([hidden]) .panel.fs').count() == 1,
         f'{len(shown)} of {len(fr)} frames showed the page without the questions')
+# 1.11.3: on a wide screen the sidebar stays visible while a sheet is open (DESIGN.md 4f)
+for p in section():
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}, w=1440, h=900); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('#more'); pg.wait_for_timeout(300)
+    vis = pg.evaluate("(()=>{const t=document.getElementById('tabs'),r=t.getBoundingClientRect(),cs=getComputedStyle(t);return {ov:document.body.classList.contains('ovon'),v:cs.visibility,d:cs.display,w:r.width}})()")
+    res('wide screen, ⋯ More open: the sidebar stays visible', vis['ov'] and vis['v'] == 'visible' and vis['d'] != 'none' and vis['w'] > 200, vis)
+    top = pg.evaluate("(()=>{const a=document.querySelector('#tabs a');const r=a.getBoundingClientRect();return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2).id})()")
+    res('wide screen, ⋯ More open: the backdrop covers the sidebar, so it cannot be tapped', top == 'ov', top)
+    b.close()
+    b, pg = fresh(p, '', {'dv': 3, 'onb': 1}); pg.reload(); pg.wait_for_timeout(400)
+    pg.click('#more'); pg.wait_for_timeout(300)
+    res('phone, ⋯ More open: the tab bar is still covered', pg.evaluate("getComputedStyle(document.getElementById('tabs')).visibility") == 'hidden', '')
+    b.close()
+for p in section():
+    # 1.12.0: a prescription with an enormous count ("99999999999x", typed for a new exercise) made finishing throw, so the workout was never saved
+    b, pg = mk(p)
+    r = pg.evaluate("""()=>{const sid='full',x=S[sid].items.flatMap(i=>i.ss?i.items:[i]).find(i=>i[3]);state.rxo[sid+'|'+x[0]]='99999999999x';persist();
+      active={sid,v:{},ps:{},cd:null,start:Date.now()-600000,lvl:curLv(sid)};saveActive();const n0=state.hist.length;let err='';
+      try{finishActive()}catch(e){err=e.message}return {err,saved:state.hist.length-n0}}""")
+    res('a prescription with an enormous count: the workout still finishes and is saved', not r['err'] and r['saved'] == 1 and not pg.errs, (r, pg.errs))
+    b.close()
+for p in section():
+    # 1.12.0: a huge typed weight on a barbell exercise stacked plates until the list could not grow ("Invalid array length", found by hammer.py)
+    b, pg = mk(p)
+    r = pg.evaluate("""()=>{const t=performance.now();let out=null,err='';try{out=[platesTxt(99999999999),platesTxt(1e309),platesTxt(100)]}catch(e){err=e.message}return {out,err,ms:performance.now()-t}}""")
+    res('plate calculator: a weight the field does not accept shows no plates, at once and without an error', not r['err'] and r['out'][:2] == ['', ''] and r['out'][2].startswith('Each side of a ') and r['ms'] < 200, r)
+    go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
+    pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(250); pg.fill('#wv0', '100'); pg.wait_for_timeout(150)
+    shown = pg.locator('#wplates:not([hidden])').count() == 1
+    pg.fill('#wv0', '99999999999'); pg.wait_for_timeout(300)
+    res('plate calculator: a normal weight shows plates; typing a huge weight into the sheet shows none and no script error', shown and pg.locator('#wplates:not([hidden])').count() == 0 and not pg.errs, (shown, pg.errs))
     b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)

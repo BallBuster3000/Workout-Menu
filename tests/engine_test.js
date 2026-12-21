@@ -216,4 +216,7 @@ vm.runInContext('this.pgWarm=pgWarm', sb);
 { const W = sb.pgWarm(225, 'bar', 5, 45); ok('warm-up: lb uses the lb step and a 45 lb bar', JSON.stringify(W) === JSON.stringify([[8, 45], [5, 90], [5, 135], [3, 180]]), W); }
 { const W = sb.pgWarm(20, 'pair', 2, 0); ok('warm-up: dumbbells ramp at half and three quarters', JSON.stringify(W) === JSON.stringify([[8, 10], [4, 16]]), W); }
 { ok('warm-up: bodyweight and missing weights give none', sb.pgWarm(50, '', 2.5, 0).length === 0 && sb.pgWarm(NaN, 'bar', 2.5, 20).length === 0 && sb.pgWarm(0, 'pair', 2, 0).length === 0); }
+// a typed prescription with an enormous count (1.12.0): capped at 30, so the lists built from it can exist
+vm.runInContext('this.pgParse=pgParse', sb);
+{ const a = sb.pgParse('99999999999x'), b = sb.pgParse('4294967296x10'), c = sb.pgParse('3x10'); ok('parse: an enormous set or round count is capped at 30, a normal one is kept', a.sets === 30 && b.sets === 30 && c.sets === 3 && c.n === 10, [a, b, c]); }
 console.log('cases', n, 'fails', fails); process.exit(fails ? 1 : 0);
