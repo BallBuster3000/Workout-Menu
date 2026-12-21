@@ -2298,6 +2298,18 @@ for p in section():
     pg.fill('#wv0', '99999999999'); pg.wait_for_timeout(300)
     res('plate calculator: a normal weight shows plates; typing a huge weight into the sheet shows none and no script error', shown and pg.locator('#wplates:not([hidden])').count() == 0 and not pg.errs, (shown, pg.errs))
     b.close()
+for p in section():
+    # 1.12.1: beside the sidebar the main pages' large title sat against the window edge: the top bar's 16 extra space
+    # fell inside its 50 minimum height, so the page was pulled up 16 too far (DESIGN.md 4f)
+    pre = {'dv': 3, 'onb': 1, 'unit': 'kg', 'tips': {'x': 1}, 'ans': {'goal': 'fit', 'age': 33}}
+    for (w, h) in [(1266, 800), (1440, 900)]:
+        for hs in ('#menu', '#prog', '#lib', '#cal', '#account'):
+            b, pg = fresh(p, hs, pre, w, h)
+            g = pg.evaluate("""()=>{const t=document.querySelector('#app>h1.lt'),r=t&&t.getBoundingClientRect(),tb=document.querySelector('.tabs'),cs=getComputedStyle(tb);
+              return {title:r&&Math.round(r.top),rail:Math.round(tb.getBoundingClientRect().top+parseFloat(cs.paddingTop)+parseFloat(getComputedStyle(tb,'::before').paddingTop))}}""")
+            res(f'beside the sidebar {w} {hs}: the large title is level with "Workout Menu", not against the window edge',
+                g['title'] is not None and g['title'] >= 16 and abs(g['title'] - g['rail']) <= 4, g)
+            b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))
