@@ -2215,6 +2215,18 @@ for p in section():
     res('first visit: the menu is never painted before the first questions', fr and not shown and pg.locator('#ov:not([hidden]) .panel.fs').count() == 1,
         f'{len(shown)} of {len(fr)} frames showed the page without the questions')
     b.close()
+for p in section():
+    # 1.11.4: beside the sidebar the main pages' large title sat against the window edge: the top bar's 16 extra space
+    # fell inside its 50 minimum height, so the page was pulled up 16 too far (DESIGN.md 4f)
+    pre = {'dv': 3, 'onb': 1, 'unit': 'kg', 'tips': {'x': 1}, 'ans': {'goal': 'fit', 'age': 33}}
+    for (w, h) in [(1266, 800), (1440, 900)]:
+        for hs in ('#menu', '#prog', '#lib', '#cal', '#account'):
+            b, pg = fresh(p, hs, pre, w, h)
+            g = pg.evaluate("""()=>{const t=document.querySelector('#app>h1.lt'),r=t&&t.getBoundingClientRect(),tb=document.querySelector('.tabs'),cs=getComputedStyle(tb);
+              return {title:r&&Math.round(r.top),rail:Math.round(tb.getBoundingClientRect().top+parseFloat(cs.paddingTop)+parseFloat(getComputedStyle(tb,'::before').paddingTop))}}""")
+            res(f'beside the sidebar {w} {hs}: the large title is level with "Workout Menu", not against the window edge',
+                g['title'] is not None and g['title'] >= 16 and abs(g['title'] - g['rail']) <= 4, g)
+            b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

@@ -584,7 +584,7 @@ body{padding-left:var(--rail)}
  .tabfade,.tabfade[hidden]{display:none}
  #app{padding-bottom:120px}
  /* the top bar starts level with the rail's title, not against the window edge (DESIGN.md 4f) */
- .top .wrap{padding-top:16px}#ttl{top:calc(50% + 8px)}.top.tin+#stage{margin-top:-66px}
+ .top .wrap{padding-top:16px;min-height:66px}#ttl{top:calc(50% + 8px)}.top.tin+#stage{margin-top:-50px}
 }
 @media (min-width:1440px){:root{--rail:272px;--cw:720px}}
 @media (hover:hover) and (pointer:fine){

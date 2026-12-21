@@ -332,7 +332,7 @@ One layout, three widths. Content stays a single reading column; only the column
 - The sidebar is not a bottom layer: `setDock` ignores it.
 - Charts draw at the column width (`chW()`), so text inside them stays 13px (times the text size) at every width. The first and last date under a bar chart are aligned to the chart's edges so they are never cut off. Never scale a fixed-size SVG chart up.
 - With a mouse, tappable rows get a hover background; focus shows a 2px accent outline.
-- **Top bar beside the sidebar (1.11.2).** With the sidebar, the top bar has 16 more space above it, so the round back button and the centred page title sit level with the sidebar's "Workout Menu" and not against the window edge.
+- **Top bar beside the sidebar (1.11.2).** With the sidebar, the top bar has 16 more space above it, so the round back button and the centred page title sit level with the sidebar's "Workout Menu" and not against the window edge. On the main pages, where the top bar is see-through and the page moves up under it, the page moves up by the phone's 50 only, so the large page title also starts level with "Workout Menu" (1.11.4).
 - Test every change at 320, 390, 820 (iPad), 1180 (iPad landscape) and 1440, in light and dark.
 
 ## 4g. Settings, body records and end-of-workout questions
