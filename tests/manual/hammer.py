@@ -44,7 +44,7 @@ def check(pg, where):
 def new(p, w=390, h=844, tz='Europe/London', pre=None, real=True):
     b = p.chromium.launch(args=['--no-sandbox']); ctx = b.new_context(viewport={'width': w, 'height': h}, timezone_id=tz)
     pg = ctx.new_page(); pg.errs = []
-    pg.on('pageerror', lambda e: pg.errs.append(str(e)[:300]))
+    pg.on('pageerror', lambda e: pg.errs.append((str(e) + ' @ ' + ' < '.join(l.strip() for l in (e.stack or '').split('\n')[1:4]))[:300]))
     pg.on('dialog', lambda d: d.dismiss())
     pg.goto(U); pg.evaluate('localStorage.clear()')
     if pre is not None: pg.evaluate("s=>localStorage.setItem('wm-state',s)", pre)
@@ -60,6 +60,8 @@ def monkey(pg, rnd, steps, tag):
                 pg.evaluate("h=>location.hash=h", rnd.choice(PAGES + ['s-' + rnd.choice(pg.evaluate('Object.keys(S)'))])); pg.wait_for_timeout(60)
             elif a < .11:
                 pg.go_back(timeout=2000) if rnd.random() < .7 else pg.go_forward(timeout=2000); pg.wait_for_timeout(60)
+                # Back from the first page leaves the app, as on a phone: come back rather than test the empty page
+                if not pg.url.startswith(U): pg.go_forward(timeout=2000); pg.wait_for_timeout(60)
             elif a < .22:
                 ins = pg.locator('#app input:visible, #ov .panel input:visible, #ov .panel textarea:visible, #app textarea:visible')
                 n = ins.count()
