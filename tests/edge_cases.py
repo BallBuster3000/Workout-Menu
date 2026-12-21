@@ -2287,6 +2287,17 @@ for p in section():
       try{finishActive()}catch(e){err=e.message}return {err,saved:state.hist.length-n0}}""")
     res('a prescription with an enormous count: the workout still finishes and is saved', not r['err'] and r['saved'] == 1 and not pg.errs, (r, pg.errs))
     b.close()
+for p in section():
+    # 1.12.0: a huge typed weight on a barbell exercise stacked plates until the list could not grow ("Invalid array length", found by hammer.py)
+    b, pg = mk(p)
+    r = pg.evaluate("""()=>{const t=performance.now();let out=null,err='';try{out=[platesTxt(99999999999),platesTxt(1e309),platesTxt(100)]}catch(e){err=e.message}return {out,err,ms:performance.now()-t}}""")
+    res('plate calculator: a weight the field does not accept shows no plates, at once and without an error', not r['err'] and r['out'][:2] == ['', ''] and r['out'][2].startswith('Each side of a ') and r['ms'] < 200, r)
+    go(pg, 's-lower-squat'); pg.click('#start'); pg.wait_for_timeout(250)
+    pg.click('.rxw[data-rxe="squat"]'); pg.wait_for_timeout(250); pg.fill('#wv0', '100'); pg.wait_for_timeout(150)
+    shown = pg.locator('#wplates:not([hidden])').count() == 1
+    pg.fill('#wv0', '99999999999'); pg.wait_for_timeout(300)
+    res('plate calculator: a normal weight shows plates; typing a huge weight into the sheet shows none and no script error', shown and pg.locator('#wplates:not([hidden])').count() == 0 and not pg.errs, (shown, pg.errs))
+    b.close()
 # the release gate reads this last line: every case above, including those after earlier summaries
 json.dump(R, open(EDGE_JSON, 'w'), indent=1)
 print('cases', len(R), 'fails', sum(not r['ok'] for r in R))

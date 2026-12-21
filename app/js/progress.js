@@ -207,7 +207,8 @@ function wBlockH(){const c=rxCtx,k=c.k,u=state.unit,m=wmOf(k),w=c.w;const ns=c.w
  return h}
 /* plates to load on each side of a standard bar for a barbell weight: shown, never stored (DESIGN.md 4aa.3) */
 const PLATES={kg:[25,20,15,10,5,2.5,1.25],lb:[45,35,25,10,5,2.5]},BAR={kg:20,lb:45};
-function platesTxt(total){const u=state.unit==='lb'?'lb':'kg',bar=BAR[u];if(!(total>=bar))return'';if(Math.abs(total-bar)<1e-9)return'Empty '+bar+' '+u+' bar';
+/* a weight the field would not accept (wInRange, DESIGN.md 4aa.3) gets no plates: "99999999999" would otherwise stack plates until the page stops */
+function platesTxt(total){const u=state.unit==='lb'?'lb':'kg',bar=BAR[u];if(!(total>=bar)||!wInRange(toKg(total)))return'';if(Math.abs(total-bar)<1e-9)return'Empty '+bar+' '+u+' bar';
  let side=(total-bar)/2;const out=[];for(const p of PLATES[u])while(side>=p-1e-9){out.push(p);side=Math.round((side-p)*1000)/1000}
  const left=Math.round(side*2*100)/100;return'Each side of a '+bar+' '+u+' bar: '+out.join(' + ')+' '+u+(left>0?'. The plates cannot make the last '+left+' '+u:'')}
 function wFit(){document.querySelectorAll('.wvb input.wv').forEach(e=>{const n=Math.max((e.value||e.placeholder||'').length,1);e.style.width=(n*0.62+0.2)+'em'})}
